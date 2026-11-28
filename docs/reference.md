@@ -247,6 +247,41 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
 - **Addresses** (the address profile, serial 77): `ow://` links and the site's URL, read and written as the npm and
   Python packages do: every case of the profile's fixture, the reader's refusals in its order, the writer's
   `bad_form`, `segments`, `no_world` before them, a moment of `3.0` the step 3, an empty string present.
+- **Links clicked outside the game** (the Unity SDK's link protocol; the standard says nothing about handing an
+  address to a running tool): `OWLinkListener.new(port, on_link, dispatch, timeout_ms)` listens on 127.0.0.1 only
+  (`listen(port, "127.0.0.1")`, never Godot's every-interface default). Port 0 lets the system pick, and
+  `get_port()` reads it. `start()` answers "" when listening, or one word:
+  - `running`: already started;
+  - `bad_port`: the port is not 0 to 65535;
+  - `bad_argument`: `on_link` takes neither one argument nor two, or `timeout_ms` is not above 0 (Unity throws for
+    these instead);
+  - `port_taken`: Godot's `ERR_ALREADY_IN_USE`, which it also gives for a port Windows reserves;
+  - `unavailable`: the web, or any other socket failure.
+
+  A connection carries one UTF-8 line, at most 4096 bytes before its `\n` (a `\r` before it is dropped), read whole
+  by `OWAddress.parse_link`. The answer is `ok`, or `refused` followed by the profile's refusal, or the listener's
+  own: `too_long`, `no_line` (no whole line before the timeout, 2000 ms by default), `no_receiver`. Then the listener
+  reads what the sender still has in flight, at most 64 KiB for 200 ms, and closes. That read keeps the close from
+  resetting the connection before the answer arrives.
+
+  `poll()` takes at most 8 connections at once and reads only what has arrived, so it never blocks. While the main
+  loop is a `SceneTree`, `start()` connects it to `process_frame`. An accepted address goes to `dispatch` as a call
+  of no arguments. By default that call is deferred to the end of the frame; a dispatch that returns anything but
+  `true` gives `no_receiver`, and nothing runs. `on_link(reading)` or `on_link(reading, text)` gets the
+  `OWAddress.Reading` and, in the second form, the line as received. `stop()` frees the port, and so does the last
+  reference going.
+
+  **Where it differs from Unity's**: a sender's close never ends a line. Godot cannot see a close and still answer,
+  because the read that meets the close shuts this end too. So a line without its `\n` is `no_line` at the timeout,
+  and nothing is handed on.
+
+  `OWLinkListener.try_send(port, link, timeout_ms)` is the sender. It answers the line the listener said back, or ""
+  when nothing answered, or when it sent nothing: a link holding `\n` or `\r`, a port outside 1 to 65535, or a timeout
+  not above 0. It blocks its thread, so never call it on the thread that polls the listener it sends to.
+
+  `addons/onlyworlds/ow-link/` is the Unity SDK's Windows forwarder, the same bytes. Its README covers the scheme's
+  registration, the config and what the forwarder refuses. Unity's 22 tests are the shape of
+  `tests/test_link_listener.gd` (25); no fixture is shared.
 - **Lenses** (the lens profile, serial 83, with its graph section): `OWLens` reads a saved way of reading a world
   (`is_lens`, `is_template`, `check_keys`, `lenses_in_use`, `resolve`, `date_of`, `is_charter_element` for the
   reading aids) and `OWGraph` the world as nodes and edges (`world_graph`, `degree_of`, `out_degree_of`), as the npm
