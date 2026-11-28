@@ -29,7 +29,8 @@ extends RefCounted
 ## [b]A folder is born whole or not at all.[/b] The folder must not exist, or be an empty directory. The tree is built
 ## in a sibling directory ([code].ow-<8 hex>[/code]) and moved into place as the last step, so a refusal leaves the
 ## folder as it was. Refused, with nothing written: an element with no id, one id under two types, an id that cannot
-## be one file name in its type folder ([method OWWorld.write_refusal]), a world with no id or name.
+## be one file name in its type folder, two elements of one type whose file names are one once case is folded (NFC,
+## then simple case folding; [method OWWorld.write_refusal] for both), a world with no id or name.
 ##
 ## Not kept: Map images (the folder has their [code]image_url[/code]). Godot reads every JSON number as a double, so an
 ## integer past 2^53 in the world is written rounded, where the Python package writes every digit.
