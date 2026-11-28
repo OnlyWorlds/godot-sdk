@@ -4,7 +4,7 @@ Notable changes to the OnlyWorlds SDK for Godot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Where it stands.** 0.14.0 is the latest release. `onlyworlds-godot-0.14.0.zip`, on the repository's Releases page,
+**Where it stands.** 0.15.0 is the latest release. `onlyworlds-godot-0.15.0.zip`, on the repository's Releases page,
 holds the addon folder to copy into a game, and a zip of a commit holds that folder alone; the [README](README.md) has the install and a first run. What a game can
 do with it: read and write an OnlyWorlds world over the onlyworlds.com API and on disk (world folders, `.owworld`
 files and the one-file download from onlyworlds.com), as typed elements of all 22 types; hold a world in the game and keep it current from the API's change
@@ -15,6 +15,12 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-11-28
+
+Two elements of one type whose file names are one name once case is folded are refused in words that name
+both, compared by the fold the archive already uses. A minor release because it adds public API
+(`OWWorld.collision_fault`).
+
 ### Fixed
 
 - **Two elements whose ids differ only in case are refused in words that name both, and by the fold the archive
@@ -23,7 +29,7 @@ build. The entries below are in the detail a maintainer needs; the history befor
   held. The refusal now names the type and both ids (`character elements "Ab1" and "ab1" would be written at
   elements/character/Ab1.json and elements/character/ab1.json, one file name once case is folded ...`). Names are
   compared after NFC and simple case folding, the fold the `.owworld` reader already uses, instead of
-  `String.to_lower`: `İ1` and `i1`, which no disk takes as one file, are now written as two files instead of refused,
+  `String.to_lower`: `İ1` and `i1`, which NTFS keeps as two files, are now written as two files instead of refused,
   and `ς1` and `σ1` are now refused. Ids that differ in more than case are written as before.
 
 ## [0.14.0] - 2026-11-28
