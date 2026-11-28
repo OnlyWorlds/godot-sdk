@@ -15,6 +15,18 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **Two elements whose file names are one once case is folded are refused in the same words as the TypeScript SDK
+  and the Python package.** `OWWorld.write_folder`, `OWWorld.pack`, `OWWorld.write_refusal` and
+  `OWFolderExport.export` refuse the same pairs as before, and now say `character element ids "Ab1" and "ab1" give
+  the file names "Ab1.json" and "ab1.json", which are one name once folded (NFC, then simple case folding), so a
+  case-insensitive disk (NTFS, APFS) may keep one file for both.` The ids are named in code point order, also when
+  one of them was read from the folder; the export's message still ends with `Nothing was written.` (before, it read
+  `... over another Nothing was written.`, with no full stop between). `OWWorld.collision_fault` gives the new words,
+  taking a path or a file name for each element. The tests run the packages' shared cases, the same file, 14 pairs
+  refused and 7 written.
+
 ## [0.16.0] - 2026-11-28
 
 An `ow://` link clicked outside a running game reaches it: `OWLinkListener`, and the Windows handler that

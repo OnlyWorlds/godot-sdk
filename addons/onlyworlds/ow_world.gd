@@ -301,7 +301,8 @@ func add_element(e: OWElement) -> void:
 ## Also two elements of one type whose file names are one once case is folded (NFC, then simple case folding, the
 ## archive's own fold): two ids that are one once folded ([code]Ab1[/code] and [code]ab1[/code]) take names that fold
 ## alike whatever the collision rule picks, and on a disk that folds case one would be written over the other. The
-## refusal names the type and both ids ([method collision_fault]).
+## refusal names the type, both ids and their file names, in the TypeScript and Python packages' words
+## ([method collision_fault]).
 ##
 ## Also a new element whose id cannot be one file name inside its type folder ([method _id_refusal]: holding
 ## [code]/[/code] or [code]\\[/code], a colon or a control character U+0000 to U+001F, or [code].[/code] or
@@ -360,11 +361,22 @@ static func _type_refusal(e: OWElementCore) -> String:
 		% [e.get_value("id"), type, ", ".join(OWTypes.slugs())]
 
 ## The refusal for two elements of one type whose file names are one once folded (NFC, then simple case folding,
-## [method OWUnicode.fold], the archive's own fold), in the words the three engine packages share: the type, both ids
-## and both paths inside the world, the lower id (or the element already in the world) first.
+## [method OWUnicode.fold], the archive's own fold), in the TypeScript SDK's and the Python package's words (their
+## shared cases, [code]case-collide.cases.json[/code]): the type, both ids in code point order and their file names,
+## each as JSON text, as in [code]character element ids "Ab1" and "ab1" give the file names "Ab1.json" and "ab1.json",
+## which are one name once folded (NFC, then simple case folding), so a case-insensitive disk (NTFS, APFS) may keep one
+## file for both.[/code] The two pairs may come in either order; each rel may be a path inside the world or a file name,
+## and only its file name is named.
 static func collision_fault(type: String, first_id: String, first_rel: String, second_id: String, second_rel: String) -> String:
-	return ("%s elements %s and %s would be written at %s and %s, one file name once case is folded (NFC, then simple "
-		+ "case folding), and a writer never writes one element over another") 		% [type, OWJson.quote(first_id), OWJson.quote(second_id), first_rel, second_rel]
+	var a := [first_id, first_rel.get_file()]
+	var b := [second_id, second_rel.get_file()]
+	if second_id < first_id:   # code point order
+		var swap := a
+		a = b
+		b = swap
+	return ("%s element ids %s and %s give the file names %s and %s, which are one name once folded (NFC, then simple "
+		+ "case folding), so a case-insensitive disk (NTFS, APFS) may keep one file for both.") \
+		% [type, OWJson.quote(a[0]), OWJson.quote(b[0]), OWJson.quote(a[1]), OWJson.quote(b[1])]
 
 ## Why a new element's id cannot name its file, or [code]""[/code] (folder spec section 3.2): a file name is made from an
 ## id only when the id is one plain file name and the name passes the archive's own name checks. First the rules the
