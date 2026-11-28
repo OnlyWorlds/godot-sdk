@@ -15,6 +15,17 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two elements whose ids differ only in case are refused in words that name both, and by the fold the archive
+  uses.** `OWWorld.write_folder`, `OWWorld.pack` and `OWFolderExport.export` already refused two elements of one type
+  such as `Ab1` and `ab1`, whose file names Windows and macOS take as one file, but said only that one file name was
+  held. The refusal now names the type and both ids (`character elements "Ab1" and "ab1" would be written at
+  elements/character/Ab1.json and elements/character/ab1.json, one file name once case is folded ...`). Names are
+  compared after NFC and simple case folding, the fold the `.owworld` reader already uses, instead of
+  `String.to_lower`: `İ1` and `i1`, which no disk takes as one file, are now written as two files instead of refused,
+  and `ς1` and `σ1` are now refused. Ids that differ in more than case are written as before.
+
 ## [0.14.0] - 2026-11-28
 
 A game writes an onlyworlds.com world as a world folder, the offline copy the Python package's

@@ -298,6 +298,11 @@ func add_element(e: OWElement) -> void:
 ## [code]""[/code] for a plain [OWElement], a path such as [code]"../x"[/code]): its file would go to a folder no reader
 ## reads, or outside elements/.
 ##
+## Also two elements of one type whose file names are one once case is folded (NFC, then simple case folding, the
+## archive's own fold): two ids that are one once folded ([code]Ab1[/code] and [code]ab1[/code]) take names that fold
+## alike whatever the collision rule picks, and on a disk that folds case one would be written over the other. The
+## refusal names the type and both ids ([method collision_fault]).
+##
 ## Also a new element whose id cannot be one file name inside its type folder ([method _id_refusal]: holding
 ## [code]/[/code] or [code]\\[/code], a colon or a control character U+0000 to U+001F, or [code].[/code] or
 ## [code]..[/code], in the TypeScript and Python packages' words; or a file name the archive's name checks refuse, such
@@ -324,8 +329,11 @@ func write_refusal(only_edited := false) -> String:
 				why = _id_refusal(e)
 			if why != "":
 				return why
-	var fresh := _new_paths()
+	var blockers := {}
+	var fresh := _new_paths(blockers)
 	for e in fresh:
+		if fresh[e] == "" and blockers.has(e):
+			return collision_fault(e.get_type(), blockers[e][1], blockers[e][0], e.id, _name_of(e, true))
 		if fresh[e] == "":
 			var short := _name_of(e, false)
 			var full := _name_of(e, true)
@@ -350,6 +358,13 @@ static func _type_refusal(e: OWElementCore) -> String:
 	return ("a new element (%s) has the type '%s', which is not one of the 22 type slugs as the standard spells them "
 		+ "(%s): a reader reads no other type folder, so nothing is written") \
 		% [e.get_value("id"), type, ", ".join(OWTypes.slugs())]
+
+## The refusal for two elements of one type whose file names are one once folded (NFC, then simple case folding,
+## [method OWUnicode.fold], the archive's own fold), in the words the three engine packages share: the type, both ids
+## and both paths inside the world, the lower id (or the element already in the world) first.
+static func collision_fault(type: String, first_id: String, first_rel: String, second_id: String, second_rel: String) -> String:
+	return ("%s elements %s and %s would be written at %s and %s, one file name once case is folded (NFC, then simple "
+		+ "case folding), and a writer never writes one element over another") 		% [type, OWJson.quote(first_id), OWJson.quote(second_id), first_rel, second_rel]
 
 ## Why a new element's id cannot name its file, or [code]""[/code] (folder spec section 3.2): a file name is made from an
 ## id only when the id is one plain file name and the name passes the archive's own name checks. First the rules the
@@ -418,7 +433,8 @@ static func element_bytes(e: OWElementCore) -> PackedByteArray:
 ## Every file of the world by its path inside it: world.json, each element, and [member other_files].
 ## [param only_edited] gives just the files an edit changed. A read element keeps the path it was read from; a new one
 ## takes its short name, or its full id in place of the tail when a file of this world (one it could not read among
-## them) or another new element holds that path, so no file is written over by another. A new element left with no
+## them) or another new element holds that path, compared after NFC and simple case folding (the archive's own fold,
+## so [code]Ab1.json[/code] holds [code]ab1.json[/code]), so no file is written over by another. A new element left with no
 ## path is left out of the map: one whose two names are both held, and one whose type is not one of the 22 (it has no
 ## folder a reader reads, and a path from it could leave elements/). [method write_refusal] names either.
 func to_files(only_edited := false) -> Dictionary:
@@ -520,14 +536,14 @@ func pack(top: String, include_author_fields := false, include_hidden := true) -
 ## point, so of two whose short names meet the lower id keeps the short form (folder spec §3.2, the writer collision
 ## rule). Paths are compared case-blind, as a case-blind disk would meet them. [code]""[/code] for an element whose
 ## two names are both held.
-func _new_paths() -> Dictionary:
-	var held := {}
+func _new_paths(blockers := {}) -> Dictionary:
+	var held := {}                         # by the archive's fold (OW-18: NFC, then simple case folding): [rel, id or ""]
 	for rel: String in other_files:
-		held[rel.to_lower()] = true
+		held[OWUnicode.fold(rel)] = [rel, ""]
 	var fresh: Array[OWElement] = []
 	for e in elements:
 		if e.source_path != "":
-			held[e.source_path.to_lower()] = true
+			held[OWUnicode.fold(e.source_path)] = [e.source_path, e.id]
 		else:
 			fresh.append(e)
 	fresh.sort_custom(func(a: OWElement, b: OWElement) -> bool: return a.id < b.id)   # String order is code point order
@@ -537,13 +553,16 @@ func _new_paths() -> Dictionary:
 		if _type_refusal(e) != "" or _id_refusal(e) != "":   # no file a reader reads: no path, no name taken from a sibling
 			out[e] = pick
 			continue
-		for rel in [_name_of(e, false), _name_of(e, true)]:
-			if not held.has(rel.to_lower()):
+		var full := _name_of(e, true)
+		for rel in [_name_of(e, false), full]:
+			if not held.has(OWUnicode.fold(rel)):
 				pick = rel
 				break
 		out[e] = pick
 		if pick != "":
-			held[pick.to_lower()] = true
+			held[OWUnicode.fold(pick)] = [pick, e.id]
+		elif held[OWUnicode.fold(full)][1] != "":
+			blockers[e] = held[OWUnicode.fold(full)]   # another element's file: two ids that are one once folded
 	return out
 
 ## A new element's path by the folder format's RECOMMENDED profile (§3.2): [code]<slug>--<id tail>.json[/code], or
