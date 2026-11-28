@@ -1,7 +1,7 @@
 extends RefCounted
 ## Two elements of one type whose file names are one once case is folded (NFC, then simple case folding, the archive's
 ## own fold, folder spec section 4.7 OW-18) are refused by write_folder and by OWFolderExport, before anything is
-## written. For ids like these the collision rule's full-id form folds like the short one, so it cannot settle them.
+## written, in the TypeScript SDK's and the Python package's words (their shared cases: test_case_collide_cases.gd). For ids like these the collision rule's full-id form folds like the short one, so it cannot settle them.
 ## Pairs the fold keeps apart (ß and ss, İ and i) are both written: before this, String.to_lower joined İ and i, and
 ## the pair was refused though no disk merges them (measured on NTFS 2026-11-28).
 
@@ -85,7 +85,7 @@ func get_cases() -> Array:
 
 func _joined_written(t, ids: Array, name: String) -> void:
 	var w := _world(ids, name)
-	t.ok(w.write_refusal().begins_with("character elements "), "refused as a collision: " + w.write_refusal())
+	t.ok(w.write_refusal().begins_with("character element ids "), "refused as a collision: " + w.write_refusal())
 	var root := _root()
 	t.eq(w.write_folder(root + "/w"), ERR_INVALID_DATA, "write_folder refuses")
 	t.eq(Array(DirAccess.get_directories_at(root)) + Array(DirAccess.get_files_at(root)), [], "nothing written")
@@ -96,7 +96,7 @@ func _joined_exported(t, ids: Array, name: String) -> void:
 	var root := _root()
 	var report: OWFolderExport.Report = await _export(root + "/e", ids, name)
 	t.ok(not report.ok, "refused")
-	t.ok(report.message.begins_with("character elements ") and report.message.ends_with(" Nothing was written."),
+	t.ok(report.message.begins_with("character element ids ") and report.message.ends_with(" Nothing was written."),
 		"as a collision: " + report.message)
 	t.eq(Array(DirAccess.get_directories_at(root)) + Array(DirAccess.get_files_at(root)), [], "nothing written, nor a build folder left")
 	P.remove_tree(root)
@@ -117,32 +117,37 @@ func _apart_exported(t, ids: Array, name: String) -> void:
 	P.remove_tree(root)
 	t.done()
 
-func test_the_refusal_names_the_type_both_ids_and_both_paths(t) -> void:
+## The TypeScript SDK's and the Python package's words after the file names (tests/data/case-collide.cases.json).
+const TAIL := (", which are one name once folded (NFC, then simple case folding), so a case-insensitive disk (NTFS, "
+	+ "APFS) may keep one file for both.")
+
+func test_the_refusal_names_the_type_both_ids_and_both_file_names(t) -> void:
 	t.eq(_world(["ab1", "Ab1"], "Bob").write_refusal(),
-		"character elements \"Ab1\" and \"ab1\" would be written at elements/character/bob--Ab1.json and "
-		+ "elements/character/bob--ab1.json, one file name once case is folded (NFC, then simple case folding), "
-		+ "and a writer never writes one element over another", "the words")
+		"character element ids \"Ab1\" and \"ab1\" give the file names \"bob--Ab1.json\" and \"bob--ab1.json\"" + TAIL,
+		"the words")
 	t.done()
 
 func test_the_export_refusal_says_nothing_was_written(t) -> void:
 	var root := _root()
 	var report: OWFolderExport.Report = await _export(root + "/e", ["σ1", "Σ1"], "")
 	t.eq(report.message,
-		"character elements \"Σ1\" and \"σ1\" would be written at elements/character/Σ1.json and "
-		+ "elements/character/σ1.json, one file name once case is folded (NFC, then simple case folding), "
-		+ "and a writer never writes one element over another Nothing was written.", "the words")
+		"character element ids \"Σ1\" and \"σ1\" give the file names \"Σ1.json\" and \"σ1.json\"" + TAIL
+		+ " Nothing was written.", "the words")
 	P.remove_tree(root)
 	t.done()
 
-## A new element that folds like a file the world read is refused too, naming the element read first.
+## A new element that folds like a file the world read is refused too, the two ids in code point order whichever was
+## read.
 func test_a_new_element_folding_like_a_read_one_is_refused(t) -> void:
+	var want := "character element ids \"Ab1\" and \"ab1\" give the file names \"Ab1.json\" and \"ab1.json\"" + TAIL
 	var w := OWWorld.from_files({"world.json": WORLD.to_utf8_buffer(),
 		"elements/character/Ab1.json": "{\"id\": \"Ab1\", \"type\": \"character\"}".to_utf8_buffer()})
 	w.add_element(OWTypes.make("character", {"id": "ab1", "name": ""}))
-	t.eq(w.write_refusal(),
-		"character elements \"Ab1\" and \"ab1\" would be written at elements/character/Ab1.json and "
-		+ "elements/character/ab1.json, one file name once case is folded (NFC, then simple case folding), "
-		+ "and a writer never writes one element over another", "the read element named first")
+	t.eq(w.write_refusal(), want, "the read element the lower id")
+	w = OWWorld.from_files({"world.json": WORLD.to_utf8_buffer(),
+		"elements/character/ab1.json": "{\"id\": \"ab1\", \"type\": \"character\"}".to_utf8_buffer()})
+	w.add_element(OWTypes.make("character", {"id": "Ab1", "name": ""}))
+	t.eq(w.write_refusal(), want, "the new element the lower id")
 	t.done()
 
 ## The ordinary collision rule is unchanged: two ids that differ beyond case keep both files.
