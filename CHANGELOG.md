@@ -15,6 +15,33 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **Links clicked outside the game reach it while it runs: `OWLinkListener`.** A listener on 127.0.0.1 only, never
+  another interface. It takes one `ow://` link (or the site's address for an element) per connection and hands your
+  callback an `OWAddress.Reading`, by default at the end of the frame, on the main thread. The protocol is the Unity
+  SDK's: one UTF-8 line of at most 4096 bytes ending in `\n`, answered `ok` or `refused <reason>`.
+  - A line the address profile refuses is answered with the profile's own word and goes no further, so an HTTP request
+    from a web page is refused as no address.
+  - `start()` answers "" or a word. A port another game or the editor holds is `port_taken`, never an error.
+  - It needs no thread: while the main loop is a `SceneTree` it polls itself every frame, reads only what has arrived,
+    and serves up to 8 connections at once. With another main loop, call `poll()` yourself.
+  - A second callback argument gets the link as received. A `dispatch` that returns `false` turns a link down, and the
+    sender hears `refused no_receiver`.
+  - `OWLinkListener.try_send(port, link)` is the sender.
+  - One difference from Unity's listener: a line ends only at its `\n`. Godot cannot see a sender's close and still
+    answer it, so a sender that closes before its newline is answered `refused no_line` at the timeout, and nothing
+    is handed on.
+- **A Windows handler for `ow://` links, `addons/onlyworlds/ow-link/`.** It is the Unity SDK's forwarder, the same
+  bytes. When a link is opened, it offers the link to the ports in its config in turn, and when none takes it, starts
+  your game with the link as an argument. It is registered only when you run its `install.ps1`, for the current user
+  alone (`HKCU`, no administrator), and `install.ps1 -Uninstall` removes it. A `.gdignore` keeps the folder out of
+  your project's imports and your exports.
+  - Choosing the port, the config and reading the link from the command line at start are the game maker's to do;
+    the README lists them.
+  - In an exported Godot 4.7 game, the example config's `["--ow-link", "{link}"]` arrives as written, in
+    `OS.get_cmdline_args()`.
+
 ## [0.15.0] - 2026-11-28
 
 Two elements of one type whose file names are one name once case is folded are refused in words that name

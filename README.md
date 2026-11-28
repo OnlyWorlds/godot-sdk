@@ -151,6 +151,33 @@ for c: OWCharacter in world.of_type("character"): print(c.name)
 `await OWSync.has_changes(client, world)` asks with one cheap request whether a sync would do anything, so a game can
 poll it on a timer.
 
+**Links clicked outside the game** (Windows). With `OWLinkListener`, an `ow://` link clicked in a browser or a notes
+app can reach your game while it runs:
+
+```gdscript
+var listener := OWLinkListener.new(47616, func(link: OWAddress.Reading): show_element(link.world, link.type, link.id))
+var refusal := listener.start()   # "" when listening; "port_taken" when another game or the editor holds the port
+```
+
+It listens on 127.0.0.1 only. It reads one line per connection, at most 4096 bytes, and can do nothing but hand your
+callback an `OWAddress.Reading`, on the main thread at the end of a frame. A line the address profile refuses is
+answered with the refusal and goes no further. While the main loop is a `SceneTree`, the listener polls itself every
+frame. Keep a reference to it: once the last reference goes, it stops. A second callback argument gets the link as it
+was received. A `dispatch` that returns `false` turns a link down for now, and the sender is told nobody took it.
+
+For a click to arrive, Windows needs a handler for `ow://`. The addon carries one in `addons/onlyworlds/ow-link/`
+([its README](addons/onlyworlds/ow-link/README.md)), and nothing is registered until you run its installer. These are
+yours to do as the game's maker:
+
+- pick the port, and start and stop the listener;
+- write the config: the ports to try and the game to start when none answers;
+- run `install.ps1` on your own machine, or have your installer run it;
+- when the game was started for a link, read the link from the command line. It arrives as written in the config's
+  `args`; with the example's `["--ow-link", "{link}"]` it is the item after `--ow-link` in `OS.get_cmdline_args()`.
+
+Anyone with a program running on the same machine can send the listener a link, as a click can, and a program that
+takes the port before your game does receives the links meant for it. Treat a link like an address the player typed.
+
 ## What's in it
 
 | Part | Classes | What it does |
@@ -160,7 +187,7 @@ poll it on a timer.
 | **Models** | `OWCharacter`, `OWLocation`, … (all 22), `OWElement` | One class per element type, generated from the schema; `OWTypes.make(type, body)` builds the right one. |
 | **On disk** | `OWWorld`, `OWWorldArchive`, `OWWorldExport`, `OWFolderExport`, `OWJson` | World folders and `.owworld` files, read and written in the folder format's own bytes; the one-file download from a world's page on onlyworlds.com, read; a world on onlyworlds.com written as a folder. |
 | **Readers** | `OWLens`, `OWGraph`, `OWLanding`, `OWMapSpace`, `OWCharter`, `OWStrand`, `OWRecord`, `OWReport`, `OWMessage`, `OWNames`, `OWViews`, `OWNameFinder` | Answers worked out from elements you already hold, with no request of their own: what one reader may see of a world, the world as nodes and edges, its most-linked Characters and the most linked of each type, its maps as points and outlines and which of their Pins one reader knows, the rules and the story a world shows first, a Character's record of game runs, in-world messages and reports, how an element is shown, which element names a text mentions. |
-| **Helpers** | `OWCalendar`, `OWAddress`, `OWOpeners`, `OWTools`, `OWId`, `OWUnicode` | A world's own calendar, `ow://` links, an "Open with" menu of OnlyWorlds tools, ids, name comparison. |
+| **Helpers** | `OWCalendar`, `OWAddress`, `OWLinkListener`, `OWOpeners`, `OWTools`, `OWId`, `OWUnicode` | A world's own calendar, `ow://` links, and links clicked outside the game reaching it while it runs (with a Windows handler to register), an "Open with" menu of OnlyWorlds tools, ids, name comparison. |
 
 Every call, with what it answers and what it refuses: [docs/reference.md](docs/reference.md).
 
