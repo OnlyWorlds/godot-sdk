@@ -80,5 +80,10 @@ delivered, 1 the player started, 2 the link was refused, 3 nowhere to deliver it
 
 To write a listener or a sender of your own: connect to `<port>` on the loopback interface (127.0.0.1), write the link
 as UTF-8 followed by `\n` (at most 4096 bytes before it), and read one line back: `ok`, or `refused <reason>`. The
-listener closes the connection after answering. Always end the line with `\n`: Godot's listener takes a line only by
-its newline. `OWLinkListener.try_send` is the GDScript sender.
+listener closes the connection after answering. `OWLinkListener.try_send` is the GDScript sender.
+
+**In Godot, the line must end in `\n`.** Unity's listener also takes a line that ends where the sender closes its
+side. Godot's cannot: when Godot reads that a sender has closed, it closes its own end of the connection too, so
+nothing could be answered after it. The Godot listener therefore never reads past what has arrived. A sender that
+closes before its newline hears `refused no_line` at the timeout, if it is still reading, and nothing is handed on.
+The forwarder, `try_send` and the Unity SDK's `TrySend` always end the line, so they are not affected.

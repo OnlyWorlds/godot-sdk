@@ -213,8 +213,10 @@ func test_a_silent_sender_is_answered_no_line_after_the_timeout(t) -> void:
 	t.done()
 
 func test_a_line_with_no_newline_is_answered_no_line_after_the_timeout(t) -> void:
-	# Unity reads a sender's close as the end of its line; Godot cannot see a close and still answer (a read that
-	# meets it closes this end too), so a line is only ever ended by its newline, and one that has none is no line.
+	# Parts from Unity's "a sender that closes without a newline still delivers the line". In Godot, a read that sees
+	# the sender's close closes our socket too (StreamPeerTCP: ERR_FILE_EOF, status NONE), so nothing can be answered
+	# after it. The listener never reads past what has arrived, a line is ended only by its newline, and one without
+	# it is no line at the timeout.
 	var b := Bench.new()
 	var l := b.started(t, 0, 300)
 	t.eq(_raw(l, LINK.to_utf8_buffer()), OWLinkListener.REFUSED_PREFIX + OWLinkListener.NO_LINE, "answer")
@@ -224,6 +226,9 @@ func test_a_line_with_no_newline_is_answered_no_line_after_the_timeout(t) -> voi
 	t.done()
 
 func test_a_sender_that_closes_at_once_yields_nothing_and_the_next_is_served(t) -> void:
+	# Parts from Unity's "a sender that closes at once is answered no_line". In Godot, a read that sees the sender's
+	# close closes our socket too, so nothing can be answered after it: a sender gone is let go unanswered, and the
+	# listener goes on serving. (One that only half-closes, and still reads, hears no_line at the timeout.)
 	var b := Bench.new()
 	var l := b.started(t, 0, 300)
 	t.eq(_raw(l, PackedByteArray(), 500, true), "", "the sender left: nothing to hear")
