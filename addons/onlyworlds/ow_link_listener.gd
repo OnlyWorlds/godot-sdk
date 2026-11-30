@@ -245,7 +245,9 @@ func _drain(c: _Connection) -> bool:
 	if Time.get_ticks_msec() >= c.deadline or c.drained >= _DRAIN_BYTES:
 		return true
 	var n := c.peer.get_available_bytes()
-	var r: Array = c.peer.get_partial_data(mini(maxi(n, 1), 4096))
+	# All that has arrived, up to what the drain may still take: one piece a frame could leave a fast sender's bytes
+	# unread when the time runs out.
+	var r: Array = c.peer.get_partial_data(mini(maxi(n, 1), _DRAIN_BYTES - c.drained))
 	if r[0] != OK:
 		return true   # the sender closed: it has its answer
 	c.drained += (r[1] as PackedByteArray).size()

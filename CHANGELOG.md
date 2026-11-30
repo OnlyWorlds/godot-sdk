@@ -15,6 +15,13 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Fixed
+
+- `OWLinkListener`, after answering a line past the cap, reads all the sender still has in flight on each poll, up to its
+  64 KiB, where it read one 4 KiB piece a poll; at one poll a frame a fast sender could still have bytes unread when
+  the drain's 200 ms ran out, and closing on unread bytes can reset the connection before the answer arrives. No such
+  loss was seen in tests.
+
 ## [0.16.1] - 2026-11-28
 
 A refusal of two elements whose file names fold to one now reads in the TypeScript SDK's and the Python
