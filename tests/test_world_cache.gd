@@ -2,6 +2,8 @@ extends RefCounted
 ## OWWorldCache: the held world OWSync fills. Ported test by test from the Unity SDK's OWWorldCacheTests, each named
 ## as it is there; Unity's serialization tests are round trips through the cache's own file here.
 
+const P = preload("res://tests/paths.gd")
+
 static func _cache() -> OWWorldCache:
 	return OWWorldCache.new("w-1", "Test World")
 
@@ -10,7 +12,8 @@ static func _add(cache: OWWorldCache, id: String, type: String, name: String) ->
 
 ## A path in the user folder for one test's file, removed first.
 static func _path(name: String) -> String:
-	var path := "user://test-world-cache-%s.json" % name
+	DirAccess.make_dir_recursive_absolute(P.TMP)
+	var path := P.TMP + "/world-cache-%s.json" % name
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 	return path

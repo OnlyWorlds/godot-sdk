@@ -11,7 +11,9 @@ const ADDRESS := "res://codegen/schema-dist/profiles/address.fixture.json"
 const LENS := "res://codegen/schema-dist/profiles/lens.fixture.json"
 ## The npm SDK's and the Python package's shared Open with fixture, vendored byte for byte (not a dist file).
 const OPENERS := "res://tests/data/openers.fixture.json"
-const TMP := "user://ow-test-tmp"
+## The run's own scratch folder: one per process, so two suites at once (two checkouts share one user folder, named
+## by the project's name) never clear each other's files. The runner removes it when the run ends.
+static var TMP: String = "user://ow-test-tmp-%d" % OS.get_process_id()
 
 static func _fixtures() -> String:
 	var env := OS.get_environment("OW_OWWORLD_FIXTURES").replace("\\", "/").trim_suffix("/")

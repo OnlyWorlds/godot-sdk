@@ -8,6 +8,8 @@ extends SceneTree
 ## test waits a frame: TLS is not ready inside a SceneTree's _init); each is awaited before the next.
 ## Exits 0 only when nothing failed; prints the total.
 
+const P = preload("res://tests/paths.gd")
+
 class T:
 	var failures: PackedStringArray = []
 	var checks := 0
@@ -90,6 +92,7 @@ func _init() -> void:
 				if filter != "" and not label.contains(filter):
 					continue
 				await _run(label, c[1])
+	P.remove_tree(P.TMP)
 	print("")
 	print("TOTAL: %d tests, %d passed, %d failed, %d skipped (%d checks) in %.1f s" % [passed + failed + skipped, passed, failed, skipped, checks, (Time.get_ticks_msec() - t_all) / 1000.0])
 	quit(1 if failed > 0 else 0)
