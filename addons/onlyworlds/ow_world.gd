@@ -306,9 +306,9 @@ func add_element(e: OWElement) -> void:
 ##
 ## Also a new element whose id cannot be one file name inside its type folder ([method _id_refusal]: holding
 ## [code]/[/code] or [code]\\[/code], a colon or a control character U+0000 to U+001F, or [code].[/code] or
-## [code]..[/code], in the TypeScript and Python packages' words; or a file name the archive's name checks refuse, such
-## as U+007F, another character Windows refuses or a device name, in the archive's words), whatever its name. An empty
-## id is the no-id refusal.
+## [code]..[/code]; or one whose [code]<id>.json[/code] the archive's name check refuses, such as U+007F, another
+## character Windows refuses or a device name; in the TypeScript and Python packages' words), whatever its name. An
+## empty id is the no-id refusal.
 func write_refusal(only_edited := false) -> String:
 	if info.edited or not only_edited:
 		var id = info.get_value("id")
@@ -378,16 +378,17 @@ static func collision_fault(type: String, first_id: String, first_rel: String, s
 		+ "case folding), so a case-insensitive disk (NTFS, APFS) may keep one file for both.") \
 		% [type, OWJson.quote(a[0]), OWJson.quote(b[0]), OWJson.quote(a[1]), OWJson.quote(b[1])]
 
-## Why a new element's id cannot name its file, or [code]""[/code] (folder spec section 3.2): a file name is made from an
-## id only when the id is one plain file name and the name passes the archive's own name checks. First the rules the
-## TypeScript and Python packages hold, in their order and their words (their shared cases,
-## [code]unsafe-ids.cases.json[/code]): empty, a [code]/[/code] or [code]\\[/code], a colon, a control character U+0000
-## to U+001F, [code].[/code] or [code]..[/code], as in [code]character element id "a/b" cannot be a file name: it holds a
-## path separator, / or \\.[/code] Then the archive's name checks ([method OWWorldArchive.path_fault] and
-## [method OWWorldArchive.name_fault], section 4.7's OW-16 and OW-22), wider than theirs, in the archive's own words:
-## U+007F and U+0080 to U+009F, another character Windows refuses, a device name, a trailing dot or space. The short name
-## and the full-id form are both asked, whatever the name, since the collision rule may take the full id at any time;
-## then each must lie in the type folder.
+## Why a new element's id cannot name its file, or [code]""[/code] (folder spec section 3.2, and the dist's
+## [code]fixtures/folder-writer/unsafe-ids.cases.json[/code]): the id is checked as [code]<id>.json[/code], whatever the
+## element's name, so whether an element is written never hangs on its name or its neighbours. In the TypeScript SDK's
+## order and words: empty, a [code]/[/code] or [code]\\[/code], a colon, a control character U+0000 to U+001F,
+## [code].[/code] or [code]..[/code], as in [code]character element id "a/b" cannot be a file name: it holds a path
+## separator, / or \\.[/code] Then whatever the archive's name check refuses for the one segment
+## [code]<id>.json[/code] ([method OWWorldArchive.segment_fault], section 4.7's OW-22), so a folder that writes always
+## packs: U+007F to U+009F, another character Windows refuses, a device name, as in [code]character element id "con"
+## cannot be a file name: as "con.json" it is a Windows device name.[/code] A named file holds no character the id does
+## not, ends in [code].json[/code] and has a stem holding [code]--[/code], so it passes whenever [code]<id>.json[/code]
+## does. Then each of the element's two names must lie in its type folder (the second guard).
 static func _id_refusal(e: OWElement) -> String:
 	var id := e.id
 	var type := String(e.get_type())
@@ -403,18 +404,15 @@ static func _id_refusal(e: OWElement) -> String:
 	elif id == "." or id == "..":
 		why = "it is . or .."
 	else:
-		var folder := "elements/%s/" % type
-		for rel: String in [_name_of(e, false), _name_of(e, true)]:
-			var file := rel.trim_prefix(folder)
-			var fault := OWWorldArchive.path_fault(file)
-			if fault == "":
-				fault = OWWorldArchive.name_fault(file)
-			if fault != "":
-				why = "its file name %s %s" % [OWJson.quote(file), fault]
-				break
-			if rel.simplify_path() != rel or rel.get_base_dir() + "/" != folder:   # the second guard
-				return "%s element id %s gives the file name %s, which does not lie inside its type folder." \
-					% [type, OWJson.quote(id), OWJson.quote(file)]
+		var fault := OWWorldArchive.segment_fault(id + ".json")
+		if fault != "":
+			why = "as %s it %s" % [OWJson.quote(id + ".json"), fault]
+		else:
+			var folder := "elements/%s/" % type
+			for rel: String in [_name_of(e, false), _name_of(e, true)]:
+				if rel.simplify_path() != rel or rel.get_base_dir() + "/" != folder:   # the second guard
+					return "%s element id %s gives the file name %s, which does not lie inside its type folder." \
+						% [type, OWJson.quote(id), OWJson.quote(rel.trim_prefix(folder))]
 	if why == "":
 		return ""
 	return "%s element id %s cannot be a file name: %s." % [type, OWJson.quote(id), why]

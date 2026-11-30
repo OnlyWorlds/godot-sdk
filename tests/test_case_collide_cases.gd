@@ -1,13 +1,14 @@
 extends RefCounted
-## The TypeScript SDK's and the Python package's shared case-collide cases (tests/data/case-collide.cases.json, the
-## same bytes, held by its sha256), each run through OWWorld.write_refusal, write_folder and OWFolderExport.export: a
-## refused pair is refused before any file lands, in their words (the export's report adds its own "Nothing was
-## written."); a written pair lands at their paths.
+## The folder writer's case-collide cases, as schema-dist publishes them (codegen/schema-dist/fixtures/folder-writer/
+## case-collide.cases.json, held to the vendored MANIFEST.json; the same bytes as the TypeScript SDK's and the Python
+## package's), each run through OWWorld.write_refusal, write_folder and OWFolderExport.export: a refused pair is
+## refused before any file lands, in the TypeScript SDK's words (the export's report adds its own "Nothing was
+## written."); a written pair lands at the case's paths.
 
 const P = preload("res://tests/paths.gd")
 
-const CASES := "res://tests/data/case-collide.cases.json"
-const CASES_SHA256 := "7fec915c2207aa654c01587076883fbdd693dc9f2c5e604733360573ff838b12"
+const CASES := "res://codegen/schema-dist/fixtures/folder-writer/case-collide.cases.json"
+const MANIFEST := "res://codegen/schema-dist/MANIFEST.json"
 const WORLD := "{\"id\": \"w-1\", \"name\": \"W\"}"
 const EMPTY_PAGE := "{\"data\":[],\"has_more\":false,\"next_cursor\":null}"
 
@@ -93,10 +94,11 @@ func get_cases() -> Array:
 		out.append(["case collide cases: %s is written" % _label(c), _written.bind(c)])
 	return out
 
-func test_the_cases_file_is_the_shared_bytes(t) -> void:
-	t.eq(FileAccess.get_sha256(CASES), CASES_SHA256, "the cases' bytes are the TypeScript SDK's and the Python package's")
-	t.eq(_fixture()["refused"].size(), 14, "the refused cases' count")
-	t.eq(_fixture()["written"].size(), 9, "the written cases' count")
+func test_the_cases_file_is_the_dists(t) -> void:
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))["files"]
+	t.eq(FileAccess.get_sha256(CASES), manifest["fixtures/folder-writer/case-collide.cases.json"], "the cases' bytes are the dist's")
+	t.eq(_fixture()["refused"].size(), 16, "the refused cases' count")
+	t.eq(_fixture()["written"].size(), 10, "the written cases' count")
 	t.done()
 
 func _refused(t, c: Dictionary) -> void:   # bound arguments come after the call's

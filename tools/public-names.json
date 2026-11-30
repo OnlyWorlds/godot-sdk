@@ -1477,6 +1477,7 @@
   "OWWorldArchive.path_fault": {},
   "OWWorldArchive.read": {},
   "OWWorldArchive.read_file": {},
+  "OWWorldArchive.segment_fault": {},
   "OWWorldArchive.strip_author_fields": {},
   "OWWorldArchive.without_author_fields": {},
   "OWWorldCache": {},

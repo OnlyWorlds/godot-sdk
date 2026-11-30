@@ -15,6 +15,30 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Fixed
+
+- **A new element's id is checked as `<id>.json`, whatever the element's name** (folder format 0.3.26, schema-dist
+  serial 150). The writer checked the file names it would write instead, so an element named Bob with the id `con`
+  was written as `bob--con.json`, though `con.json` is a Windows device name; any id whose part before its first dot
+  is a device name (`con`, `Con.txt`, `lpt9`) was written once it had a name. Such an id is now refused, named or
+  not, by `OWWorld.write_refusal`, and so by `write_folder`, `pack` and `OWFolderExport.export`. No other id changes
+  outcome: a file name made from a name holds no character its id does not. A refusal from the archive's name check
+  now gives the TypeScript SDK's words, `character element id "con" cannot be a file name: as "con.json" it is a
+  Windows device name.` (before, `its file name "con.json" segment con.json is a Windows reserved name`), and
+  `OWWorldArchive.name_fault` says `is a Windows device name` too. An empty id keeps the writer's own no-id refusal,
+  which says what to do.
+
+### Changed
+
+- `world.json` is stamped `format_version` 0.3.26 by `OWFolderExport` (`OWFolderExport.FORMAT_VERSION`).
+- The writer's three case files are read from the vendored schema-dist (`codegen/schema-dist/fixtures/folder-writer/`,
+  each held to its `MANIFEST.json`), the same bytes as the TypeScript SDK's and the Python package's:
+  `unsafe-ids.cases.json` (24 refused, 5 written, `a` + U+0000 + `b` skipped since a Godot String cannot hold
+  U+0000), `case-collide.cases.json` (16 and 10, the final sigma beside a sigma refused and a code point order pair
+  among the new ones) and `id-tail.cases.json` (9, new as a test; the hand rows it replaces are gone). The copies
+  under `tests/data/` are removed. `OWWorldArchive.segment_fault` is new: OW-22 for one name, the reason without the
+  segment.
+
 ## [0.16.2] - 2026-11-30
 
 The link listener reads all a sender still has in flight before it closes, and the shared case-collide cases are

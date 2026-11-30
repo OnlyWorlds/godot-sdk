@@ -54,16 +54,7 @@ const ROWS := [
 	["Kelvin sign", "\u212A2", "019a9300-0000-7000-8000-0000000000c9", "k2--000000c9.json"],
 	["an id whose last 8 hold '--'", "x", "abcdefgh--ijk", "x--defghijk.json"],
 	["an id of 8 or fewer", "x", "c-9", "x--c-9.json"],
-	# The tail counted in code points, the dash rule as ruled for serial 150 (folder spec §3.2 draft): five cases.
-	["the tail, an emoji last", "Bob", "a1234567\U01F600", "bob--1234567\U01F600.json"],
-	["the tail, an emoji first in the cut", "Bob", "a\U01F6001234567", "bob--\U01F6001234567.json"],
-	["the tail, dashes kept when the cut holds no '--' and starts with none", "Bob", "ab-cd-ef-gh1", "bob--d-ef-gh1.json"],
-	["the tail, a cut starting with '-' cut again without dashes", "Bob", "abcd-efghijk", "bob--defghijk.json"],
-	["the tail, a cut starting with '-' after '--', cut again without dashes", "Bob", "abc--defghij", "bob--cdefghij.json"],
-	["the tail, a short id holding '--' is its own tail", "Bob", "a--b", "bob--a--b.json"],
-	["the tail, a short id starting with '-' is its own tail", "Bob", "-a", "bob---a.json"],
-	["the tail, a cut holding '--' and starting with none, cut again", "Bob", "zzzza--bcdef", "bob--zzabcdef.json"],
-	["the tail, eight or fewer left once the dashes go: all of them", "Bob", "ab------cdef", "bob--abcdef.json"],
+	# The tail's own cases (code points, the dash rule) are the dist's id-tail.cases.json: test_id_tail_cases.gd.
 ]
 
 static func _world() -> OWWorld:
