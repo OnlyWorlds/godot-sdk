@@ -219,6 +219,10 @@ func _take(line: PackedByteArray) -> String:
 		line = line.slice(0, line.size() - 1)
 	if line.size() > MAX_LINE_BYTES:
 		return REFUSED_PREFIX + TOO_LONG
+	# A leading UTF-8 BOM: the engine's decoding drops it, where the Unity SDK keeps it as U+FEFF, which no address
+	# starts with. Refused as Unity refuses it.
+	if line.size() >= 3 and line[0] == 0xEF and line[1] == 0xBB and line[2] == 0xBF:
+		return REFUSED_PREFIX + "not_an_address"
 	var text := line.get_string_from_utf8()
 	var reading := OWAddress.parse_link(text)
 	if not reading.ok:

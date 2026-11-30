@@ -203,6 +203,18 @@ func test_a_crlf_ending_is_the_same_line(t) -> void:
 	b.stop_all()
 	t.done()
 
+func test_a_line_that_starts_with_a_utf8_bom_is_refused_as_unity_refuses_it(t) -> void:
+	# The engine's UTF-8 decoding drops a leading BOM; Unity's keeps it as U+FEFF, which no address starts with.
+	var b := Bench.new()
+	var l := b.started(t)
+	var bytes := PackedByteArray([0xEF, 0xBB, 0xBF])
+	bytes.append_array((LINK + "\n").to_utf8_buffer())
+	t.eq(_raw(l, bytes), OWLinkListener.REFUSED_PREFIX + "not_an_address", "answer")
+	b.deliver()
+	t.eq(b.readings.size(), 0, "nothing read")
+	b.stop_all()
+	t.done()
+
 func test_a_silent_sender_is_answered_no_line_after_the_timeout(t) -> void:
 	var b := Bench.new()
 	var l := b.started(t, 0, 300)

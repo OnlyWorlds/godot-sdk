@@ -17,6 +17,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Changed
 
+- **`OWLinkListener` refuses a line that starts with a UTF-8 byte order mark**, as `refused not_an_address`, the
+  answer the Unity SDK's listener gives (its decoding keeps the mark as U+FEFF, which no address starts with). Godot's
+  UTF-8 decoding drops a leading mark, so the link after it was accepted before. A forwarder writes no mark, so a game
+  should never meet one.
+
 - **A test pins what the addon does with an id that holds half of a surrogate pair** (`tests/test_lone_surrogate.gd`;
   no code changed). The folder format's next serial has the archive's name check refuse such a name ("is not well-formed
   Unicode: it holds half of a surrogate pair", as the TypeScript SDK 4.227.1 does). Here the writer never holds one:
