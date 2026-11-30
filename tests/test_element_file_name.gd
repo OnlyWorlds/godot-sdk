@@ -60,6 +60,9 @@ const ROWS := [
 	["the tail, dashes kept when the cut holds no '--' and starts with none", "Bob", "ab-cd-ef-gh1", "bob--d-ef-gh1.json"],
 	["the tail, a cut starting with '-' cut again without dashes", "Bob", "abcd-efghijk", "bob--defghijk.json"],
 	["the tail, a cut starting with '-' after '--', cut again without dashes", "Bob", "abc--defghij", "bob--cdefghij.json"],
+	["the tail, a short id holding '--' is its own tail", "Bob", "a--b", "bob--a--b.json"],
+	["the tail, a short id starting with '-' is its own tail", "Bob", "-a", "bob---a.json"],
+	["the tail, a cut holding '--' and starting with none, cut again", "Bob", "zzzza--bcdef", "bob--zzabcdef.json"],
 ]
 
 static func _world() -> OWWorld:
