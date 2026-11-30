@@ -63,6 +63,7 @@ const ROWS := [
 	["the tail, a short id holding '--' is its own tail", "Bob", "a--b", "bob--a--b.json"],
 	["the tail, a short id starting with '-' is its own tail", "Bob", "-a", "bob---a.json"],
 	["the tail, a cut holding '--' and starting with none, cut again", "Bob", "zzzza--bcdef", "bob--zzabcdef.json"],
+	["the tail, eight or fewer left once the dashes go: all of them", "Bob", "ab------cdef", "bob--abcdef.json"],
 ]
 
 static func _world() -> OWWorld:
