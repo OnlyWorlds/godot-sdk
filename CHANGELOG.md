@@ -15,6 +15,16 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **A test pins what the addon does with an id that holds half of a surrogate pair** (`tests/test_lone_surrogate.gd`;
+  no code changed). The folder format now has the archive's name check refuse such a name ("is not well-formed
+  Unicode: it holds half of a surrogate pair", as the TypeScript SDK 4.227.1 does). Here the writer never holds one:
+  Godot's JSON parser refuses the escape (`"abc\ud800"`) as an unpaired surrogate, so the folder reader and the
+  `.owworld` reader leave that element file out, name it in `errors` with the parser's reason, and keep its bytes,
+  which is the format's rule for a file that is not JSON. A GDScript `String` cannot hold one either: the engine
+  replaces it with U+FFFD as the string is made.
+
 ## [0.17.0] - 2026-11-30
 
 A minor release because it adds public API (below). The writer follows serial 150's rules: an id is checked as
