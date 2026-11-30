@@ -1,8 +1,8 @@
 extends RefCounted
 ## A new element whose id cannot be one file name inside its type folder is refused before anything is written (folder
-## spec section 3.2): the id is one non-empty segment (no "/", no "\", not "." or ".."), and the file name made from
-## it, short or with the full id, passes the archive's own name checks (OWWorldArchive.path_fault and name_fault,
-## section 4.7's OW-16 and OW-22). Then every resolved path lies inside the folder written, whatever made the name, and
+## spec section 3.2): the id is one non-empty segment (no "/", no "\", not "." or ".."), and <id>.json passes the
+## archive's own name check (OWWorldArchive.name_fault, section 4.7's OW-22), whatever the element's name, so a device
+## name is refused named too. Then every resolved path lies inside the folder written, whatever made the name, and
 ## pack holds every entry name to the reader's checks. Each case writes into box/world two levels inside its own
 ## temporary folder, so a write that left the world folder would still land where the case looks.
 
@@ -15,7 +15,7 @@ const WORLD := "{\"id\": \"0191f3a2-7c4e-7b1a-9d2e-3f4a5b6c7d8e\", \"name\": \"W
 ## character, a device name.
 static func _refused_ids() -> Array:
 	return ["../x", "../../../escaped", "a/b", "a\\b", "..", ".", "ctl" + String.chr(1) + "id", "urn:uuid:" + U,
-		"C:evil", "C:\\evil", "C:\\x", "\\x", "/x", "a<b", "a|b", "a?b", "a*b", "a\"b", "x" + String.chr(0x85)]
+		"C:evil", "C:\\evil", "C:\\x", "\\x", "/x", "a<b", "a|b", "a?b", "a*b", "a\"b", "x" + String.chr(0x85), "con", "Con.txt", "lpt9"]
 
 static func _root() -> String:
 	return ProjectSettings.globalize_path(P.TMP + "/unsafe-ids")
@@ -53,7 +53,7 @@ func get_cases() -> Array:
 			var label := "%s, name '%s'" % [OWJson.quote(id), name]
 			cases.append(["unsafe ids: written %s is refused, nothing written" % label, _refused.bind(id, name)])
 			cases.append(["unsafe ids: a download holding %s is refused, nothing written" % label, _download_refused.bind(id, name)])
-	for pair in [[U, ""], [U, "Probe Name"], ["c-1", ""], ["c-1", "Probe Name"], ["con", "Probe Name"], ["x ", ""]]:
+	for pair in [[U, ""], [U, "Probe Name"], ["c-1", ""], ["c-1", "Probe Name"], ["x ", ""], ["x.", "Probe Name"], ["console", "Probe Name"]]:
 		cases.append(["unsafe ids: %s, name '%s' is one file name and is written" % [OWJson.quote(pair[0]), pair[1]],
 			_written.bind(pair[0], pair[1])])
 	return cases
@@ -110,10 +110,19 @@ func test_the_refusal_names_the_rule_in_the_words_the_other_packages_use(t) -> v
 		"a colon in the id, though the short name is plain")
 	t.eq(_world("ctl" + String.chr(1) + "id", "").write_refusal(),
 		"character element id \"ctl\\u0001id\" cannot be a file name: it holds a control character.", "a control character, escaped")
-	# Behind those rules, the archive's name checks, wider, in their own words.
-	t.ok(_world("x" + String.chr(0x7f), "").write_refusal().begins_with(
-		"character element id \"x%s\" cannot be a file name: its file name " % String.chr(0x7f)), "U+007F, the name check's")
-	t.ok(_world("con", "").write_refusal().contains("con.json"), "a device name")
+	# Behind those rules, the archive's name check on <id>.json, whatever the name, in the TypeScript SDK's words.
+	t.eq(_world("x" + String.chr(0x7f), "").write_refusal(),
+		"character element id \"x%s\" cannot be a file name: as \"x%s.json\" it holds a reserved or control character."
+		% [String.chr(0x7f), String.chr(0x7f)], "U+007F")
+	t.eq(_world("a|b", "Probe Name").write_refusal(),
+		"character element id \"a|b\" cannot be a file name: as \"a|b.json\" it holds a reserved or control character.",
+		"a character Windows refuses, named")
+	t.eq(_world("con", "Bob").write_refusal(),
+		"character element id \"con\" cannot be a file name: as \"con.json\" it is a Windows device name.",
+		"a device name, named: its file would be bob--con.json")
+	t.eq(_world("NUL.x", "").write_refusal(),
+		"character element id \"NUL.x\" cannot be a file name: as \"NUL.x.json\" it is a Windows device name.",
+		"a device name before the first dot, any case")
 	t.done()
 
 ## A refused element takes no path, so it takes no name from a sibling either.

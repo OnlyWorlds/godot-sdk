@@ -327,17 +327,27 @@ static func path_fault(name: String) -> String:
 			return "has an empty, '.' or '..' segment"
 	return ""
 
-## OW-22: every segment lands on any disk. "" when it does.
+## OW-22: every segment lands on any disk. "" when it does, else the segment and [method segment_fault]'s reason.
 static func name_fault(name: String) -> String:
 	for seg in name.split("/"):
-		for i in seg.length():
-			var c := seg.unicode_at(i)
-			if c < 0x20 or (c >= 0x7F and c <= 0x9F) or _BAD_CHARS.contains(String.chr(c)):
-				return "segment %s holds a reserved or control character" % seg.c_escape()
-		if seg.ends_with(".") or seg.ends_with(" "):
-			return "segment %s ends in a dot or a space" % seg.c_escape()
-		if _RESERVED.has(_ascii_upper(seg.get_slice(".", 0))):
-			return "segment %s is a Windows reserved name" % seg.c_escape()
+		var fault := segment_fault(seg)
+		if fault != "":
+			return "segment %s %s" % [seg.c_escape(), fault]
+	return ""
+
+## OW-22 for one segment: why it would not land on every disk, or "". A control character (general category Cc,
+## U+0000 to U+001F and U+007F to U+009F) or one of [code]<>:"|?*[/code]; a trailing dot or space; a Windows device
+## name before its first dot, in any letter case. In the TypeScript SDK's words (its segmentFault), naming no
+## segment, so the folder writer's id check on [code]<id>.json[/code] gives the same reason as the archive.
+static func segment_fault(seg: String) -> String:
+	for i in seg.length():
+		var c := seg.unicode_at(i)
+		if c < 0x20 or (c >= 0x7F and c <= 0x9F) or _BAD_CHARS.contains(String.chr(c)):
+			return "holds a reserved or control character"
+	if seg.ends_with(".") or seg.ends_with(" "):
+		return "ends in a dot or a space"
+	if _RESERVED.has(_ascii_upper(seg.get_slice(".", 0))):
+		return "is a Windows device name"
 	return ""
 
 static func _is_ascii_letter(c: int) -> bool:

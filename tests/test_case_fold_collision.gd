@@ -117,7 +117,7 @@ func _apart_exported(t, ids: Array, name: String) -> void:
 	P.remove_tree(root)
 	t.done()
 
-## The TypeScript SDK's and the Python package's words after the file names (tests/data/case-collide.cases.json).
+## The TypeScript SDK's and the Python package's words after the file names (the dist's fixtures/folder-writer/case-collide.cases.json).
 const TAIL := (", which are one name once folded (NFC, then simple case folding), so a case-insensitive disk (NTFS, "
 	+ "APFS) may keep one file for both.")
 

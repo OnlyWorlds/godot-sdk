@@ -36,7 +36,9 @@ extends RefCounted
 ## integer past 2^53 in the world is written rounded, where the Python package writes every digit.
 
 ## The folder format version an export declares in world.json: the dist's folder check's [code]FORMAT_VERSION[/code].
-const FORMAT_VERSION := "0.3.25"
+## 0.3.26 (schema-dist serial 150) is the writers' naming rules: an id checked as [code]<id>.json[/code] whatever its
+## name, the tail in code points.
+const FORMAT_VERSION := "0.3.26"
 ## The name this addon's releases publish under ([code]onlyworlds-godot-X.Y.Z.zip[/code]): the [code]tool[/code] of
 ## the [code]producer[/code] line.
 const PRODUCER_TOOL := "onlyworlds-godot"
