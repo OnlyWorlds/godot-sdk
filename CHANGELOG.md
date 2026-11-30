@@ -15,6 +15,12 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- The TypeScript SDK's and the Python package's shared case-collide cases are followed at their 4.225.0 and 0.159.0
+  bytes: 23 cases, two new written ones among them (a final sigma beside a sigma in otherwise different ids, and the
+  Kelvin sign beside a k), and all pass.
+
 ### Fixed
 
 - `OWLinkListener`, after answering a line past the cap, reads all the sender still has in flight on each poll, up to its

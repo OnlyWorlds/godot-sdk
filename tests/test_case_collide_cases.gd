@@ -7,7 +7,7 @@ extends RefCounted
 const P = preload("res://tests/paths.gd")
 
 const CASES := "res://tests/data/case-collide.cases.json"
-const CASES_SHA256 := "e3992a35b1389188edd6c95aec24a727920644d01fff802eb243c01f0ff9f427"
+const CASES_SHA256 := "7fec915c2207aa654c01587076883fbdd693dc9f2c5e604733360573ff838b12"
 const WORLD := "{\"id\": \"w-1\", \"name\": \"W\"}"
 const EMPTY_PAGE := "{\"data\":[],\"has_more\":false,\"next_cursor\":null}"
 
@@ -96,7 +96,7 @@ func get_cases() -> Array:
 func test_the_cases_file_is_the_shared_bytes(t) -> void:
 	t.eq(FileAccess.get_sha256(CASES), CASES_SHA256, "the cases' bytes are the TypeScript SDK's and the Python package's")
 	t.eq(_fixture()["refused"].size(), 14, "the refused cases' count")
-	t.eq(_fixture()["written"].size(), 7, "the written cases' count")
+	t.eq(_fixture()["written"].size(), 9, "the written cases' count")
 	t.done()
 
 func _refused(t, c: Dictionary) -> void:   # bound arguments come after the call's
