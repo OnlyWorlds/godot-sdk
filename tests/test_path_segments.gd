@@ -142,8 +142,8 @@ static func _judge(literal: String, values: PackedStringArray, where: String) ->
 		problems.append("a path format other than %s: " + where)
 	if slots != values.size():
 		problems.append("a path with %d slots and %d values: %s" % [slots, values.size(), where])
-	# _seg("id", id): the checking helper, named for the value it checks (type, id, field, a proposal's pid or a file's file_id).
-	var checked := RegEx.create_from_string('^_seg\\("(type|id|field|pid|file_id)", \\1\\)$')
+	# _seg("id", id): the checking helper, named for the value it checks (type, id, field, a proposal's pid, a file's file_id or an account token's token_id).
+	var checked := RegEx.create_from_string('^_seg\\("(type|id|field|pid|file_id|token_id)", \\1\\)$')
 	for v in values:
 		if checked.search(v) == null:
 			problems.append("a value not checked by _seg (%s) in a request path: %s" % [v, where])

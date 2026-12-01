@@ -333,18 +333,20 @@ class Session:
 		answer.append_array(page)
 		_answer(p, answer, now)
 		# Every other connection already accepted, answered in this same poll: the same bytes to a request that is
-		# right with the same state (a browser's retry), the 404 to anything else, and no exchange for either.
+		# right with the same state (a browser's retry), the 404 to any other whole request, and no exchange for either.
+		# A head still coming (an idle connection among them) is left as it is: a later poll answers it the 404 once
+		# whole, and the finish closes it unanswered, as the Unity SDK's listener does.
 		for other in _peers.duplicate():
 			if other == p or other.draining:
 				continue
 			var head = _read_head(other, now)
 			if head is PackedByteArray and _right_target(head) != "":
 				_answer(other, answer, now)
+			elif head is PackedByteArray:
+				_answer(other, _NOT_FOUND.to_utf8_buffer(), now)
 			elif head is bool and head:
 				other.peer.disconnect_from_host()
 				_peers.erase(other)
-			else:
-				_answer(other, _NOT_FOUND.to_utf8_buffer(), now)
 		_exchange("http://%s:%d%s" % [_ADDRESS, _port, target])
 
 	# The claim cleared the timer; a stop may still end the sign-in while this is in flight. keel's late answer is then
