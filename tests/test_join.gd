@@ -288,7 +288,8 @@ func test_an_ai_links_preview_reads_a_visits_days_and_a_staying_link_none(t) -> 
 	var staying := PREVIEW.duplicate(true)
 	staying["visit_days"] = null
 	for c in [[visit, 7, "a visit: its days, an int"], [staying, null, "a link that stays: null"],
-			[PREVIEW, null, "no key: null"], [_json(visit).replace("\"visit_days\":7", "\"visit_days\":7.5"), null, "not a whole number: null"]]:
+			[PREVIEW, null, "no key: null"],
+			[_json(visit).replace("\"visit_days\":7", "\"visit_days\":7.5"), null, "not a whole number: null"]]:
 		var r := await _preview(_answering(200, c[0]))
 		t.ok(r.value is OWJoin.Preview, "%s: a preview (%s)" % [c[2], r.error])
 		if r.value is OWJoin.Preview:

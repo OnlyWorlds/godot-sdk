@@ -27,6 +27,13 @@ build. The entries below are in the detail a maintainer needs; the history befor
   the TypeScript SDK 4.230.0, its test vector ported; the wire document the tests hold the client to is the server's
   of 2026-12-01.
 
+- **The change feed on an account token.** onlyworlds.com now serves `GET /changes` to an account token (`ow_a_`)
+  that names its world: `changes()` and `changes_head()` on a client built with an account token and a `world` send
+  `world=<id>` with the Bearer, and read the person's own slice of that world (a guest's or a contributor's as for
+  their key; a world they cannot read is a 404). Without `world` both are refused before anything is sent, as before;
+  a keyless client is still refused, and a world key's call is unchanged. Keep a cursor and a tip per world and per
+  signed-in person. Parity with the TypeScript SDK 4.229.0, its test vector ported.
+
 ### Changed
 
 - **`OWLinkListener` refuses a line that starts with a UTF-8 byte order mark**, as `refused not_an_address`, the
