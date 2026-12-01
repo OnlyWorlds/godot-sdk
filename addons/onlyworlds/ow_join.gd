@@ -86,10 +86,13 @@ class Pick:
 
 ## An agent's seat in the world, from an agent code's answer.
 class Seat:
-	const KEYS := ["id", "role", "agent_name"]
+	const KEYS := ["id", "role", "agent_name", "ends_at"]
 	var id := ""
 	var role := ""
 	var agent_name := ""
+	## A visit's seat: when it ends (ISO 8601, UTC, as sent), after which its key no longer works. Null for a seat
+	## that stays until it is removed, and from a server that sends no such key.
+	var ends_at: Variant = null
 
 	static func of(v: Variant) -> Seat:
 		if not (v is Dictionary):
@@ -98,6 +101,7 @@ class Seat:
 		s.id = OWJoin._string(v, "id")
 		s.role = OWJoin._string(v, "role")
 		s.agent_name = OWJoin._string(v, "agent_name")
+		s.ends_at = OWJoin._maybe(v, "ends_at")
 		return s
 
 ## One thing in a join preview's glimpse: its name and its element type ([code]character[/code],
@@ -176,7 +180,7 @@ class Glimpse:
 ## [code]preview_join[/code]; the TypeScript SDK's [code]OwJoinPreview[/code]).
 class Preview:
 	const KEYS := ["reader", "world", "invited_by", "owner_character", "role", "with_character", "expires_at", "note",
-		"character_name", "glimpse", "max_uses", "uses_left", "name_required", "characters"]
+		"character_name", "glimpse", "max_uses", "uses_left", "name_required", "characters", "visit_days"]
 	## Who the code is for: [code]player[/code] (a friend with no account; [method OWJoin.redeem] gives a read key),
 	## [code]agent[/code] (an AI agent; the same call gives a seat's write key and secret), or [code]person[/code] (a
 	## signed-in account accepts it with [method OWClient.accept_join], not here).
@@ -216,6 +220,9 @@ class Preview:
 	var name_required: Variant = null
 	## The [OWJoin.Pick]s, in the owner's order; empty when [member name_required], null on a link for one.
 	var characters: Variant = null
+	## An AI's link that is a visit: how many days the seat lasts after joining (an int), then its key stops working.
+	## Null for a seat that stays until it is removed, on every other link, and from a server that sends no such key.
+	var visit_days: Variant = null
 
 	static func of(v: Dictionary) -> Preview:
 		var p := Preview.new()
@@ -234,6 +241,7 @@ class Preview:
 		p.name_required = v.get("name_required") if v.get("name_required") is bool else null
 		if v.get("characters") is Array:
 			p.characters = OWJoin._rows(v, "characters").map(func(x): return Pick.of(x))
+		p.visit_days = OWJoin._whole(v.get("visit_days"))
 		return p
 
 	## A party link: more than one player joins by it, each as a picked or a fresh Character.
@@ -264,8 +272,10 @@ class Joined:
 	var base_url: Variant = null
 	## An agent's: the lines of a [code].env[/code] file; null for a player.
 	var env: Variant = null
-	## An agent's: the world's front door for the new seat (its sponsor, its Character, the Charter to read first), a
-	## Dictionary as served, as [method OWClient.me] serves it; null for a player.
+	## An agent's: the world's front door for the new seat (its sponsor, its Character, the Charter to read first and,
+	## from keel's of 2026-12-01, its own text: [code]charter_text[/code], the first 20,000 code points, and
+	## [code]charter_text_more[/code], true when cut), a Dictionary as served, as [method OWClient.me] serves it; null
+	## for a player.
 	var front_door: Variant = null
 	## An agent's: the world's reading aids as the new seat reads them, the Charter, the Guide, the Domains and the
 	## strand ([method OWCharter.served] of the answer, the same packet as [code]GET /me[/code]'s); null for a player or

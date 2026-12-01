@@ -8,14 +8,14 @@ extends RefCounted
 ## names is one keel lists. The checks are the Unity SDK's OWWireContractTests, those that apply to these calls.
 ##
 ## The fixture is keel's published document as the Unity SDK's tools/refresh_wire.py reduces it, vendored byte for
-## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at c16b37d, fetched
-## 2026-11-27T06:16+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
-## b5397af165459e662fc2545b8d10b767f1e2825bdf2578141e5c0f2ff120eb98, checked below. A trailing slash is ignored when
+## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 2bb965c, fetched
+## 2026-12-01T18:58+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
+## 5284de95800c6058df617be3f0c5ea947078258b493b6de1fcda5199b84ffd82, checked below. A trailing slash is ignored when
 ## matching (keel serves both spellings). Answer keys go one level down there: data[].name, world.id.
 
 const Fake := preload("res://tests/fake_transport.gd")
 const WIRE := "res://tests/data/keel-wire.json"
-const WIRE_SHA256 := "b5397af165459e662fc2545b8d10b767f1e2825bdf2578141e5c0f2ff120eb98"
+const WIRE_SHA256 := "5284de95800c6058df617be3f0c5ea947078258b493b6de1fcda5199b84ffd82"
 const BASE := "https://example.test/api/v2"
 
 ## Never a declared parameter in OpenAPI: a body's media type.
@@ -144,6 +144,13 @@ func _record() -> Array:
 		await c.get_world()
 		await c.get_element("character", "c1", {"expand": ["friends"], "fields": ["name"], "view_as": "public"})
 		await c.members()   # the account token's; the keyless client's is refused, nothing sent
+		# The feed: the account token's names its world (keel's of 2026-12-01); the keyless client's is refused.
+		fake.body = "{\"changes\":[],\"has_more\":false,\"head\":0,\"cursor\":\"0\"}"
+		await c.changes({"since": "4:069620b9-0794-708d-8000-42b0ea685f38", "after": "2026-10-22T00:00:00Z"})
+		fake.headers = {"etag": "W/\"0:-\""}
+		await c.changes_head()
+		await c.changes_head()   # sends If-None-Match
+		fake.headers = {}
 		fake.body = "{\"data\":[],\"has_more\":false}"
 		await c.list("character", {"limit": 5, "cursor": "c", "fields": ["name"], "name": "n", "name_contains": "m",
 			"supertype": "s", "subtype": "u", "expand": ["friends"], "ids": ["c1"], "created_by": "owner", "view_as": "public"})
@@ -194,8 +201,8 @@ func test_the_fixture_is_the_vendored_bytes(t) -> void:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(FileAccess.get_file_as_bytes(WIRE))
-	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk c16b37d's copy, byte for byte")
-	t.eq(_doc()["fetched"], "2026-11-27T06:16+01:00", "")
+	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 2bb965c's copy, byte for byte")
+	t.eq(_doc()["fetched"], "2026-12-01T18:58+01:00", "")
 	t.done()
 
 func test_every_call_hits_a_path_and_method_keel_serves(t) -> void:
@@ -282,10 +289,10 @@ func test_every_body_key_is_one_keel_declares(t) -> void:
 func test_the_recording_covers_every_read_and_write(t) -> void:
 	# An empty recording would pass the checks above with nothing checked.
 	var calls := await _record()
-	t.eq(calls.size(), 4 * (12 + 7 + 9 + 10) + 6 + 5 + 3,
+	t.eq(calls.size(), 4 * (12 + 7 + 9 + 10) + 9 + 5 + 3,
 		("12 reads, 7 writes, 9 proposal calls and 10 files and images requests to keel on each world key (list_all one page), "
-		+ "6 reads on an account token, 5 on no key (its roster refused); neither writes, proposes nor sends a file; the keyless "
-		+ "preview and redeem, and a person's join on an account token"))
+		+ "9 reads on an account token (the feed's three among them), 5 on no key (its roster and feed refused); neither "
+		+ "writes, proposes nor sends a file; the keyless preview and redeem, and a person's join on an account token"))
 	var paths := {}
 	for c in calls:
 		paths[c.method + " " + _keel_path(c.url)] = true
@@ -300,7 +307,10 @@ func test_the_recording_covers_every_read_and_write(t) -> void:
 			"POST /api/v2/location/l1/files", "GET /api/v2/location/l1/files/f1/download", "DELETE /api/v2/location/l1/files/f1",
 			"POST /api/v2/media/ticket", "POST /api/v2/media/remove-ticket"]:
 		t.ok(paths.has(p), "%s is recorded" % p)
-	t.eq(calls.filter(func(c): return c.url.contains("world=")).size(), 9, "the world reads of an account token and of no key")
+	t.eq(calls.filter(func(c): return c.url.contains("world=")).size(), 12,
+		"the world reads of an account token (its feed's three among them) and of no key")
+	t.eq(calls.filter(func(c): return c.url.contains("/changes/") and c.url.contains("world=w1")).size(), 3,
+		"the feed on an account token names its world")
 	t.ok(calls.any(func(c): return c.headers.has("If-None-Match")), "a tip read with a tag is recorded")
 	var create_only := func(c): return c.url.ends_with("/bulk/") and c.body is String and JSON.parse_string(c.body).get("create_only") == true
 	t.eq(calls.filter(create_only).size(), 4, "a bulk write with create_only on each world key")
@@ -477,14 +487,28 @@ func test_the_preview_reads_every_key_keel_serves_on_it(t) -> void:
 		t.ok(served.has(k), "keel serves %s on a preview" % k)
 	t.done()
 
+func test_the_agents_seat_reads_every_key_keel_serves_on_it(t) -> void:
+	# The other way round for an agent's seat (npm's wire gate holds the agent join's seat both ways): a key keel adds
+	# there fails here until OWJoin.Seat reads it (4.230.0: ends_at, a visit's end).
+	var served := _below(_doc()["paths"]["/api/v2/join"]["POST"]["response"], "seat.")
+	var read: Array = OWJoin.Seat.KEYS.duplicate()
+	served.sort()
+	read.sort()
+	t.eq(read, served, "OWJoin.Seat reads every key keel serves on an agent's seat, and only those")
+	t.done()
+
 func test_the_members_and_me_answers_serve_what_their_docs_name(t) -> void:
 	# members() and me() answer the bodies as served; their doc comments name these keys.
 	var members: Array = _below(_doc()["paths"]["/api/v2/members"]["GET"]["response"], "data[].")
-	for k in ["id", "kind", "role", "character", "status", "lenses", "lenses_from", "name"]:
+	for k in ["id", "kind", "role", "character", "status", "lenses", "lenses_from", "name", "ends_at"]:
 		t.ok(members.has(k), "GET /members serves data[].%s" % k)
 	var me: Array = _top(_doc()["paths"]["/api/v2/me"]["GET"]["response"])
-	for k in ["world", "scope", "kind", "role", "membership", "character", "lenses", "reading_aids", "front_door"]:
+	for k in ["world", "scope", "kind", "role", "membership", "character", "lenses", "reading_aids", "front_door",
+			"ends_at"]:
 		t.ok(me.has(k), "GET /me serves %s" % k)
+	var door := _below(_doc()["paths"]["/api/v2/me"]["GET"]["response"], "front_door.")
+	for k in ["charter_text", "charter_text_more"]:
+		t.ok(door.has(k), "GET /me serves front_door.%s" % k)
 	t.done()
 
 # -- Errors -------------------------------------------------------------------------------------------------------------

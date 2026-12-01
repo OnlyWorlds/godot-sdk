@@ -46,8 +46,8 @@ func _calls() -> Array:
 			{"ids": ["l1"], "created_by": "owner", "expand": ["zone"], "view_as": "public", "name_contains": "harb"})],
 		["list all", false, true, true, func(c): return await c.list_all("location")],
 		["get", false, true, true, func(c): return await c.get_element("location", "l1")],
-		["changes", false, false, false, func(c): return await c.changes()],
-		["changes head", false, false, false, func(c): return await c.changes_head()],
+		["changes", false, true, false, func(c): return await c.changes()],
+		["changes head", false, true, false, func(c): return await c.changes_head()],
 	]
 
 const ANSWER := "{\"data\":[],\"has_more\":false,\"changes\":[],\"head\":0,\"cursor\":\"0\",\"id\":\"l1\"}"
@@ -125,8 +125,8 @@ func test_pin_unknown_key_reads_as_a_prefixed_key(t) -> void:
 
 func test_account_token_bearer_never_a_pin_world_on_its_reads(t) -> void:
 	var all := await _sweep(t, "ow_a_acct", "1234", "w1")
-	t.eq(all.map(func(s): return s[0]), ["health", "world", "members", "list", "list (typed options)", "list all", "get"],
-		"the health pulse, the world reads and the roster sent; /me and the feed refused")
+	t.eq(all.map(func(s): return s[0]), ["health", "world", "members", "list", "list (typed options)", "list all", "get",
+		"changes", "changes head"], "the health pulse, the world reads, the roster and the feed sent; /me refused")
 	for s in all:
 		if _sent_with_none(t, s[0], s[2]):
 			continue
@@ -160,6 +160,66 @@ func test_account_token_without_world_refuses_the_world_reads(t) -> void:
 		t.eq(fake.calls.size(), 0, "%s: nothing sent" % call[0])
 		if r.error != null:
 			t.ok(r.error.message.ends_with("Nothing was sent."), "%s: the refusal says so (%s)" % [call[0], r.error.message])
+	t.done()
+
+# -- The feed on an account token (the TypeScript SDK 4.229.0's test/changes-account.test.mjs) ------------------------
+
+static func _query_of(url: String) -> Dictionary:
+	var q := {}
+	for p in _query(url):
+		q[p[0]] = p[1]
+	return q
+
+func test_changes_on_an_account_token_with_world_sends_world_and_the_bearer_alone(t) -> void:
+	# keel's of 2026-12-01 serves GET /changes to an account token with world=<id>.
+	var fake = Fake.new()
+	fake.body = "{\"changes\":[],\"cursor\":7,\"has_more\":false,\"head\":7}"
+	var r := await _make(fake, "ow_a_acct", null, "w 1").changes({"since": "3"})
+	t.ok(r.ok, "answered (%s)" % r.error)
+	if r.ok:
+		t.eq(r.value.cursor, "7", "the cursor as text")
+	t.eq(fake.calls.size(), 1, "one request")
+	if fake.calls.size() == 1:
+		t.eq(_path(fake.last().url), "/changes/", "the feed's path")
+		var q := _query_of(fake.last().url)
+		t.eq(q.get("world"), "w 1", "world=, escaped and read back")
+		t.eq(q.get("since"), "3", "since as given")
+		t.eq(fake.last().headers.keys(), ["Authorization"], "the Bearer alone: no API-Key, no API-Pin")
+		t.eq(fake.last().headers.get("Authorization"), "Bearer ow_a_acct", "the token as its Bearer")
+	t.done()
+
+func test_changes_head_on_an_account_token_with_world_sends_head_and_world(t) -> void:
+	var fake = Fake.new()
+	fake.body = "{\"head\":7,\"cursor\":7}"
+	fake.headers = {"etag": "W/\"h7\""}
+	var r := await _make(fake, "ow_a_acct", null, "w1").changes_head()
+	t.ok(r.ok, "answered (%s)" % r.error)
+	if r.ok:
+		t.eq([r.value.head, r.value.cursor, r.value.unchanged], [7, "7", false], "head, cursor, unchanged")
+	t.eq(fake.calls.size(), 1, "one request")
+	if fake.calls.size() == 1:
+		var q := _query_of(fake.last().url)
+		t.eq([q.get("head"), q.get("world")], ["true", "w1"], "head=true and world=")
+		t.eq(fake.last().headers.get("Authorization"), "Bearer ow_a_acct", "the Bearer")
+	t.done()
+
+func test_the_feed_on_an_account_token_without_world_is_refused_nothing_sent(t) -> void:
+	var fake = Fake.new()
+	var c := _make(fake, "ow_a_acct", null)
+	for r: OWClient.Reply in [await c.changes(), await c.changes_head()]:
+		t.ok(r.error != null and r.error.kind == OWApiError.REFUSED and r.error.message.contains("world"),
+			"refused, naming world (%s)" % r.error)
+	t.eq(fake.calls.size(), 0, "nothing sent")
+	t.done()
+
+func test_changes_on_a_world_key_sends_the_key_and_no_world(t) -> void:
+	var fake = Fake.new()
+	fake.body = "{\"changes\":[],\"cursor\":7,\"has_more\":false,\"head\":7}"
+	await _make(fake, "ow_r_test", null).changes()
+	t.eq(fake.calls.size(), 1, "one request")
+	if fake.calls.size() == 1:
+		t.ok(not _names(fake.last().url).has("world"), "no world=")
+		t.eq(fake.last().headers.keys(), ["API-Key"], "the key alone")
 	t.done()
 
 func test_world_reads_paths_and_world_placement(t) -> void:
