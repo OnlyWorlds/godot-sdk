@@ -212,6 +212,22 @@ func test_an_agents_answer_is_a_seat_key_and_secret(t) -> void:
 		t.eq(j.env, "OW_KEY=ow_w_seat", "the .env lines")
 	t.done()
 
+func test_a_visits_seat_reads_when_it_ends_and_a_staying_seat_reads_none(t) -> void:
+	# The TypeScript SDK 4.230.0 types the agent join's seat.ends_at: a visit's seat ends 7 days after the AI joins,
+	# its key stops working then; null for a seat that stays until it is removed. An older keel sends no key: none.
+	var visiting := AGENT_JOINED.duplicate(true)
+	visiting["seat"]["ends_at"] = "2026-12-08T18:00:00+00:00"
+	var staying := AGENT_JOINED.duplicate(true)
+	staying["seat"]["ends_at"] = null
+	var cases := [[visiting, "2026-12-08T18:00:00+00:00", "a visit's seat: when it ends, as sent"],
+		[staying, null, "a seat that stays: null"], [AGENT_JOINED, null, "no key: null"]]
+	for c in cases:
+		var r := await _redeem(_answering(201, c[0]), {"agent_name": "Scribe"})
+		t.ok(r.value is OWJoin.Joined and r.value.seat != null, "%s: a seat (%s)" % [c[2], r.error])
+		if r.value is OWJoin.Joined and r.value.seat != null:
+			t.eq(r.value.seat.ends_at, c[1], c[2])
+	t.done()
+
 func test_an_agents_answer_carries_the_front_door_and_the_reading_aids(t) -> void:
 	# The sponsor who answers for the seat, their Character and the Charter to read first; the same packet as GET /me's.
 	var r := await _redeem(_answering(201, AGENT_JOINED), {"agent_name": "Scribe"})
@@ -259,6 +275,25 @@ func test_a_preview_reads_every_field(t) -> void:
 		t.eq(p.uses_left, null, "uses_left")
 		t.eq(p.name_required, null, "name_required")
 		t.eq(p.characters, null, "characters")
+	t.done()
+
+func test_an_ai_links_preview_reads_a_visits_days_and_a_staying_link_none(t) -> void:
+	# The TypeScript SDK 4.230.0's OwJoinPreview.visit_days: an AI's link that is a visit names how many days the seat
+	# lasts after joining (7); null for a seat that stays, and on every other link. An older keel sends no key: none.
+	var visit := PREVIEW.duplicate(true)
+	visit["reader"] = "agent"
+	visit["role"] = "contributor"
+	visit["with_character"] = false
+	visit["visit_days"] = 7
+	var staying := PREVIEW.duplicate(true)
+	staying["visit_days"] = null
+	for c in [[visit, 7, "a visit: its days, an int"], [staying, null, "a link that stays: null"],
+			[PREVIEW, null, "no key: null"], [_json(visit).replace("\"visit_days\":7", "\"visit_days\":7.5"), null, "not a whole number: null"]]:
+		var r := await _preview(_answering(200, c[0]))
+		t.ok(r.value is OWJoin.Preview, "%s: a preview (%s)" % [c[2], r.error])
+		if r.value is OWJoin.Preview:
+			t.eq(r.value.visit_days, c[1], c[2])
+			t.eq(typeof(r.value.visit_days), typeof(c[1]), "%s: its kind" % c[2])
 	t.done()
 
 func test_a_person_links_preview_reads_the_note_as_written_line_break_kept(t) -> void:

@@ -336,8 +336,11 @@ func get_world() -> Reply:
 	return _object(await _request("GET", "/world/", [], {"world_read": true}))
 
 ## [code]GET /me/[/code]: who this world key is, the body as served: [code]{world, scope, kind, role, membership,
-## character, lenses, name?, front_door, reading_aids}[/code]. [code]OWCharter.served(reply.value)[/code] reads its
-## reading aids (the Charter, the Guide, the Domains, the strand). The one read sent with the PIN, so a wrong PIN shows
+## character, lenses, name?, ends_at?, front_door, reading_aids}[/code]. [code]ends_at[/code], on an AI's seat: when its
+## visit ends (ISO 8601, UTC), after which this key no longer works, or null for a seat that stays.
+## [code]front_door.charter_text[/code] is the Charter's own text, its first 20,000 code points, and
+## [code]front_door.charter_text_more[/code] true when it was cut (both null where [code]charter[/code] is).
+## [code]OWCharter.served(reply.value)[/code] reads its reading aids (the Charter, the Guide, the Domains, the strand). The one read sent with the PIN, so a wrong PIN shows
 ## on this call first, which makes it the connection test for a key that can write; beside a key that cannot (a read
 ## key, a player's), onlyworlds.com never reads a PIN. A world key's call: an account token and a keyless client are
 ## refused, nothing sent. Mirrors the TypeScript SDK's [code]me[/code].
@@ -347,7 +350,9 @@ func me() -> Reply:
 ## [code]GET /members/[/code]: the world's roster, the rows of keel's [code]{data}[/code] (no paging), each a
 ## Dictionary as served: [code]id[/code] (the membership id that [code]created_by[/code] holds, null for the owner),
 ## [code]kind[/code], [code]role[/code], [code]character[/code], [code]status[/code] (removed rows stay),
-## [code]lenses[/code], [code]lenses_from[/code], and [code]name[/code] where this key is served it; an answer
+## [code]lenses[/code], [code]lenses_from[/code], [code]name[/code] where this key is served it, and on an AI's seat
+## [code]ends_at[/code] (when a visit ends, or null for one that stays; a time past means its key no longer works,
+## though the row reads active until the seat is removed); an answer
 ## without rows is an empty list. The list [OWMessage] takes as [code]members[/code]. A world key reads its own world's;
 ## an account token the one [member world] names (refused without it); a keyless client is refused: the roster has no
 ## public reader. Mirrors the TypeScript SDK's [code]members[/code].

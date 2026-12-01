@@ -477,14 +477,27 @@ func test_the_preview_reads_every_key_keel_serves_on_it(t) -> void:
 		t.ok(served.has(k), "keel serves %s on a preview" % k)
 	t.done()
 
+func test_the_agents_seat_reads_every_key_keel_serves_on_it(t) -> void:
+	# The other way round for an agent's seat (npm's wire gate holds the agent join's seat both ways): a key keel adds
+	# there fails here until OWJoin.Seat reads it (4.230.0: ends_at, a visit's end).
+	var served := _below(_doc()["paths"]["/api/v2/join"]["POST"]["response"], "seat.")
+	var read: Array = OWJoin.Seat.KEYS.duplicate()
+	served.sort()
+	read.sort()
+	t.eq(read, served, "OWJoin.Seat reads every key keel serves on an agent's seat, and only those")
+	t.done()
+
 func test_the_members_and_me_answers_serve_what_their_docs_name(t) -> void:
 	# members() and me() answer the bodies as served; their doc comments name these keys.
 	var members: Array = _below(_doc()["paths"]["/api/v2/members"]["GET"]["response"], "data[].")
-	for k in ["id", "kind", "role", "character", "status", "lenses", "lenses_from", "name"]:
+	for k in ["id", "kind", "role", "character", "status", "lenses", "lenses_from", "name", "ends_at"]:
 		t.ok(members.has(k), "GET /members serves data[].%s" % k)
 	var me: Array = _top(_doc()["paths"]["/api/v2/me"]["GET"]["response"])
-	for k in ["world", "scope", "kind", "role", "membership", "character", "lenses", "reading_aids", "front_door"]:
+	for k in ["world", "scope", "kind", "role", "membership", "character", "lenses", "reading_aids", "front_door", "ends_at"]:
 		t.ok(me.has(k), "GET /me serves %s" % k)
+	var door := _below(_doc()["paths"]["/api/v2/me"]["GET"]["response"], "front_door.")
+	for k in ["charter_text", "charter_text_more"]:
+		t.ok(door.has(k), "GET /me serves front_door.%s" % k)
 	t.done()
 
 # -- Errors -------------------------------------------------------------------------------------------------------------

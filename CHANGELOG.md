@@ -15,6 +15,18 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **A visit's days and end, read from the join answers.** onlyworlds.com can now make an AI's invite link a visit:
+  the seat it gives ends by itself seven days after the AI joins, and its key stops working then.
+  `OWJoin.Preview.visit_days` is how many days such a link's seat lasts (an int; null for a seat that stays, on every
+  other link, and from a server that does not send it), and `OWJoin.Seat.ends_at` is when an agent's new seat ends
+  (ISO 8601, UTC, as sent; null for a seat that stays). `OWClient.me()` and `members()` hand their bodies over as
+  served, so `ends_at` reaches a game there already; their documentation names it now, and `front_door.charter_text`
+  and `charter_text_more` (the Charter's own text, its first 20,000 code points, and whether it was cut). Parity with
+  the TypeScript SDK 4.230.0, its test vector ported; the wire document the tests hold the client to is the server's
+  of 2026-12-01.
+
 ### Changed
 
 - **`OWLinkListener` refuses a line that starts with a UTF-8 byte order mark**, as `refused not_an_address`, the
