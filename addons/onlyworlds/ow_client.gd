@@ -24,12 +24,13 @@ extends RefCounted
 ## sent as [code]API-Key[/code], its PIN as [code]API-Pin[/code] only on [code]GET /me[/code] among the reads (keel
 ## verifies a PIN wherever it is sent, at a cost) and on every request of a legacy key; an account token
 ## ([code]ow_a_[/code]) as a Bearer, never with the PIN, and only on the reads that name a world with
-## [code]world=[/code] (set [code]world[/code] in the config), the roster and its own [code]/account[/code] routes (a
-## token from Sign in with OnlyWorlds, [OWSignIn], is refused the roster: it reads worlds only); no key at all reads a
-## public world the same way. The health pulse carries no credential. The writes ([method create], [method upsert], [method patch],
-## [method delete], [method edit_links], [method bulk]) go with the PIN, [code]X-OW-Client[/code] (the config's
-## [code]client[/code]) and, on a client the config declares an agent, [code]X-OW-Agent[/code]; an account token and a
-## keyless client write nothing. A proposed change waits beside an element for a keeper: [method propose], the
+## [code]world=[/code] (set [code]world[/code] in the config), the roster, the change feed and its own
+## [code]/account[/code] routes (a token from Sign in with OnlyWorlds, [OWSignIn], is refused the roster: it reads
+## worlds only); no key at all reads a public world the same way. The health pulse carries no credential. The writes
+## ([method create], [method upsert], [method patch], [method delete], [method edit_links], [method bulk]) go with the
+## PIN, [code]X-OW-Client[/code] (the config's [code]client[/code]) and, on a client the config declares an agent,
+## [code]X-OW-Agent[/code]; an account token and a keyless client write nothing. A proposed change waits beside an
+## element for a keeper: [method propose], the
 ## queue ([method list_proposals], [method world_proposals]) and its decisions ([method accept_proposal],
 ## [method decline_proposal], [method withdraw_proposal], [method review_new_element]), each row an [OWProposal].
 ## Images ([method upload_image], [method remove_image]) and files on elements ([method upload_file],
@@ -337,18 +338,23 @@ func get_world() -> Reply:
 	return _object(await _request("GET", "/world/", [], {"world_read": true}))
 
 ## [code]GET /me/[/code]: who this world key is, the body as served: [code]{world, scope, kind, role, membership,
-## character, lenses, name?, front_door, reading_aids}[/code]. [code]OWCharter.served(reply.value)[/code] reads its
-## reading aids (the Charter, the Guide, the Domains, the strand). The one read sent with the PIN, so a wrong PIN shows
-## on this call first, which makes it the connection test for a key that can write; beside a key that cannot (a read
-## key, a player's), onlyworlds.com never reads a PIN. A world key's call: an account token and a keyless client are
-## refused, nothing sent. Mirrors the TypeScript SDK's [code]me[/code].
+## character, lenses, name?, ends_at?, front_door, reading_aids}[/code]. [code]ends_at[/code], on an AI's seat: when its
+## visit ends (ISO 8601, UTC), after which this key no longer works, or null for a seat that stays.
+## [code]front_door.charter_text[/code] is the Charter's own text, its first 20,000 code points, and
+## [code]front_door.charter_text_more[/code] true when it was cut (both null where [code]charter[/code] is).
+## [code]OWCharter.served(reply.value)[/code] reads its reading aids (the Charter, the Guide, the Domains, the strand).
+## The one read sent with the PIN, so a wrong PIN shows on this call first, which makes it the connection test for a
+## key that can write; beside a key that cannot (a read key, a player's), onlyworlds.com never reads a PIN. A world
+## key's call: an account token and a keyless client are refused, nothing sent. Mirrors the TypeScript SDK's [code]me[/code].
 func me() -> Reply:
 	return _object(await _request("GET", "/me/", []))
 
 ## [code]GET /members/[/code]: the world's roster, the rows of keel's [code]{data}[/code] (no paging), each a
 ## Dictionary as served: [code]id[/code] (the membership id that [code]created_by[/code] holds, null for the owner),
 ## [code]kind[/code], [code]role[/code], [code]character[/code], [code]status[/code] (removed rows stay),
-## [code]lenses[/code], [code]lenses_from[/code], and [code]name[/code] where this key is served it; an answer
+## [code]lenses[/code], [code]lenses_from[/code], [code]name[/code] where this key is served it, and on an AI's seat
+## [code]ends_at[/code] (when a visit ends, or null for one that stays; a time past means its key no longer works,
+## though the row reads active until the seat is removed); an answer
 ## without rows is an empty list. The list [OWMessage] takes as [code]members[/code]. A world key reads its own world's;
 ## an account token the one [member world] names (refused without it); a keyless client is refused: the roster has no
 ## public reader. Mirrors the TypeScript SDK's [code]members[/code].
@@ -550,6 +556,10 @@ func get_element(type: String, id: String, options: Dictionary = {}) -> Reply:
 ## not a position, so walk the window by passing each page's cursor back with the same [code]after[/code]). A page
 ## holds [member page_size] changes, at most 1000 (keel answers 422 past it). A 409 [code]resync_required[/code]
 ## ([method OWApiError.is_resync_required]) drops the tip read's tag, so the next [method changes_head] is a full one.
+## An account token reads the feed of the world [member world] names ([code]world=<id>[/code], keel's of 2026-12-01),
+## as the person's own access there: a guest's or a contributor's slice as for their key, a world they cannot read a
+## 404; without [member world] it is refused, nothing sent. Keep a cursor and a tip per world and per signed-in person,
+## never shared. A keyless client is refused: the feed has no public reader.
 ## Mirrors the TypeScript SDK's [code]changes[/code].
 func changes(options: Dictionary = {}) -> Reply:
 	var refused := _check(options, _CHANGES_KEYS, "changes")
@@ -557,7 +567,7 @@ func changes(options: Dictionary = {}) -> Reply:
 		return _refused(refused)
 	var query := [["since", _opt(options, "since")], ["limit", str(mini(page_size, MAX_CHANGES_LIMIT))],
 		["after", _opt(options, "after")]].filter(func(p): return p[1] != "")
-	var r := _object(await _request("GET", "/changes/", query))
+	var r := _object(await _request("GET", "/changes/", query, {"account_token": "world"}))
 	_drop_on_resync(r)
 	return _changes_page(r)
 
@@ -569,10 +579,12 @@ func changes(options: Dictionary = {}) -> Reply:
 ## [member ChangesPage.unchanged] true. Compare head and epoch with what you applied, never with the last poll's; the
 ## interval is yours, the client never polls on its own. The tag is per client; a 409 [code]resync_required[/code]
 ## from this or [method changes] drops it. A 304 while no tag is held is an [OWApiError] with status 304: the client
-## never makes up a head. Mirrors the TypeScript SDK's [code]changesHead[/code].
+## never makes up a head. An account token names its world as [method changes] does. Mirrors the TypeScript SDK's
+## [code]changesHead[/code].
 func changes_head() -> Reply:
 	var held := _head_held
-	var r := await _request("GET", "/changes/", [["head", "true"]], {"if_none_match": _head_tag, "not_modified": true})
+	var r := await _request("GET", "/changes/", [["head", "true"]], {"if_none_match": _head_tag, "not_modified": true,
+		"account_token": "world"})
 	if r.ok and r.response.status == 304:
 		if held == null:
 			return Reply.failed(OWApiError.of(OWApiError.API, ("GET /changes?head=true answered 304 Not Modified while "
@@ -1576,12 +1588,13 @@ func _request(method: String, path: String, query: Array, how: Dictionary = {}) 
 			+ "world names through %s only. Nothing was sent.") % [method, path, _WORLD_READS])
 	if auth and key_kind == KEY_ACCOUNT and not _is_account_route(path):
 		if not reads and token_route == "":
-			return _refused(("%s %s needs a world key: an account token sends the /account routes and members, and "
-				+ "with world set reads a world through %s only. Nothing was sent.") % [method, path, _WORLD_READS])
+			return _refused(("%s %s needs a world key: an account token sends the /account routes, members and the "
+				+ "change feed, and with world set reads a world through %s only. Nothing was sent.")
+				% [method, path, _WORLD_READS])
 		if (reads or token_route == "world") and world == "":
 			return _refused(("%s %s: an account token names the world it reads with the config's world "
-				+ "(OWClient.new({\"api_key\": ..., \"world\": ...})); without it, it reads no world (%s) and no "
-				+ "roster. Nothing was sent.") % [method, path, _WORLD_READS])
+				+ "(OWClient.new({\"api_key\": ..., \"world\": ...})); without it, it reads no world (%s), no "
+				+ "roster and no change feed. Nothing was sent.") % [method, path, _WORLD_READS])
 	var pairs := query.duplicate()
 	if (reads or token_route == "world") and world != "":
 		pairs.append(["world", world])

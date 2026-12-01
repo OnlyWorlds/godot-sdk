@@ -97,11 +97,12 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
 
 - **Credentials**, as the Unity and TypeScript SDKs send them: a world key (`ow_w_`, `ow_r_`, a 10-digit legacy key)
   as `API-Key`, its PIN as `API-Pin` only on `GET /me` among the reads, and on every request of a legacy key; an
-  account token as a Bearer, never with the PIN, with `world=<id>` on the world reads and the roster; no key at all
-  on the world reads with `world=<id>`. `me` tests a PIN only for a key that can write: beside a key that cannot (a
-  read key, a player's), onlyworlds.com never reads one. The health pulse carries no credential. Anything else a client could not
-  send (`me` on an account token, the roster with no key, a world read on an account token without `world`) is
-  refused before sending, and nothing is sent.
+  account token as a Bearer, never with the PIN, with `world=<id>` on the world reads, the roster and the change feed
+  (`changes`, `changes_head`: the person's own slice of that world); no key at all on the world reads with
+  `world=<id>`. `me` tests a PIN only for a key that can write: beside a key that cannot (a read key, a player's),
+  onlyworlds.com never reads one. The health pulse carries no credential. Anything else a client could not send (`me`
+  on an account token, the roster or the feed with no key, a world read, the roster or the feed on an account token
+  without `world`) is refused before sending, and nothing is sent.
 - **Writes**: an element is an `OWElement` (its data is sent) or a Dictionary, and is never changed: the body is a
   copy cleaned as the Unity SDK cleans it (`world`, `type`, `created_at`, `updated_at`, `change_seq` and `known_of`
   left out; a null string field sent as `""`, the wire's one unset; `x_*` keys untouched), compact, its numbers as

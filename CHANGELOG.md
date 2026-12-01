@@ -34,6 +34,22 @@ build. The entries below are in the detail a maintainer needs; the history befor
 - `OWApiError.needs_sign_in()`: a 401 `key_revoked` or `invalid_credentials`, the token is over (keel answers an ended
   token as a revoked one).
 - `demo/sign_in.gd`: a whole sign-in walked against onlyworlds.com from the command line, dry by default.
+- **A visit's days and end, read from the join answers.** onlyworlds.com can now make an AI's invite link a visit:
+  the seat it gives ends by itself seven days after the AI joins, and its key stops working then.
+  `OWJoin.Preview.visit_days` is how many days such a link's seat lasts (an int; null for a seat that stays, on every
+  other link, and from a server that does not send it), and `OWJoin.Seat.ends_at` is when an agent's new seat ends
+  (ISO 8601, UTC, as sent; null for a seat that stays). `OWClient.me()` and `members()` hand their bodies over as
+  served, so `ends_at` reaches a game there already; their documentation names it now, and `front_door.charter_text`
+  and `charter_text_more` (the Charter's own text, its first 20,000 code points, and whether it was cut). Parity with
+  the TypeScript SDK 4.230.0, its test vector ported; the wire document the tests hold the client to is the server's
+  of 2026-12-01.
+
+- **The change feed on an account token.** onlyworlds.com now serves `GET /changes` to an account token (`ow_a_`)
+  that names its world: `changes()` and `changes_head()` on a client built with an account token and a `world` send
+  `world=<id>` with the Bearer, and read the person's own slice of that world (a guest's or a contributor's as for
+  their key; a world they cannot read is a 404). Without `world` both are refused before anything is sent, as before;
+  a keyless client is still refused, and a world key's call is unchanged. Keep a cursor and a tip per world and per
+  signed-in person. Parity with the TypeScript SDK 4.229.0, its test vector ported.
 
 ### Changed
 
