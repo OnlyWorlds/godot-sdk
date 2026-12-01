@@ -167,6 +167,17 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   credential. A person's link is accepted signed in, `client.accept_join(code)` on an account token. Each refusal
   keel answers has its helper (`is_not_found`, `is_character_taken`, `is_character_invalid`, `is_world_full`,
   `is_already_member`, `is_pin_required`); none spends the code.
+- **Sign in with OnlyWorlds**: `OWSignIn.sign_in(options)` is a game's whole desktop sign-in (127.0.0.1 only, the
+  games' entry `OWSignIn.GAMES_CLIENT_ID` on `GAMES_RETURN_PATH`, `scope=world:read` always), answering an
+  `OWSignIn.Result` (`token`, `token_id`, `expires_at` as served and `expires_at_unix`, `account.username`, `scope`;
+  `is_expired(now)`) or an `OWSignIn.SignInError` whose `reason` is one of the class's words. Its options:
+  `on_listening(url)` (before the browser opens), `on_browser_failed()`, `on_started(session)` (`session.stop()`),
+  `timeout_sec`, `port`, `open_url`, `transport`, `base_url`; it always signs in on the games' entry. Under it, `OWSignIn.begin(client_id, redirect_uri, {"scope": ...})` (sends nothing) and
+  `OWSignIn.complete(begun, url)` (one exchange) take any registered return address; `pkce_challenge` and `base64url`
+  are its PKCE. The token's two account routes: `client.list_account_worlds()` (rows as served; a sign-in's token is
+  shown no keys) and `client.revoke_account_token(token_id)` (sign-out). `OWApiError.needs_sign_in()` is a 401
+  `key_revoked` or `invalid_credentials`: the token is over, offer the sign-in again. The README's "Sign in with
+  OnlyWorlds" says what a game shows and keeps.
 - **Images and files**: an upload is two steps, a short-lived single-use ticket from the API (a write key and its
   PIN), then the bytes straight to the upload host the ticket names, with the ticket as their Bearer and nothing of
   the client's: no key, no PIN, no media type (the host reads the type from the bytes). `upload_image(bytes,

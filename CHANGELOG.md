@@ -17,6 +17,23 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Added
 
+- **Sign in with OnlyWorlds for games**, `OWSignIn`: a player signs in through their browser and the game reads
+  their worlds. `OWSignIn.sign_in(options)` listens on 127.0.0.1 only, on a port the system picks, opens the browser on
+  onlyworlds.com's entry for games (`worlds-only-games`, returning to `http://127.0.0.1:<port>/signin/callback`) with
+  `scope=world:read`, takes the browser's return, exchanges the code exactly once, and answers an `OWSignIn.Result`:
+  the token, its id, its end (`expires_at` as served and `expires_at_unix`, the offset honoured: the engine's own
+  reader ignores it), and the account's username. The token reads the player's worlds for 30 days and writes nothing;
+  there is no refresh. A return that is not this sign-in's is a 404 and the wait goes on; a request head is held to
+  8 KiB and 10 seconds; 16 connections are served at once; an answer is drained before its connection closes. If
+  onlyworlds.com answered a token that is not read-only, the call refuses it (`not_read_only`) and sends it one revoke,
+  waited for 10 seconds at most. The web, Android and iOS answer `no_listener` at once. `OWSignIn.begin` and
+  `OWSignIn.complete` are the two calls under it, as the Unity and TypeScript SDKs have them, without their AI door
+  token. The SDK keeps no token.
+- `OWClient.list_account_worlds()` (`GET /account/worlds`) and `OWClient.revoke_account_token(token_id)`
+  (`DELETE /account/tokens/{id}`, a sign-out), on an account token.
+- `OWApiError.needs_sign_in()`: a 401 `key_revoked` or `invalid_credentials`, the token is over (keel answers an ended
+  token as a revoked one).
+- `demo/sign_in.gd`: a whole sign-in walked against onlyworlds.com from the command line, dry by default.
 - **A visit's days and end, read from the join answers.** onlyworlds.com can now make an AI's invite link a visit:
   the seat it gives ends by itself seven days after the AI joins, and its key stops working then.
   `OWJoin.Preview.visit_days` is how many days such a link's seat lasts (an int; null for a seat that stays, on every

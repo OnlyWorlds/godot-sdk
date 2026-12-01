@@ -136,6 +136,51 @@ var client := OWClient.new({"api_key": joined.value.key})
 
 `OWJoin.preview(code)` says who invites, to which world, without spending the code.
 
+**Sign in with OnlyWorlds** lets a player read their own worlds: the game opens their browser, they press Continue on
+onlyworlds.com, and the game holds a token that reads their worlds for 30 days. Start it only when the player presses
+your Sign in button, never on a timer, an error or the game's start. The page on onlyworlds.com cannot tell which game
+is asking, and tells the player to press Cancel on a sign-in they did not start; a game that opens it unasked teaches
+players to press Continue anyway.
+
+```gdscript
+var r := await OWSignIn.sign_in({"on_listening": func(url): show_address(url)})   # shown in case no browser opens
+if r.ok:
+    var signed: OWSignIn.Result = r.value
+    save_sign_in(signed.token, signed.token_id, signed.expires_at_unix)          # yours to keep: the SDK keeps nothing
+    var me := OWClient.new({"api_key": signed.token})
+    var worlds := await me.list_account_worlds()                                  # rows: id, name, role
+    var reader := OWClient.new({"api_key": signed.token, "world": worlds.value[0].id})
+elif r.error.reason == OWSignIn.CANCELLED:
+    show("Sign-in cancelled. Nothing was shared.")
+```
+
+- **What it reads**: the list of the player's worlds, and in a world it names with `world`, the world and its
+  elements. It writes nothing. The roster (`members()`) answers 403, the rows of `list_account_worlds()` carry no
+  keys, and the change feed (`OWSync`) needs a world key: a signed-in game reads a world and reads it again later.
+  To write, a game still takes a key: an agent seat's invite, or a key and PIN the player gives.
+- **Keep the token** as you keep a password, and revoke it on sign-out with
+  `OWClient.new({"api_key": token}).revoke_account_token(token_id)`, or tokens named "A game" pile up on the
+  player's account page. The SDK writes no file. Keep it out of logs and of anything you export, and never pass a
+  `Result` or an `OWSignIn.Begun` to `var_to_str`, which prints every member, the token and the PKCE verifier
+  included (`str()` leaves them out).
+- **When it ends**: after 30 days, or when the player disconnects it. Before using a kept token, check
+  `signed.is_expired(int(Time.get_unix_time_from_system()))`; on any reply, `r.error.needs_sign_in()` says the token is
+  over. Either way, show the Sign in button again ("Your OnlyWorlds sign-in has ended"); there is no refresh, and the
+  browser opens only on the player's press. What the game already read stays.
+- **How it ends otherwise**, by `r.error.reason`: `cancelled` (the player pressed Cancel), `timed_out` (5 minutes
+  by default, `timeout_sec`), `stopped` (your Cancel button: `on_started` hands you the `OWSignIn.Session`, and
+  `session.stop()` ends it), `no_browser` (no browser could be opened and no `on_listening` showed the address; with
+  one, `on_browser_failed` is called and the sign-in waits for the address opened by hand), `rate_limited`
+  (`retry_after` seconds), `offline`, `invalid_grant`, and `no_listener` on the web, Android and iOS, where a game
+  cannot take the browser's return this way. A web game signs in through the TypeScript SDK in its page instead.
+- **What it holds to**: it listens on 127.0.0.1 only, on a port the system picks, and answers nothing but the
+  browser's return carrying this sign-in's state; the code is exchanged once. If onlyworlds.com ever answered a token
+  that is not read-only, the call refuses it (`not_read_only`) and asks onlyworlds.com to end it, waiting 10 seconds
+  for that at most; one that does not end then lasts until its own 30 days. Another program on the same computer can
+  make a sign-in fail by answering on the same port first, but it cannot get the token: the code is useless without
+  the secret the game keeps.
+- `demo/sign_in.gd` walks a whole sign-in against onlyworlds.com from the command line (dry unless `-- --live`).
+
 **A world kept current.** `OWWorldCache` holds a world in the game, and `OWSync` keeps it current from the world's
 change feed: the first call reads every element, each later one only what changed. The cache keeps itself between
 launches in one file.
@@ -182,7 +227,7 @@ takes the port before your game does receives the links meant for it. Treat a li
 
 | Part | Classes | What it does |
 |---|---|---|
-| **Client** | `OWClient`, `OWJoin`, `OWProposal` | The API: read a world, list and page through its elements, the change feed, writes (create, upsert, patch, delete, link edits, bulk), proposed changes (propose, the world's queue, accept, decline, withdraw, review a proposed new element), joining by invite link, images (upload one for an element's picture, remove it) and files on elements (attach, list, download, remove). |
+| **Client** | `OWClient`, `OWJoin`, `OWSignIn`, `OWProposal` | The API: a player signed in through their browser to read their own worlds, read a world, list and page through its elements, the change feed, writes (create, upsert, patch, delete, link edits, bulk), proposed changes (propose, the world's queue, accept, decline, withdraw, review a proposed new element), joining by invite link, images (upload one for an element's picture, remove it) and files on elements (attach, list, download, remove). |
 | **Held world** | `OWWorldCache`, `OWSync` | A world held in the game and kept current from the API's change feed: a first walk, then only what changed, with the server's resets, rewinds and deletes applied; kept between launches in one file. |
 | **Models** | `OWCharacter`, `OWLocation`, … (all 22), `OWElement` | One class per element type, generated from the schema; `OWTypes.make(type, body)` builds the right one. |
 | **On disk** | `OWWorld`, `OWWorldArchive`, `OWWorldExport`, `OWFolderExport`, `OWJson` | World folders and `.owworld` files, read and written in the folder format's own bytes; the one-file download from a world's page on onlyworlds.com, read; a world on onlyworlds.com written as a folder. |
