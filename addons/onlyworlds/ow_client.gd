@@ -24,8 +24,9 @@ extends RefCounted
 ## sent as [code]API-Key[/code], its PIN as [code]API-Pin[/code] only on [code]GET /me[/code] among the reads (keel
 ## verifies a PIN wherever it is sent, at a cost) and on every request of a legacy key; an account token
 ## ([code]ow_a_[/code]) as a Bearer, never with the PIN, and only on the reads that name a world with
-## [code]world=[/code] (set [code]world[/code] in the config) and the roster; no key at all reads a public world the same
-## way. The health pulse carries no credential. The writes ([method create], [method upsert], [method patch],
+## [code]world=[/code] (set [code]world[/code] in the config), the roster and its own [code]/account[/code] routes (a
+## token from Sign in with OnlyWorlds, [OWSignIn], is refused the roster: it reads worlds only); no key at all reads a
+## public world the same way. The health pulse carries no credential. The writes ([method create], [method upsert], [method patch],
 ## [method delete], [method edit_links], [method bulk]) go with the PIN, [code]X-OW-Client[/code] (the config's
 ## [code]client[/code]) and, on a client the config declares an agent, [code]X-OW-Agent[/code]; an account token and a
 ## keyless client write nothing. A proposed change waits beside an element for a keeper: [method propose], the
@@ -381,6 +382,51 @@ func accept_join(code: String) -> Reply:
 	if r.ok:
 		r.value = OWJoin.JoinedMembership.of(r.value)
 	return r
+
+# -- The account's own routes --------------------------------------------------------------------------------------------
+
+## [code]GET /account/worlds[/code]: every world the account owns or is a member of, the rows of keel's
+## [code]{data}[/code] (no paging), each a Dictionary as served: [code]id[/code], [code]name[/code], [code]role[/code]
+## ([code]owner[/code] or [code]collaborator[/code], a shared world's [code]member_role[/code] beside it) and more; an
+## answer without rows is an empty list. A token from Sign in with OnlyWorlds ([OWSignIn]) is shown no keys: its rows
+## carry no [code]keys[/code]. Read a world of the list with [code]OWClient.new({"api_key": token, "world": id})[/code].
+## An account token only ([code]ow_a_[/code]), sent as its Bearer, never with [code]world=[/code]. Refused, nothing
+## sent: any other key. Mirrors the TypeScript SDK's [code]listAccountWorlds[/code] and the Unity SDK's
+## [code]ListAccountWorldsAsync[/code].
+func list_account_worlds() -> Reply:
+	var why := _account_only("list_account_worlds")
+	if why != "":
+		return _refused(why)
+	var r := _object(await _request("GET", "/account/worlds", []))
+	if r.ok:
+		var rows = r.value.get("data")
+		r.value = rows.filter(func(x): return x is Dictionary) if rows is Array else []
+	return r
+
+## [code]DELETE /account/tokens/{token_id}[/code]: revoke an account token, this client's own included: a game's
+## sign-out, with [member OWSignIn.Result.token_id], so the person's account page does not fill with tokens of games
+## they left. Answers no value (204); this client's next call is then refused as a revoked token's. A token from
+## Sign in with OnlyWorlds may revoke itself and nothing else. An account token only, sent as its Bearer. Refused,
+## nothing sent: any other key, an id that is not one path segment. Mirrors the TypeScript SDK's
+## [code]revokeAccountToken[/code] and the Unity SDK's [code]RevokeAccountTokenAsync[/code].
+func revoke_account_token(token_id: String) -> Reply:
+	var why := _account_only("revoke_account_token")
+	if why != "":
+		return _refused(why)
+	if token_id == "":
+		return _refused("revoke_account_token: token_id is a token's id, not empty. Nothing was sent.")
+	var r := await _request("DELETE", "/account/tokens/%s" % _seg("token_id", token_id), [], {"allow_empty": true})
+	if r.ok:
+		r.value = null
+	return r
+
+## "" when this client holds an account token; else the refusal, saying so.
+func _account_only(call: String) -> String:
+	if error != "" or key_kind == KEY_ACCOUNT:
+		return ""
+	var held := "none" if key_kind == KEY_NONE else ("an %s key" if key_kind == KEY_UNKNOWN else "a %s key") % key_kind
+	return ("%s needs an account token (ow_a_, from Sign in with OnlyWorlds); this client holds %s. Nothing was sent."
+		% [call, held])
 
 # -- Elements ---------------------------------------------------------------------------------------------------------
 

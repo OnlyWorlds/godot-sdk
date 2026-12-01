@@ -138,6 +138,13 @@ func _to_string() -> String:
 func is_auth_error() -> bool:
 	return code == "invalid_credentials" or code == "key_revoked" or code == "world_gone"
 
+## The token is over: a 401 [code]key_revoked[/code] (revoked, disconnected, or past its end: keel answers an ended
+## token exactly as a revoked one) or [code]invalid_credentials[/code] (a token keel no longer knows). A game holding a
+## sign-in ([OWSignIn]) offers it again; nothing in the SDK retries or reopens the browser. Narrower than
+## [method is_auth_error], which also takes [code]world_gone[/code], which a new sign-in does not mend.
+func needs_sign_in() -> bool:
+	return status == 401 and (code == "key_revoked" or code == "invalid_credentials")
+
 ## 404 [code]not_found[/code]: no such element or route. A 404 without the code (a proxy's) is not this. Mirrors the
 ## TypeScript SDK's [code]isNotFound[/code].
 func is_not_found() -> bool:
