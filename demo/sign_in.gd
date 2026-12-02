@@ -8,7 +8,8 @@ extends SceneTree
 ##   ... -- --live --keep                                                        and the token is not revoked after
 ##   ... -- --live --base-url=https://<host>/api/v2                              another server (a test site)
 ##
-## A live run prints the account's username, the scope, the token's end and how many worlds it lists; never the token.
+## A live run prints the account's username, the scope, the token's end and how many worlds it lists, then reads the
+## first listed world's change feed twice with the token (a head, then the 304 of a tag kept); never the token.
 ## Unless --keep, it then revokes the token, so the walk leaves no token named "A game" on the account page.
 
 func _init() -> void:
@@ -45,6 +46,15 @@ func _init() -> void:
 	var me := OWClient.new({"api_key": signed.token, "base_url": base})
 	var worlds := await me.list_account_worlds()
 	print("worlds:     ", worlds.value.size() if worlds.ok else str(worlds.error))
+	if worlds.ok and worlds.value.size() > 0:
+		var wid := str(worlds.value[0].get("id", ""))
+		var feed := OWClient.new({"api_key": signed.token, "base_url": base, "world": wid})
+		var tip := await feed.changes_head()
+		print("feed:       ", ("head %s on the first world listed" % tip.value.head) if tip.ok else str(tip.error))
+		if tip.ok:
+			var again := await feed.changes_head()
+			print("feed again: ", ("unchanged (304)" if again.value.unchanged else "head %s" % again.value.head)
+				if again.ok else str(again.error))
 	if keep:
 		print("kept: revoke it on the account page, or with OWClient.revoke_account_token(\"%s\")" % signed.token_id)
 		quit(0)
