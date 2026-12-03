@@ -35,7 +35,7 @@ classes. Enabling the plugin under **Project Settings → Plugins** is optional:
 addon keeps to this while it is 0.x. A name that will go is marked deprecated first, saying since which release,
 what to use instead and the release it leaves in; it stays at least six months after that release and goes only in
 1.0. It is the same promise as on the docs'
-[Stability page](https://onlyworlds.github.io/docs/development/api/stability#the-standard-the-packages-and-this-site), and a check in CI
+[Stability page](https://docs.onlyworlds.com/docs/development/api/stability#the-standard-the-packages-and-this-site), and a check in CI
 holds the public names to it on every change; it reads names, not a call's parameters or what it does. The [CHANGELOG](CHANGELOG.md) lists what each version changed.
 
 ## First run
@@ -106,7 +106,7 @@ in a script, a scene or an exported variable is packed into the export, where an
 read write credentials at runtime.
 
 An AI agent that writes to your world takes a seat of its own instead, an
-[agent seat](https://onlyworlds.github.io/docs/development/agents): its own key and secret (`ow_s_…`), for one world,
+[agent seat](https://docs.onlyworlds.com/docs/development/agents): its own key and secret (`ow_s_…`), for one world,
 which the world's owner can remove at any time.
 
 **A world on disk**, with no server at all. `OWWorld.read_folder(path)` reads a world folder,
@@ -287,6 +287,7 @@ check fail once for each rule.
 The schema lives at [OnlyWorlds/OnlyWorlds](https://github.com/OnlyWorlds/OnlyWorlds). Other clients: the
 [TypeScript SDK](https://github.com/OnlyWorlds/sdk), the [Python SDK](https://github.com/OnlyWorlds/python-sdk), the
 [Unity SDK](https://github.com/OnlyWorlds/unity-sdk) and the [Unreal SDK](https://github.com/OnlyWorlds/unreal-sdk).
+In the OnlyWorlds docs: [the Godot page](https://docs.onlyworlds.com/docs/development/godot).
 
 ## Licence and contributions
 
