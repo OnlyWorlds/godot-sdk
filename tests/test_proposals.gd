@@ -48,7 +48,7 @@ static func _list(rows: Array, more := true, cursor: Variant = "c2") -> String:
 
 static func _envelope(type: String, code: String, extra := {}) -> String:
 	var body := {"error": {"type": type, "code": code, "message": code, "param": null,
-		"doc_url": "https://onlyworlds.github.io/api/errors#" + code}}
+		"doc_url": "https://docs.onlyworlds.com/api/errors#" + code}}
 	body.merge(extra)
 	return _json(body)
 

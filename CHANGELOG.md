@@ -20,6 +20,10 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 - `AGENTS.md` at the repository's root: for an AI working in a project that uses the addon, what it is, how to try it with no account, where to read next and what not to invent. The README links the Godot page on docs.onlyworlds.com, and its docs links point there.
 
+### Changed
+
+- The docs link in `ow_sync.gd` and the tests' error bodies point at docs.onlyworlds.com, as the API's `doc_url` now does.
+
 ## [0.18.0] - 2026-12-03
 
 A minor release because it adds public API (below). A player can now sign in with their OnlyWorlds account from the

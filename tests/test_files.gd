@@ -236,7 +236,7 @@ func test_upload_file_a_ticket_missing_its_fields_is_refused(t) -> void:
 	t.done()
 
 func test_keels_413_file_too_large_is_is_file_too_large_and_the_host_is_never_called(t) -> void:
-	var f = _upload_fake(201, STORED, 413, "{\"error\":{\"type\":\"invalid_request\",\"code\":\"file_too_large\",\"message\":\"This file is 41 MB; a file can be at most 25 MB.\",\"param\":\"size\",\"doc_url\":\"https://onlyworlds.github.io/api/errors#file_too_large\"}}")
+	var f = _upload_fake(201, STORED, 413, "{\"error\":{\"type\":\"invalid_request\",\"code\":\"file_too_large\",\"message\":\"This file is 41 MB; a file can be at most 25 MB.\",\"param\":\"size\",\"doc_url\":\"https://docs.onlyworlds.com/api/errors#file_too_large\"}}")
 	var r := await _client(f).upload_file("location", EL, _pdf(), {"name": "big.pdf"})
 	t.ok(r.error != null and r.error.is_file_too_large() and r.error.param == "size" and r.error.message.contains("41 MB")
 		and not r.error.is_files_full(), "%s" % r.error)

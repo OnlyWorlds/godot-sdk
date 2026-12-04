@@ -4,7 +4,7 @@ extends RefCounted
 ## compute_head, compute_changes): an owner's tip cursor is the bare change_seq as a number; a guest's is
 ## "seq:<max uuid>:epoch", with the epoch beside it; a page's cursor is "seq:id" (a guest's "seq:id:epoch"). The keys
 ## they use are held to keel's API document by test_client_wire.gd. The feed's rules: keel's changes page,
-## https://onlyworlds.github.io/docs/development/api/changes
+## https://docs.onlyworlds.com/docs/development/api/changes
 
 const Fake := preload("res://tests/fake_transport.gd")
 const BASE := "https://example.test/api/v2"
