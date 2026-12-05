@@ -113,8 +113,8 @@ func test_a_visitor_sees_the_account_tools_saying_needs_an_account_whatever_sign
 	var n := OWOpeners.NEEDS_AN_ACCOUNT
 	# Atlas opens a public world with no account (opens_public, the list at 9452529), so a visitor's row is live; Subs
 	# (the list at 0a7539c) opens a Character with an account; the mapper (the list at aa00969) opens a public world
-	# with no account, as Atlas does.
-	var want := [["onlyworlds", null], ["atlas", null], ["lantern", n], ["little-lens", null], ["tangle", n], ["subs", n], ["mapper", null]]
+	# with no account, as Atlas does; the Parlor (the list at 56f7b5c) needs one, even for a public world.
+	var want := [["onlyworlds", null], ["atlas", null], ["lantern", n], ["little-lens", null], ["tangle", n], ["subs", n], ["mapper", null], ["parlor", n]]
 	for signed_in in [null, false, true]:
 		for browser in [true, false]:
 			var r := OWOpeners.openers_for(OWTools.ALL, "element", address, {"audience": "public", "signed_in": signed_in, "browser": browser})
@@ -170,15 +170,15 @@ func test_the_baked_list_offers_tangle_on_a_world_and_a_character_only(t) -> voi
 	var member := {"audience": "member", "signed_in": true}
 	var ids := func(r) -> Array: return r.rows.map(func(x): return x["id"])
 	var world := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": WORLD}, member)
-	t.eq(ids.call(world), ["onlyworlds", "atlas", "lantern", "little-lens", "tangle", "mapper"], "a world's menu")
+	t.eq(ids.call(world), ["onlyworlds", "atlas", "lantern", "little-lens", "tangle", "mapper", "parlor"], "a world's menu")
 	var hero := {"form": "human", "world": WORLD, "type": "character", "id": ELEMENT}
 	var character := OWOpeners.openers_for(OWTools.ALL, "element", hero, member)
-	t.eq(ids.call(character), ["onlyworlds", "atlas", "lantern", "little-lens", "tangle", "subs", "mapper"], "a Character's menu")
-	if character.rows.size() == 7:
+	t.eq(ids.call(character), ["onlyworlds", "atlas", "lantern", "little-lens", "tangle", "subs", "mapper", "parlor"], "a Character's menu")
+	if character.rows.size() == 8:
 		t.eq(character.rows[4]["href"], "https://tangle.onlyworlds.com/#/open/%s/element/%s" % [WORLD, ELEMENT], "its element door")
 		t.eq(character.rows[4]["state"], null, "it opens now")
 	var hidden := OWOpeners.openers_for(OWTools.ALL, "element", hero, member, {"element": {"id": ELEMENT, "type": "character", "hidden": true}})
-	t.eq(ids.call(hidden), ["onlyworlds", "atlas", "lantern", "mapper"], "a hidden Character's menu")
+	t.eq(ids.call(hidden), ["onlyworlds", "atlas", "lantern", "mapper", "parlor"], "a hidden Character's menu")
 	for type in OWTypes.slugs():
 		if type == "character":
 			continue
@@ -273,6 +273,46 @@ func test_the_baked_list_offers_the_mapper_on_every_element(t) -> void:
 		t.eq(row_of.call(r).size(), 1 if type == "zone" else 0, "a served %s's menu" % type)
 	t.done()
 
+## OnlyWorlds Parlor (the list at 56f7b5c), a chat room inside a world: a world link and no element link, needs an
+## account and opens no public world, so a visitor's row says it needs one; on an element of any type (it skips
+## nothing) its row is the world's link, saying "Opens the world" to a member.
+func test_the_baked_list_offers_the_parlor_on_a_world_and_on_an_element_as_the_world(t) -> void:
+	var parlor = OWTools.ALL.filter(func(x): return x["id"] == "parlor")
+	t.eq(parlor.size(), 1, "the Parlor is a row of the baked list")
+	if parlor.size() == 1:
+		t.eq(parlor[0]["name"], "OnlyWorlds Parlor", "its name")
+		t.eq(parlor[0]["url"], "https://parlor.onlyworlds.com", "its address")
+		t.eq(parlor[0]["rung"], "listed", "listed")
+		t.eq(parlor[0]["client"], "parlor", "its client")
+		t.eq(parlor[0]["open"]["world"], "https://parlor.onlyworlds.com/#/w/{world}", "its world link")
+		t.eq(parlor[0]["open"]["element"], null, "no element link")
+		t.eq(parlor[0]["open"]["needs"], "account", "it needs an account")
+		t.eq(parlor[0]["open"]["element_skips"], [], "it skips nothing")
+		t.eq(parlor[0]["open"]["element_types"], null, "element_types is null")
+		t.eq(parlor[0]["open"]["opens_public"], false, "a public world still needs an account")
+	var href := "https://parlor.onlyworlds.com/#/w/" + WORLD
+	var row_of := func(r) -> Array: return r.rows.filter(func(x): return x["id"] == "parlor")
+	var member := {"audience": "member", "signed_in": true}
+	var visitor := {"audience": "public"}
+	for pair in [[member, null], [visitor, OWOpeners.NEEDS_AN_ACCOUNT]]:
+		var world := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": WORLD}, pair[0])
+		var w: Array = row_of.call(world)
+		t.eq(w.size(), 1, "on a world's menu (%s)" % pair[0]["audience"])
+		if w.size() == 1:
+			t.eq(w[0]["href"], href, "the world's link (%s)" % pair[0]["audience"])
+			t.eq(w[0]["state"], pair[1], "a world's row (%s)" % pair[0]["audience"])
+	for type in OWTypes.slugs():
+		var address := {"form": "human", "world": WORLD, "type": type, "id": ELEMENT}
+		for pair in [[member, OWOpeners.OPENS_THE_WORLD], [visitor, OWOpeners.NEEDS_AN_ACCOUNT]]:
+			var r := OWOpeners.openers_for(OWTools.ALL, "element", address, pair[0])
+			t.ok(r.ok, "read: " + r.message)
+			var e: Array = row_of.call(r)
+			t.eq(e.size(), 1, "on a %s's menu (%s)" % [type, pair[0]["audience"]])
+			if e.size() == 1:
+				t.eq(e[0]["href"], href, "a %s's row is the world's link" % type)
+				t.eq(e[0]["state"], pair[1], "a %s's row (%s)" % [type, pair[0]["audience"]])
+	t.done()
+
 func test_the_baked_list_is_the_list_at_the_pinned_commit(t) -> void:
 	t.eq(OWTools.COMMIT.length(), 40, "the pinned commit")
 	t.eq(OWTools.SHA256.length(), 64, "the list's sha256")
@@ -357,7 +397,7 @@ func test_the_baked_list_little_lens_skips_four_marks_atlas_and_lantern_none(t) 
 	var pin := {"id": ELEMENT, "type": "pin", "name": "A pin"}
 	var r := OWOpeners.openers_for(OWTools.ALL, "element", {"form": "human", "world": WORLD, "type": "pin", "id": ELEMENT}, {"audience": "member"}, {"element": pin})
 	t.ok(r.ok, "read: " + r.message)
-	t.eq(r.rows.map(func(x): return x["id"]), ["onlyworlds", "atlas", "lantern"], "a Pin's menu leaves Little Lens out")
+	t.eq(r.rows.map(func(x): return x["id"]), ["onlyworlds", "atlas", "lantern", "parlor"], "a Pin's menu leaves Little Lens out (the Parlor skips nothing)")
 	t.done()
 
 func test_a_skip_outside_the_words_is_refused_even_without_an_element(t) -> void:

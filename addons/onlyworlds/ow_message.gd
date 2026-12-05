@@ -245,11 +245,13 @@ static func unread_for(messages: Variant, character_id: Variant, read_mark: Vari
 			out.append(m)
 	return _in_created_order(out)
 
-## The thread of [param root_id]: every message whose chain of [code]parent_narrative[/code] reaches the root, the
-## root included, in [code]created_at[/code] order. A walk stops at an id it has already visited (a loop ends it) and
-## at a [code]parent_narrative[/code] that is not a string id (a number, null, an object); a parent not in the list
-## ends the chain unless it is the root. A Note is never listed, though a chain walks through its parent like any
-## other. npm [code]threadOf[/code].
+## The thread of [param root_id]: every message whose chain of [code]parent_narrative[/code] reaches the root, and the
+## root itself only when it is a message ([method is_message]), in [code]created_at[/code] order. Only messages are
+## listed: the thread of a board entry is the messages under it, never the entry, and a Note, a report or any other
+## Narrative under the root is walked through (a chain climbs every parent the list holds) and left out (serial 151).
+## A walk stops at an id it has already visited (a loop ends it) and at a [code]parent_narrative[/code] that is not a
+## string id (a number, null, an object); a parent not in the list ends the chain unless it is the root.
+## npm [code]threadOf[/code].
 static func thread_of(messages: Variant, root_id: Variant) -> Array:
 	if not (messages is Array) or not (root_id is String) or root_id == "":
 		return []
@@ -259,7 +261,7 @@ static func thread_of(messages: Variant, root_id: Variant) -> Array:
 			by_id[m["id"]] = m
 	var out := []
 	for m in messages:
-		if m is Dictionary and not is_note(m) and _reaches(m, root_id, by_id):
+		if is_message(m) and _reaches(m, root_id, by_id):
 			out.append(m)
 	return _in_created_order(out)
 
