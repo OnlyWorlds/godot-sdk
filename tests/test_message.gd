@@ -1,6 +1,6 @@
 extends RefCounted
 ## OWMessage on the message profile's conformance fixture (schema-dist profiles/message.fixture.json, the pinned copy
-## at dist.131, its sha256 checked against the manifest): every case replayed by name through the reader its kind names,
+## at dist.151, its sha256 checked against the manifest): every case replayed by name through the reader its kind names,
 ## the fixture's pairs held equal to the reader's constants, and then what the fixture leaves open, as the profile's
 ## text and the npm and Python packages answer it.
 
@@ -73,13 +73,13 @@ func test_the_fixture_is_the_pinned_one(t) -> void:
 	var counts := {}
 	for c in doc["cases"]:
 		counts[c["kind"]] = counts.get(c["kind"], 0) + 1
-	t.eq(doc["cases"].size(), 120, "120 cases (dist.131)")
-	t.eq(counts, {"pair": 15, "addressed": 12, "recipients": 3, "sent_by": 4, "sender": 15, "unread": 24, "mark": 19,
-		"thread": 5, "unseen": 4, "everyone": 5, "edited": 5, "note": 9}, "by kind")
+	t.eq(doc["cases"].size(), 123, "123 cases (dist.151)")
+	t.eq(counts, {"pair": 15, "addressed": 13, "recipients": 3, "sent_by": 4, "sender": 15, "unread": 24, "mark": 19,
+		"thread": 7, "unseen": 4, "everyone": 5, "edited": 5, "note": 9}, "by kind")
 	var names := {}
 	for c in doc["cases"]:
 		names[c["name"]] = true
-	t.eq(names.size(), 120, "every case's name is its own")
+	t.eq(names.size(), 123, "every case's name is its own")
 	t.done()
 
 func test_the_pairs_are_the_fixtures(t) -> void:

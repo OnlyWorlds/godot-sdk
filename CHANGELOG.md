@@ -28,6 +28,9 @@ build. The entries below are in the detail a maintainer needs; the history befor
   and needs an account, so a visitor's world menu says "Needs an account"; it has no element link, so on an element
   of any type (it skips nothing) `OWOpeners.openers_for` offers its world's link with "Opens the world". Eight rows
   (from seven); no other row's reading changed.
+- Schema pin to `v0.34.1-dist.151` (`dc3939a`); canonical 00.34.01 unchanged. No field or type moved, so the
+  generated files change only in their header lines. The serial rules what a line in a world's room hangs on: the
+  message fixture gains two thread cases and one addressed case, the room fixture `hang_cases` (not read here yet).
 
 ## [0.18.0] - 2026-12-03
 
