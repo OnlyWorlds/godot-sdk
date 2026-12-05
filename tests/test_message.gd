@@ -192,6 +192,8 @@ func test_the_edges_the_packages_pin(t) -> void:
 	var loop := [{"id": "x1", "type": "narrative", "supertype": "Message", "parent_narrative": "x2"},
 		{"id": "x2", "type": "narrative", "supertype": "Message", "parent_narrative": "x1"}]
 	t.eq(OWMessage.thread_of(loop, "r"), [], "a loop that never reaches the root ends")
+	var bare := [{"id": "x1", "parent_narrative": "x2"}, {"id": "x2", "parent_narrative": "x1"}]
+	t.eq(OWMessage.thread_of(bare, "x1"), [], "only messages are listed (serial 151): bodies with no pair are no thread")
 	t.done()
 
 func _mark(id: String, at: Variant) -> Dictionary:
