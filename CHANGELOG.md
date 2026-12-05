@@ -23,6 +23,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
 ### Changed
 
 - The docs link in `ow_sync.gd` and the tests' error bodies point at docs.onlyworlds.com, as the API's `doc_url` now does.
+- `OWTools` repinned at the tools list's `56f7b5c` (tools.json sha256 `0c8ac504…`), the list the TypeScript SDK 4.231.3
+  and the Python package 0.160.3 bake: OnlyWorlds Parlor is listed, a chat room inside your world. It opens a world
+  and needs an account, so a visitor's world menu says "Needs an account"; it has no element link, so on an element
+  of any type (it skips nothing) `OWOpeners.openers_for` offers its world's link with "Opens the world". Eight rows
+  (from seven); no other row's reading changed.
 
 ## [0.18.0] - 2026-12-03
 
