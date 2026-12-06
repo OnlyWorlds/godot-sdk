@@ -29,8 +29,10 @@ build. The entries below are in the detail a maintainer needs; the history befor
 - Tests only: the wire fixture is the Unity SDK's newest, which records the error envelope's keys (`error_keys`, the
   API document's `Error.error` properties), and `tests/test_client_wire.gd` fails on a key the document declares that
   `OWApiError` does not read, and on a key it names that the document no longer declares. Each key named as read is
-  driven through `OWApiError.from_response` on an answer that carries it. `refusals` (an AI use's refused answers) is
-  named as not read: this SDK makes no AI call. Before this, a new envelope key moved only the fixture's stamp.
+  driven through `OWApiError.from_response` on an answer that carries it. `refusals` (an AI use's refused answers)
+  and the three keys of its rows (the fixture's names go one level down, `refusals[].word`) are named as not read: only
+  the AI uses answer `answer_not_parsed`, and this SDK makes no AI call. Before this, a new envelope key moved only the
+  fixture's stamp.
 
 ## [0.19.0] - 2026-12-06
 

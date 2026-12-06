@@ -9,14 +9,14 @@ extends RefCounted
 ## it does not. The checks are the Unity SDK's OWWireContractTests, those that apply to these calls.
 ##
 ## The fixture is keel's published document as the Unity SDK's tools/refresh_wire.py reduces it, vendored byte for
-## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 1de1728, fetched
-## 2026-12-06T20:53+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
-## 0fb74da162d4f9b65466b1f2753df33cbcd87d08530933b9d9c729726d3c0280, checked below. A trailing slash is ignored when
+## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at ab2b3e1, fetched
+## 2026-12-06T22:38+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
+## 6b3e764e427cb91d03e0d1d07923322b21514853a543be9d9e830d0fee879635, checked below. A trailing slash is ignored when
 ## matching (keel serves both spellings). Answer keys go one level down there: data[].name, world.id.
 
 const Fake := preload("res://tests/fake_transport.gd")
 const WIRE := "res://tests/data/keel-wire.json"
-const WIRE_SHA256 := "0fb74da162d4f9b65466b1f2753df33cbcd87d08530933b9d9c729726d3c0280"
+const WIRE_SHA256 := "6b3e764e427cb91d03e0d1d07923322b21514853a543be9d9e830d0fee879635"
 const BASE := "https://example.test/api/v2"
 
 ## Never a declared parameter in OpenAPI: a body's media type.
@@ -59,10 +59,16 @@ const ERROR_KEYS_READ := {
 	"allowed_fields": "OWApiError.fields_refusal().allowed_fields",
 }
 
+## Why this SDK does not read an AI use's refused answers (the TypeScript and Unity SDKs read them as refusals).
+const NO_AI_CALL := "only a 422 answer_not_parsed carries refusals, and only the AI uses (POST /account/ai/lens, /account/ai/subs-captain) answer it; this SDK makes no AI call"
+
 ## Keys keel's error envelope declares that OWApiError does not read, each with why. Each must stay declared: when
 ## keel drops one, drop it here; when the client reads one, move it to ERROR_KEYS_READ.
 const ERROR_KEYS_NOT_READ := {
-	"refusals": "an AI use's 422 answer_not_parsed lists the answers it refused; this SDK makes no AI call, so the answer never arrives (the TypeScript SDK reads it as err.refusals)",
+	"refusals": NO_AI_CALL,
+	"refusals[].word": NO_AI_CALL,
+	"refusals[].stop_reason": NO_AI_CALL,
+	"refusals[].output_tokens": NO_AI_CALL,
 }
 
 var _wire: Dictionary
@@ -235,8 +241,8 @@ func test_the_fixture_is_the_vendored_bytes(t) -> void:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(FileAccess.get_file_as_bytes(WIRE))
-	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 1de1728's copy, byte for byte")
-	t.eq(_doc()["fetched"], "2026-12-06T20:53+01:00", "")
+	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk ab2b3e1's copy, byte for byte")
+	t.eq(_doc()["fetched"], "2026-12-06T22:38+01:00", "")
 	t.done()
 
 func test_every_call_hits_a_path_and_method_keel_serves(t) -> void:
