@@ -8,14 +8,14 @@ extends RefCounted
 ## names is one keel lists. The checks are the Unity SDK's OWWireContractTests, those that apply to these calls.
 ##
 ## The fixture is keel's published document as the Unity SDK's tools/refresh_wire.py reduces it, vendored byte for
-## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 7eafa25, fetched
-## 2026-12-06T02:10+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
-## 1b8fbea199d5cceb32e2ea2a6825518dc872f1b43071cecdc309024dd5fdff03, checked below. A trailing slash is ignored when
+## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 9208738, fetched
+## 2026-12-06T10:45+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
+## ec47a94c36608cd4194bfd8acf35c3ab32891e93119ff210b5e5565eb61128cb, checked below. A trailing slash is ignored when
 ## matching (keel serves both spellings). Answer keys go one level down there: data[].name, world.id.
 
 const Fake := preload("res://tests/fake_transport.gd")
 const WIRE := "res://tests/data/keel-wire.json"
-const WIRE_SHA256 := "1b8fbea199d5cceb32e2ea2a6825518dc872f1b43071cecdc309024dd5fdff03"
+const WIRE_SHA256 := "ec47a94c36608cd4194bfd8acf35c3ab32891e93119ff210b5e5565eb61128cb"
 const BASE := "https://example.test/api/v2"
 
 ## Never a declared parameter in OpenAPI: a body's media type.
@@ -210,8 +210,8 @@ func test_the_fixture_is_the_vendored_bytes(t) -> void:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(FileAccess.get_file_as_bytes(WIRE))
-	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 7eafa25's copy, byte for byte")
-	t.eq(_doc()["fetched"], "2026-12-06T02:10+01:00", "")
+	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 9208738's copy, byte for byte")
+	t.eq(_doc()["fetched"], "2026-12-06T10:45+01:00", "")
 	t.done()
 
 func test_every_call_hits_a_path_and_method_keel_serves(t) -> void:
