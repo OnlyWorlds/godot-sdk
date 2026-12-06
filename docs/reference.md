@@ -129,7 +129,10 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   each, and the names the type takes. A write refused for a size limit is a 422 `invalid_request` whose
   `error.limit()` names the limit (`element_bytes`, `element_link_ids`, `extensions_bytes`, or a later name; a key of
   the API document's `info.x-ow-limits`), read by `is_element_too_large()`, `is_element_too_many_links()` and
-  `is_extensions_too_large()`, on a bulk slot's `error` too; until the server sends the key, `limit()` is null. A write body
+  `is_extensions_too_large()`, on a bulk slot's `error` too; until the server sends the key, `limit()` is null. A link
+  refused as `invalid_link` (400) names its element: `error.link_target()` is a `LinkTarget` (`type`, `id`), on a bulk
+  slot's `error` too, null on any other error; the server answers alike for an element the world does not hold and
+  one the caller may not link to, so it never says which. A write body
   that holds itself is refused, nothing sent, and so is one holding a NaN or an infinity (named with its place, as
   `a request body holds NaN at items[1].element.x_weight, ...`) or one nested more than 256 deep, counted from the
   body's top as sent, the envelope of a bulk or a proposal included (where onlyworlds.com stops reading a body). An

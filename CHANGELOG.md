@@ -18,6 +18,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Added
 
+- **`OWApiError.link_target()`: the element a refused link names.** A 400 `invalid_link` carries `target_type` (the
+  element's type slug) and `target_id`, and `link_target()` reads them as an `OWApiError.LinkTarget` (`type`, `id`,
+  `to_dict()`), on a bulk slot's `error` too; null for any other error, or when either key is missing. The server
+  answers alike for an element the world does not hold and one the caller may not link to, so `link_target()` names
+  the element and never says which. Parity with the TypeScript SDK 4.237.0, its test vector ported.
 - **`OWClient.backlinks(type, id, options)`: what links to an element**, one page of the server's
   `GET /{type}/{id}/backlinks`, an `OWClient.Backlinks`. Its rows (`OWClient.BacklinkRow`) are the elements you can
   read, of every type, that name the element in a link field or as a Pin's `element`: a short head with `via`, the

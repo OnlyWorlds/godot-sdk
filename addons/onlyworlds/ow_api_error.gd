@@ -255,6 +255,36 @@ func fields_refusal() -> FieldsRefusal:
 	r.allowed_fields = _strings(inner.get("allowed_fields"))
 	return r
 
+## What [method link_target] answers: the element a refused link names. The world may not hold it, or the caller may
+## not link to it; the server does not say which. Mirrors the TypeScript SDK's [code]linkTarget[/code].
+class LinkTarget:
+	## The element's type slug, as a body's [code]type[/code] ([code]character[/code]).
+	var type := ""
+	## The element's id.
+	var id := ""
+
+	## The target in the TypeScript SDK's shape: [code]{type, id}[/code].
+	func to_dict() -> Dictionary:
+		return {"type": type, "id": id}
+
+## The element a refused link names, from the envelope's [code]target_type[/code] (its type slug) and
+## [code]target_id[/code]: set on a 400 [code]invalid_link[/code] only, and only when the server sends both as Strings.
+## The server answers alike for an element the world does not hold and one the caller may not link to (hidden from it,
+## or a Collective a guest is not in), so this names the element and never says which. Null for any other error. A bulk
+## slot's [member OWClient.BulkSlot.error] reads it too. Mirrors the TypeScript SDK's [code]linkTarget[/code].
+func link_target() -> LinkTarget:
+	if status != 400 or code != "invalid_link" or raw_body == "":
+		return null
+	var json := JSON.new()
+	var body = json.data if json.parse(raw_body) == OK else null
+	var inner = body.get("error") if body is Dictionary else null
+	if not (inner is Dictionary) or not (inner.get("target_type") is String) or not (inner.get("target_id") is String):
+		return null
+	var t := LinkTarget.new()
+	t.type = inner["target_type"]
+	t.id = inner["target_id"]
+	return t
+
 ## The Strings of [param list] in its order; anything that is not a String is left out, and a value that is no Array
 ## reads empty.
 static func _strings(list: Variant) -> Array:
