@@ -103,7 +103,15 @@ func test_world_for_disk_renames_the_now_in_place_and_stamps_the_version_last(t)
 	# release at 0.3.26; the keys and their order are what is compared)
 	t.eq(_keys(disk), ["id", "name", "time_current", "x", "format_version"], "the now renamed in place, the version last")
 	t.eq(disk["time_current"], 3.0, "")
-	t.eq(disk["format_version"], "0.3.26", "")
+	t.eq(disk["format_version"], "0.3.27", "")
+	t.done()
+
+func test_the_format_version_is_the_pinned_folder_checks(t) -> void:
+	var re := RegEx.create_from_string("(?m)^FORMAT_VERSION = \"([^\"]+)\"")
+	var m := re.search(FileAccess.get_file_as_string("res://codegen/schema-dist/walk/lint_folder.py"))
+	t.ok(m != null, "the pinned folder check names its FORMAT_VERSION")
+	if m != null:
+		t.eq(OWFolderExport.FORMAT_VERSION, m.get_string(1), "a re-pin that moves the folder format moves the writer's stamp with it")
 	t.done()
 
 func test_world_for_disk_keeps_both_spellings_when_both_come(t) -> void:
@@ -208,7 +216,7 @@ func test_export_writes_the_packages_bytes(t) -> void:
 		+ "    \"world\": \"0695db52-0000-7000-8000-000000000001\",\n    \"at\": \"2026-10-19T21:00:00.005Z\"\n  },\n"
 		+ "  \"producer\": {\n    \"tool\": \"onlyworlds-godot\",\n    \"version\": \"" + OWFolderExport.PRODUCER_VERSION + "\",\n"
 		+ "    \"input\": \"server\"\n  },\n"
-		+ "  \"format_version\": \"0.3.26\"\n}\n", "world.json")
+		+ "  \"format_version\": \"0.3.27\"\n}\n", "world.json")
 	t.eq(_text(folder + "/elements/character/ann-a--0000c001.json"),
 		"{\n  \"id\": \"01a1206b-0000-7000-8000-00000000c001\",\n  \"type\": \"character\",\n"
 		+ "  \"name\": \"Ann \u00c1\",\n  \"level\": 2.5,\n  \"weight\": 1,\n  \"big\": 1e+21,\n  \"tiny\": 0.000001,\n"

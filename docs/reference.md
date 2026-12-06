@@ -50,6 +50,8 @@ var top := OWLanding.most_linked_of(g, {"per_type": 3})                   # per_
 var space := OWMapSpace.map_space(bodies)                                  # maps, zones, pins, out: in the Map's pixels
 var lay := OWMapSpace.layout_of(map_row, map_rows, pin_rows)               # layout, ground, hand: one Map's layout keys
 var view := OWViews.view_of(body)                                          # row, sentence, banners, order: how it is shown
+var own := body.keys().filter(func(k): return OWTypes.is_own_field("character", k))   # the world's own fields only
+# never `world`, a key the server adds (OWElement.SERVER_FIELDS) or a mark (hidden, known_of, x_served_trimmed)
 
 var cal := OWCalendar.read_value(element.get(OWCalendar.FIELD))   # null: not a calendar, show bare numbers
 print(OWCalendar.format_step(cal, 1200))                           # the step in the world's words, or "1200"
@@ -243,7 +245,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
 - **Writing an account world as a folder** (`OWFolderExport.export`, folder spec sections 3.2, 4.1, 4.2 and 4.4): the
   onlyworlds Python package's `export_world`, element files byte for byte. GETs only: `/world/`, `/me/`, then each of
   the 22 types page by page, all read before the first file. `world.json` is the `GET /world/` body with
-  `time_range_current` written `time_current`, `format_version` 0.3.26, and three lines of its own after the served
+  `time_range_current` written `time_current`, `format_version` 0.3.27, and three lines of its own after the served
   keys: `source` (`{server, world, at}`, `at` read before the first request, UTC with milliseconds), `exported_as` (the
   slice `GET /me/` names: owner, member with its role, or a guest's Character by id and name; absent when it cannot be
   told, and never asked by an account token or a keyless client) and `producer`

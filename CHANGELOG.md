@@ -26,6 +26,14 @@ build. The entries below are in the detail a maintainer needs; the history befor
   (one type), `field` and `fields` (with it), `limit`, `cursor` and `view_as`; an unknown one is refused before
   anything is sent. It reads as `list` does: a world key, or with `world` set an account token or no key on an open
   world. Parity with the TypeScript SDK 4.235.0, its test vectors ported.
+- **`OWTypes.is_own_field(type, key)`: whether a key in an element body is one of the world's own fields**, the rule
+  schema-dist states from serial 153: the fields the schema lists for the type, each under the key it has in a body,
+  and any key with an extension prefix, matched as written; never `world`, a key the server adds, or a mark
+  (`hidden`, `known_of`, `x_served_trimmed`), whatever its prefix. A type the schema does not know has only its
+  prefixed keys. A game that shows or publishes an element's fields asks it of each key. Beside it, generated from the
+  distribution's `server_fields.json`: `OWElement.SERVER_FIELDS` (the nine keys the server adds) and
+  `OWElement.EXTENSION_PREFIXES` (`x_`, `atlas_`, `shadow_`). Held to the distribution's 14 own-fields cases. Parity
+  with the TypeScript SDK 4.236.0 (`isOwnField`, `SERVER_FIELDS`, `EXTENSION_PREFIXES`).
 - `AGENTS.md` at the repository's root: for an AI working in a project that uses the addon, what it is, how to try it with no account, where to read next and what not to invent. The README links the Godot page on docs.onlyworlds.com, and its docs links point there.
 
 ### Changed
@@ -50,6 +58,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
   generated files change only in their header lines. The serial adds the Markdown profile (a world folder as a vault
   of notes for Obsidian), which this addon does not read, and moves the report page's docs link to
   docs.onlyworlds.com; no fixture the tests read changed.
+- Schema pin to `v0.34.1-dist.153` (`dd42da2`); canonical 00.34.01 unchanged. No field or type moved, so the
+  generated files change only in their header lines. The serial publishes `server_fields.json`, the keys the server
+  adds to an element it serves, and the cases for which keys of an element's body are the world's own fields (folder
+  format 0.3.27, a reading rule). Folder exports now stamp `format_version` 0.3.27, as the Python package does from
+  0.164.0; nothing else a writer writes changed, and a test holds the stamp to the pinned folder check's.
 
 ## [0.18.0] - 2026-12-03
 
