@@ -1,7 +1,7 @@
 class_name OWWorldExport
 extends RefCounted
 ## The world export: the one file an owner downloads from their world's page on onlyworlds.com
-## ([code]format: onlyworlds-world-export[/code], keel's API spec section 8c).
+## ([code]format: onlyworlds-world-export[/code], the server's API spec section 8c).
 ##
 ## The file is [code]{format, schema_version, exported_at, world{id, name, …}, elements{slug: [body, …]}}[/code]: the
 ## owner's whole world, each body as the API serves it, links as ids, extension fields riding along. It carries no

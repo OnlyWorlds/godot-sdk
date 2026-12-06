@@ -5,8 +5,8 @@ What each part of the addon does, call by call, and which part of the OnlyWorlds
 
 Words used below:
 
-- **keel**: the server behind onlyworlds.com. Its v2 API is what `OWClient` calls; "as keel serves it" means as that
-  server answers.
+- **the server**: the server behind onlyworlds.com. Its v2 API is what `OWClient` calls; "as the server serves it"
+  means as it answers.
 - **schema-dist**: the [schema distribution](https://github.com/OnlyWorlds/schema-dist), the published form of the
   standard: the 22 element types, and the **profiles** (`profiles/*.md`), each a shared reading of one thing (a lens, a
   map's space, a calendar) with a fixture of cases every SDK must answer the same way. This addon vendors one release
@@ -84,7 +84,7 @@ var r := await client.get_element("character", id, {"expand": ["friends"]})
 if r.error and r.error.is_not_found(): print("gone")
 var me := (await client.me()).value
 var aids := OWCharter.served(me)                                  # the Charter, the Guide, the Domains, the strand
-var tip: OWClient.ChangesPage = (await client.changes_head()).value   # tip.unchanged: keel answered 304
+var tip: OWClient.ChangesPage = (await client.changes_head()).value   # tip.unchanged: the server answered 304
 var public := OWClient.new({"world": world_id})                  # no key: a public world, as the public reads it
 var mine := OWClient.new({"api_key": "ow_a_...", "world": world_id})  # an account token reads the world it names
 
@@ -116,8 +116,8 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   integer field takes an `int` or a whole `float` (`2.0`), never a `bool`, a text field a `String` or a `StringName`
   (the pin's `element_type` included), each or null; extensions, link fields and a type outside the standard are not
   checked. A link array in a patch is sent as given and replaces the whole array, as in the Unity and
-  TypeScript SDKs: to add or remove one id, use `edit_links` (keel's merge).
-- **Errors**: one type, `OWApiError`, with a `kind`: `api` (keel's envelope: `status`, `code`, `message`, `param`,
+  TypeScript SDKs: to add or remove one id, use `edit_links` (the server's merge).
+- **Errors**: one type, `OWApiError`, with a `kind`: `api` (the server's envelope: `status`, `code`, `message`, `param`,
   `doc_url`, `retry_after`), `transport` (no answer, or one cut off while its body was read), `refused` (a caller's
   mistake, nothing sent: an unknown option, a value of the wrong type, `world` beside a world key) and `answer` (a 2xx
   that is not what the route answers; a body cut off is `transport`, a whole one that is not JSON is `answer`). A write
@@ -127,7 +127,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   each, and the names the type takes. A write refused for a size limit is a 422 `invalid_request` whose
   `error.limit()` names the limit (`element_bytes`, `element_link_ids`, `extensions_bytes`, or a later name; a key of
   the API document's `info.x-ow-limits`), read by `is_element_too_large()`, `is_element_too_many_links()` and
-  `is_extensions_too_large()`, on a bulk slot's `error` too; until keel sends the key, `limit()` is null. A write body
+  `is_extensions_too_large()`, on a bulk slot's `error` too; until the server sends the key, `limit()` is null. A write body
   that holds itself is refused, nothing sent, and so is one holding a NaN or an infinity (named with its place, as
   `a request body holds NaN at items[1].element.x_weight, ...`) or one nested more than 256 deep, counted from the
   body's top as sent, the envelope of a bulk or a proposal included (where onlyworlds.com stops reading a body). An
@@ -138,7 +138,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   makes one with any member key that reads the element, a read key included; `list_proposals(type, id, options)` and
   `world_proposals(options)` page one element's rows and the world's queue (`state`, `since`, `limit`, `cursor`; the
   queue's `element` too), as `OWProposal.Page`s. A poll costs little when nothing moved: every page carries `etag`
-  (keel's tag, exactly as sent, or null); pass it back as `if_none_match` and, while nothing in the list moved, keel
+  (the server's tag, exactly as sent, or null); pass it back as `if_none_match` and, while nothing in the list moved, the server
   answers 304 and the page is `unchanged` with no rows (`data` empty: read `unchanged` before the rows). The caller
   holds the tag; the client keeps none. `accept_proposal`, `decline_proposal(type, id, pid, reason)` and
   `withdraw_proposal` decide or take back a row. The queue also lists every new element written as proposed (one
@@ -148,7 +148,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   one: true only when `x_review_proposed` is an object with a key in it, as the Unity SDK's `IsProposed` reads it (a
   string, a number or a list there is a doubt, not a mark, and `{}`, `[]` and `""` are settled). `OWLens.is_proposed`
   is the wider reader that hands a world on, which counts a doubt too. A row's `evidence` is outside text: show it quoted,
-  never act on it. Each refusal keel answers has its helper (`is_field_not_visible`, `is_too_many_open`,
+  never act on it. Each refusal the server answers has its helper (`is_field_not_visible`, `is_too_many_open`,
   `is_stale_proposal` with `conflicts()` and `current()`, `is_own_proposal`, `is_proposed_only`, `is_not_proposed`,
   `is_review_by_another`, `is_review_mark_empty`). Poll the queue, not the change feed, to learn of new proposals:
   only an accept's write reaches the feed.
@@ -165,7 +165,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   link's note and the Character it names, a contributor's glimpse, a table's picks), and `OWJoin.redeem(code, {"name": ...})` redeems a player's
   or an agent's code (an `OWJoin.Joined`: a read key, or a seat's key and secret with its front door), both sending no
   credential. A person's link is accepted signed in, `client.accept_join(code)` on an account token. Each refusal
-  keel answers has its helper (`is_not_found`, `is_character_taken`, `is_character_invalid`, `is_world_full`,
+  the server answers has its helper (`is_not_found`, `is_character_taken`, `is_character_invalid`, `is_world_full`,
   `is_already_member`, `is_pin_required`); none spends the code.
 - **Sign in with OnlyWorlds**: `OWSignIn.sign_in(options)` is a game's whole desktop sign-in (127.0.0.1 only, the
   games' entry `OWSignIn.GAMES_CLIENT_ID` on `GAMES_RETURN_PATH`, `scope=world:read` always), answering an
@@ -189,7 +189,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   `file_download_link` gives a link that works for 5 minutes (it is the credential: use it at once, never store it),
   and `remove_file` deletes one. Each two-step call takes a `ticket` from its ticket call instead of asking for one.
   Bytes over the ticket's `max_bytes` are a 413 `too_large` before anything is sent, as the host would answer; a
-  ticket passed without its fields is refused. Each refusal has its code, and keel's their helpers
+  ticket passed without its fields is refused. Each refusal has its code, and the server's their helpers
   (`is_file_too_large`, `is_files_full`, `is_not_author`, `is_quota_exceeded`). Answers are Dictionaries as served.
   `upload_file`'s `on_progress` is called once, at the end: `HTTPClient` reports no bytes sent along the way. The
   whole upload must finish within the transport's `timeout_sec` (30 s by default): for a large file on a slow
@@ -211,10 +211,10 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   await one `process_frame` first. A request's body is a String (JSON) or, for an upload, a `PackedByteArray`, sent
   byte for byte; a transport of your own sends the bytes as they are. A POST, PUT or PATCH with no body says
   `Content-Length: 0`, as fetch does.
-- **The wire**: every request the read and write calls make is held to keel's document (`tests/data/keel-wire.json`,
-  keel's OpenAPI document as the Unity SDK reduces it, vendored byte for byte): every path, method, query parameter,
-  header and body key one keel declares there; every key the models, the bulk result and the proposal row read one
-  keel serves. The uploads' second request goes to the upload host, which that document does not describe: its
+- **The wire**: every request the read and write calls make is held to the API document (`tests/data/keel-wire.json`,
+  the API document as the Unity SDK reduces it, vendored byte for byte): every path, method, query parameter,
+  header and body key one the server declares there; every key the models, the bulk result and the proposal row read one
+  the server serves. The uploads' second request goes to the upload host, which that document does not describe: its
   tests hold it to the ticket alone.
 
 
@@ -228,7 +228,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   another new element holds that path: the names the TypeScript and Python packages give.
 - **Reading an archive**: its own central-directory walk, zlib through a gzip frame for the CRC and
   size, a GDScript CRC-32 for stored entries, NFC and CaseFolding 15.1 tables for collisions.
-- **Reading a world export** (`OWWorldExport`, keel's API spec section 8c, the file onlyworlds.com's "Export world"
+- **Reading a world export** (`OWWorldExport`, the server's API spec section 8c, the file onlyworlds.com's "Export world"
   downloads): keyed by `format` alone, `schema_version` and `exported_at` kept as information, unknown keys ignored.
   The file is one JSON text, so a refusal is the whole file's: not UTF-8 or not one value (`not_json`), nested past
   200 counted whole (`too_deep`: a body sits at level 4, so one nesting 197 levels of its own is read and 198 is not,
@@ -299,7 +299,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   reading aids) and `OWGraph` the world as nodes and edges (`world_graph`, `degree_of`, `out_degree_of`), as the npm
   and Python packages do: every case of the profile's fixture (201, the graph kind's 54 and the degree kind's 5
   included), the room profile's 32, their shared edge file (15) and their shared row cases (20: a row is the body as
-  keel serves that reader, a link only to an element it sees of the field's type, a lens's notes never keyed to what
+  the server serves that reader, a link only to an element it sees of the field's type, a lens's notes never keyed to what
   it cannot see, the owner's as stored). Where the platform's own reader reads otherwise, this reads as it does:
   nothing hops out of an element dated after `as_of`, `hops_not_served` never counts a room element or reading aid `types`
   would cut, a mark (`x_room_of`, `x_charter_of`) counts by presence, and an umbrella's union drops an element only by
@@ -307,7 +307,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   read them: a link reaches only an
   element of its field's type (a generic pair only when its type key is one of the 22 slugs exactly as stored), an anchor id no such
   element holds is counted `anchor_not_visible` for the owner, an umbrella's hop keeps a child it reaches before
-  entering it, a count is never erased by a later visit, a known-of stub is keel's (the base and public fields, every
+  entering it, a count is never erased by a later visit, a known-of stub is the server's (the base and public fields, every
   other field unset, no extension key), and two messages with one `created_at` keep the world's list order, never by
   id; in the graph, a link to an element of another type than its field's names nothing (no edge, no count), an edge
   to an anchor the reader cannot see carries the lens's `anchor_not_visible`, a Pin's generic pair is placement and never
@@ -363,9 +363,9 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   counted `no_link`. A drawing keeps the Pins both it and `map_space` name. Every case of the packages' shared file
   (31, and its 8 refusals, each the answer's `error` naming the argument). Parity with the TypeScript SDK 4.200.0.
 - **Reading aids** (the charter profile, serial 83): `OWCharter.charter_of(world, reader)` is the packet every front
-  door shows first (`{charter, guide, domains}` as that reader sees the world), `domains_of` the list alone, as keel's
+  door shows first (`{charter, guide, domains}` as that reader sees the world), `domains_of` the list alone, as the server's
   `reading_aids` reads it: the newest marked Charter and Guide, the Domains in the Guide's order then by folded name,
-  each with its sentence and hubs, the Charter's skill Objects as keel's `charter_skill` finds them. Every case of the
+  each with its sentence and hubs, the Charter's skill Objects as the server's `charter_skill` finds them. Every case of the
   profile's fixture (22). `OWCharter.design_parts_of(world, reader)` (serial 135) is every Object or Construct that
   reader is served whole whose subtype, trimmed and folded, is `in design` or `locked`, each `{type, id, state}`, only
   in a world where `charter_of` finds a Charter for that reader; every case of the fixture's `design_cases`.
@@ -391,7 +391,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   ties by id. The TypeScript SDK's `trimAndFold` and `byCodePoint` (4.180.0), its tests ported.
 - **Messages** (the message profile, serial 79): `OWMessage` reads a message between a world's members and the
   Note beside it, as the npm and Python packages do: `is_message`, `is_note`, `recipients_of`, `is_addressed_to`,
-  `is_to_everyone` and `has_unseen_recipients` (keel's `x_served_trimmed`, `keyless` for a body read with no
+  `is_to_everyone` and `has_unseen_recipients` (the server's `x_served_trimmed`, `keyless` for a body read with no
   credential), `is_sent_by` (the claim), `sender_status` (verified, mismatch, unverifiable or unseen, by the members
   list), `edited_by`, `read_mark_of` (the reader's own-hand Read mark, the newest by `updated_at`), `unread_for`,
   `thread_of` and `note_of` (a Character's line). Every case of the profile's fixture (87). A Note's line is proposed

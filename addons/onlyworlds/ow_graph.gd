@@ -208,7 +208,7 @@ static func world_graph(world: Variant, reader: Variant, options: Variant = null
 		if r.stubs.has(source):
 			continue
 		var el: Dictionary = r.by_id[source]
-		# A schema link is served whole to a keeper; any other reader is served the list as keel serves it, a link to a
+		# A schema link is served whole to a keeper; any other reader is served the list as the server serves it, a link to a
 		# proposed element kept below the public rung, and the index is the place in that list (as the profile reads it).
 		# A Pin's generic pair is placement, never an edge (G2).
 		for lf in OWLens.link_fields_of(r.type_of[source]):

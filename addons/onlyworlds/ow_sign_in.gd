@@ -58,13 +58,13 @@ const CANCELLED := "cancelled"
 ## [method complete]: no sign-in pending, a return with another state or none, or another page than its return
 ## address. A return with another state leaves the sign-in pending.
 const STATE_MISMATCH := "state_mismatch"
-## keel's 400: the code was used, expired (it lives 60 seconds), or made for another client. Start again.
+## The server's 400: the code was used, expired (it lives 60 seconds), or made for another client. Start again.
 const INVALID_GRANT := "invalid_grant"
-## Too many sign-ins from this address; [member OWApiError.retry_after] when keel sent it.
+## Too many sign-ins from this address; [member OWApiError.retry_after] when the server sent it.
 const RATE_LIMITED := "rate_limited"
 ## onlyworlds.com was not reached.
 const OFFLINE := "offline"
-## Anything else: a refused call (kind [constant OWApiError.REFUSED]), an answer keel gave, or a sign-in that could not
+## Anything else: a refused call (kind [constant OWApiError.REFUSED]), an answer the server gave, or a sign-in that could not
 ## be made safe.
 const FAILED := "failed"
 ## [method sign_in]: no return came within the timeout.
@@ -140,16 +140,16 @@ class Begun:
 class Result:
 	## An [code]ow_a_[/code] account token. Use it as [code]api_key[/code] on an [OWClient].
 	var token := ""
-	## The token's id, for its revoke on sign-out ([method OWClient.revoke_account_token]); null when keel sent none.
+	## The token's id, for its revoke on sign-out ([method OWClient.revoke_account_token]); null when the server sent none.
 	var token_id: Variant = null
 	## [code]bearer[/code].
 	var token_type := "bearer"
-	## When the token stops working, ISO 8601 as served; "" when keel sent none.
+	## When the token stops working, ISO 8601 as served; "" when the server sent none.
 	var expires_at := ""
 	## [member expires_at] as Unix seconds, its offset honoured; 0 when none or unreadable.
 	var expires_at_unix := 0
 	var account: Account = null
-	## [constant OWSignIn.READ_SCOPE] when keel granted a read-only token, else null. Always set by [method OWSignIn.sign_in].
+	## [constant OWSignIn.READ_SCOPE] when the server granted a read-only token, else null. Always set by [method OWSignIn.sign_in].
 	var scope: Variant = null
 
 	## True once [param now_unix] (Unix seconds, [code]int(Time.get_unix_time_from_system())[/code]) has reached
@@ -163,7 +163,7 @@ class Result:
 		return "OWSignIn.Result(%s, until %s)" % [who, expires_at if expires_at != "" else "no end"]
 
 ## A refused or ended sign-in: [member reason] is one of [OWSignIn]'s reason words, the one to branch on. Beside it,
-## what [OWApiError] carries: [member OWApiError.status] and [member OWApiError.code] when keel answered,
+## what [OWApiError] carries: [member OWApiError.status] and [member OWApiError.code] when the server answered,
 ## [member OWApiError.retry_after] for [constant OWSignIn.RATE_LIMITED]. It holds no body ([member OWApiError.raw_body]
 ## is empty), and no token, code or verifier in any member or its message.
 class SignInError extends OWApiError:
@@ -349,7 +349,7 @@ class Session:
 				_peers.erase(other)
 		_exchange("http://%s:%d%s" % [_ADDRESS, _port, target])
 
-	# The claim cleared the timer; a stop may still end the sign-in while this is in flight. keel's late answer is then
+	# The claim cleared the timer; a stop may still end the sign-in while this is in flight. The server's late answer is then
 	# not dropped with its token alive: one revoke, the token as its own bearer, never read back.
 	func _exchange(url: String) -> void:
 		var r: OWClient.Reply = await OWSignIn._complete(_begun, url, _where, self)
@@ -450,7 +450,7 @@ static func begin(client_id: String, redirect_uri: String, options := {}) -> OWC
 ## The body is [code]{grant_type, code, code_verifier, client_id, redirect_uri}[/code] with [code]Content-Type[/code]
 ## and nothing else. The sign-in is spent once a return carries its state, whatever happens next; a return with
 ## another state leaves it pending ([constant STATE_MISMATCH]), so a forged return does not end a sign-in in flight.
-## keel's Cancel ([code]error=access_denied[/code], no code) is [constant CANCELLED]; keel's 400 [constant INVALID_GRANT];
+## The server's Cancel ([code]error=access_denied[/code], no code) is [constant CANCELLED]; the server's 400 [constant INVALID_GRANT];
 ## 429 [constant RATE_LIMITED]; no answer [constant OFFLINE]; anything else [constant FAILED]. Refused, nothing sent:
 ## no pending sign-in, no address. Mirrors the Unity SDK's [code]CompleteSignInAsync[/code] and the TypeScript SDK's
 ## [code]completeSignIn[/code], without their AI door token, which a read-only sign-in never gets.
@@ -675,7 +675,7 @@ static func _failure(reason: String, message: String) -> OWClient.Reply:
 static func _refused(message: String) -> OWClient.Reply:
 	return _failure(FAILED, message)
 
-## keel's words, or "" when they hold a secret or are no String.
+## The server's words, or "" when they hold a secret or are no String.
 static func _clean(v: Variant, secrets: Array) -> String:
 	if not (v is String):
 		return ""
@@ -752,7 +752,7 @@ static func _sign_in_why(options: Dictionary) -> String:
 
 # -- The return address, the query, the form encoding: the Unity SDK's OWSignIn, line for line ----------------------
 
-## Why a return address is not one keel can match, or "". The TypeScript SDK's words.
+## Why a return address is not one the server can match, or "". The TypeScript SDK's words.
 static func _redirect_problem(uri: String) -> String:
 	if uri == "":
 		return "is not a string"
@@ -916,7 +916,7 @@ static func _find_end(bytes: PackedByteArray, from: int) -> int:
 			return i
 	return -1
 
-## An ISO 8601 time as keel writes it ([code]YYYY-MM-DDTHH:MM:SS[.fraction](Z|+HH:MM|-HH:MM)[/code]) as Unix seconds,
+## An ISO 8601 time as the server writes it ([code]YYYY-MM-DDTHH:MM:SS[.fraction](Z|+HH:MM|-HH:MM)[/code]) as Unix seconds,
 ## its offset honoured and its fraction dropped; 0 for anything else. The engine's own reader ignores the offset.
 static func _unix_of(text: String) -> int:
 	if _time == null:

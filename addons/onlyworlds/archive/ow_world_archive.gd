@@ -399,7 +399,7 @@ static func _parse_strict(bytes: PackedByteArray, out := {}) -> Variant:
 ## [param include_author_fields] carries the author fields, for a byte copy of your own folder
 ## ([method strip_author_fields] says what goes without it).
 ## [param include_hidden] true (the default) packs a copy: every file under elements/ and spatial/ byte for byte, as
-## keel's own download keeps an owner's hidden elements and as a person backs up or moves their own world. False packs a
+## the server's own download keeps an owner's hidden elements and as a person backs up or moves their own world. False packs a
 ## share, a file to hand to someone else (folder spec section 4.8, ruled 2026-11-23): [method leave_out_for_share].
 static func pack(folder: String, archive_path: String, keep_api := false, include_private := false,
 		include_author_fields := false, include_hidden := true) -> Packed:

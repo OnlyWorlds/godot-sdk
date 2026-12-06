@@ -1,8 +1,8 @@
 class_name OWSync
 extends RefCounted
-## Fills an [OWWorldCache] from the API and keeps it current from keel's change feed. Separate from the client and
+## Fills an [OWWorldCache] from the API and keeps it current from the server's change feed. Separate from the client and
 ## the cache on purpose: the client knows the wire, the cache holds the world, and the policy between them (when to walk
-## again, what a rewound cursor means, what a reset keeps) belongs to neither. The feed's rules are keel's changes page
+## again, what a rewound cursor means, what a reset keeps) belongs to neither. The feed's rules are the server's changes page
 ## (https://docs.onlyworlds.com/docs/development/api/changes). Mirrors the Unity SDK's [code]OWSync[/code].
 ##
 ## [codeblock]
@@ -165,7 +165,7 @@ static func incremental(client: OWClient, cache: OWWorldCache) -> OWClient.Reply
 ## Whether a sync would do anything, from one tip read and no element: true when the head is not the cache's cursor
 ## (either way: a head below it means the server was restored, and [method incremental] walks again) or the epoch
 ## moved (a guest's view changed). True means a sync is not a no-op, not that new content exists. Each tip read sends
-## the last one's ETag, so while nothing moves keel answers 304, refunded against the request budget.
+## the last one's ETag, so while nothing moves the server answers 304, refunded against the request budget.
 static func has_changes(client: OWClient, cache: OWWorldCache) -> OWClient.Reply:
 	if client == null or cache == null:
 		return _refused("OWSync.has_changes: a client and a cache are needed. Nothing was sent.")
@@ -176,7 +176,7 @@ static func has_changes(client: OWClient, cache: OWWorldCache) -> OWClient.Reply
 	return r
 
 ## The answer to a 409 [code]resync_required[/code]: walk again from the start, then settle what the cache held that
-## the new walk does not name by the server's reason (keel's changes page, "What a reset keeps").
+## the new walk does not name by the server's reason (the server's changes page, "What a reset keeps").
 static func _reset(client: OWClient, cache: OWWorldCache, reason: Variant) -> OWClient.Reply:
 	var keep: bool = reason != "view"
 	var walked := await _rewalk(client, cache, keep)
@@ -241,7 +241,7 @@ static func _refusal(client: OWClient, cache: OWWorldCache) -> OWClient.Reply:
 static func _refused(why: String) -> OWClient.Reply:
 	return OWClient.Reply.failed(OWApiError.of(OWApiError.REFUSED, why))
 
-## [code]delete[/code], and [code]remove[/code] as the Unity SDK reads it (keel sends only [code]delete[/code]).
+## [code]delete[/code], and [code]remove[/code] as the Unity SDK reads it (the server sends only [code]delete[/code]).
 static func _is_delete(op: String) -> bool:
 	var o := op.to_lower()
 	return o == "delete" or o == "remove"

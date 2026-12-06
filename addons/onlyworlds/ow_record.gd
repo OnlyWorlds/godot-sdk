@@ -6,7 +6,7 @@ extends RefCounted
 ## that list the Event in [code]events[/code]. A Character's experience is the list [method records_of] reads, never a
 ## field on the Character.
 ##
-## [method record_mark_of] reads the mark, [method records_of] a Character's records: keel's
+## [method record_mark_of] reads the mark, [method records_of] a Character's records: the server's
 ## [code]elements/record.py[/code] ([code]record_mark[/code], [code]records_of[/code]) is the reading this follows, the
 ## npm SDK's [code]recordMarkOf[/code] / [code]recordsOf[/code] and the Python package's [code]record_mark_of[/code] /
 ## [code]records_of[/code] the same. The fixture beside the profile is this file's test.

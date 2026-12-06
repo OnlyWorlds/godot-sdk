@@ -3,7 +3,7 @@ extends RefCounted
 ## Element ids as the standard mints them: RFC 9562 UUIDv7 (48-bit Unix milliseconds, version 7, variant 10, 74 random
 ## bits), and under a caller's [code]Idempotency-Key[/code] a UUIDv5 derived from it ([method keyed]).
 ##
-## The layout keel mints server-side ([code]core/ids.py[/code]), the Unity SDK's [code]OWId[/code], the TypeScript
+## The layout the server mints ([code]core/ids.py[/code]), the Unity SDK's [code]OWId[/code], the TypeScript
 ## SDK's [code]mintUuid[/code] and the Python package's [code]uuid7[/code]. v7 is a default, never a requirement: ids
 ## minted earlier as v4 stay valid. Ids minted a millisecond or more apart sort by creation, while the clock does not
 ## step backwards; a world also holds v4 ids and the old server's seconds-first ids, so never order elements by id
@@ -26,7 +26,7 @@ static func new_id(unix_ms: int = -1) -> String:
 
 ## The id for an element with none, written at [param index] under the caller's [param idempotency_key]: the RFC 9562
 ## UUIDv5 of [code]key + "\n" + index[/code] (UTF-8) in [constant KEYED_NAMESPACE]. The same key with the same
-## elements then sends the same body, so keel replays the first answer instead of refusing a second body (409
+## elements then sends the same body, so the server replays the first answer instead of refusing a second body (409
 ## [code]idempotency_error[/code]); the Python package, the TypeScript SDK and the Unity SDK derive the same id. A single
 ## create is index 0, a bulk item its position. "" for an empty key, which has no keyed id.
 static func keyed(idempotency_key: String, index: int) -> String:
