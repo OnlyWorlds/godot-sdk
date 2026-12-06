@@ -46,20 +46,19 @@ static func make(type: String, data: Dictionary) -> OWElement:
 ## under the schema distribution README's "Reading schema.json": the base fields and the type's fields, each
 ## under the key it has in a body (a Pin's generic link is [code]element_type[/code] and [code]element_id[/code],
 ## never [code]element[/code]), and any key that starts with one of [constant OWElement.EXTENSION_PREFIXES].
-## Not fields: [code]world[/code], every key in [constant OWElement.SERVER_FIELDS] or
-## [constant OWElement.MARKS] whatever its prefix, and any other key, whether a list names it or not (another
-## type's field, a tool's folder key). Both are matched as written, case included ([code]STR[/code] on a
-## Character, never [code]str[/code]). A type that is not one of the 22 has its base fields and its extension
-## keys only. The rule is about keys: a field with an unset value is still a field.
+## Not fields: [code]world[/code] (a field of no element), every key in [constant OWElement.SERVER_FIELDS]
+## or among the marks ([code]hidden[/code], [code]known_of[/code], [code]x_served_trimmed[/code]) whatever its
+## prefix, and any other key, whether a list names it or not (another type's field, a tool's folder key). Both
+## are matched as written, case included ([code]STR[/code] on a Character, never [code]str[/code]). A type that
+## is not one of the 22 has only its prefixed keys. The rule is about keys: a field with an unset value is still
+## a field. The TypeScript SDK's [code]isOwnField[/code].
 static func is_own_field(type: String, key: String) -> bool:
-	if key.is_empty() or OWElement.SERVER_FIELDS.has(key) or OWElement.MARKS.has(key):
-		return false
-	if key == "world":
+	if key.is_empty() or OWElement.SERVER_FIELDS.has(key) or OWElement._MARKS.has(key):
 		return false
 	for prefix: String in OWElement.EXTENSION_PREFIXES:
 		if key.begins_with(prefix):
 			return true
-	if OWElement.BASE_FIELDS.has(key):
-		return true
 	var script = SCRIPTS.get(type)
-	return script != null and (script.get_script_constant_map().get("FIELDS", {}) as Dictionary).has(key)
+	if script == null or key == "world":
+		return false
+	return OWElement.BASE_FIELDS.has(key) or (script.get_script_constant_map().get("FIELDS", {}) as Dictionary).has(key)

@@ -21,8 +21,9 @@ const SERVER_FIELDS := ["type", "created_at", "updated_at", "change_seq", "creat
 
 ## The marks the server sets on an element it serves (server_fields.json's [code]marks[/code]): a hidden element,
 ## a stub the reader knows of, the names served with ids left out. None is a field of the world, whatever its
-## prefix ([code]x_served_trimmed[/code]).
-const MARKS := ["hidden", "known_of", "x_served_trimmed"]
+## prefix ([code]x_served_trimmed[/code]). Internal, as the TypeScript SDK keeps it: [method OWTypes.is_own_field]
+## and the tests read it.
+const _MARKS := ["hidden", "known_of", "x_served_trimmed"]
 
 ## The prefixes that make a key an extension field of the world (server_fields.json's
 ## [code]extension_prefixes[/code]), matched as written: [code]X_mood[/code] and [code]xenon[/code] are not.
