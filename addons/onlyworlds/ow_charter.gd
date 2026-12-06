@@ -8,7 +8,7 @@ extends RefCounted
 ## mark read by presence ([method is_charter_element]); the pair without the mark is lore.
 ##
 ## [method charter_of] is the packet [code]{charter, guide, domains}[/code] as one reader sees the world, and
-## [method domains_of] the list alone: keel's [code]elements/charter.py[/code] ([code]reading_aids[/code], served beside
+## [method domains_of] the list alone: the server's [code]elements/charter.py[/code] ([code]reading_aids[/code], served beside
 ## [code]front_door[/code] on [code]GET /me[/code] and the join reply) is the reading this follows, the npm SDK's
 ## [code]charterOf[/code] and the Python package's [code]charter_of[/code] the same. The world and the reader are
 ## [method OWLens.resolve]'s, read through the same [OWLens.View], so a fixture reader means one thing in both. The
@@ -21,7 +21,7 @@ const PAIRS := OWLens.READING_AID_PAIRS
 const MARK := OWLens.READING_AID_MARK
 ## The Charter's rules a machine checks (the checks profile), served as stored.
 const RULES_FIELD := "x_checks_rules"
-## At most this many skill Objects on the Charter (keel's [code]charter_skill[/code], D152).
+## At most this many skill Objects on the Charter (the server's [code]charter_skill[/code], D152).
 const SKILL_MAX := 5
 
 static var _id_re: RegEx
@@ -125,7 +125,7 @@ static func is_charter_element(element: Variant) -> bool:
 ## [code]x_checks_rules[/code] as stored ([code][][/code] when absent or null), [code]skill[/code] the ids its
 ## description names (any [code]ow://[/code] form, a site address or a bare id: every 8-4-4-4-12 hex run), lowercase,
 ## each once in the order written, kept when it is an Object of this world the reader sees, the first five kept. Its
-## name, rules and text are read as stored: the Charter is every member rung's to read whole (D152), as keel reads its
+## name, rules and text are read as stored: the Charter is every member rung's to read whole (D152), as the server reads its
 ## row, but the hidden mark wins over that (serial 135): a Charter the hidden mark keeps from a reader is not that
 ## reader's, whole or as a stub; the mark keeps nothing from a keeper (the owner or a co-builder) or from the one who
 ## made it, a contributor's own hidden Charter listed in its [code]whole[/code] (serial 138). [code]guide[/code] the same among marked Guides, [code]{id, type, name}[/code]. Each entry's
@@ -282,7 +282,7 @@ static func _newest(r: OWLens.View, ids: Array) -> Variant:
 			best_t = t
 	return best
 
-## Keel's charter_skill: every id the text names, lowercase, each once in the order written, kept when it is an Object
+## The server's charter_skill: every id the text names, lowercase, each once in the order written, kept when it is an Object
 ## of this world the reader sees, the first SKILL_MAX of those kept. The Object's own id is read as written (the address
 ## profile's rule for the same id): an Object held in upper case is not the one a text names.
 static func _skill(r: OWLens.View, text: Variant) -> Array:

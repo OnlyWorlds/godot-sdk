@@ -18,7 +18,7 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Added
 
-- **`OWClient.backlinks(type, id, options)`: what links to an element**, one page of keel's
+- **`OWClient.backlinks(type, id, options)`: what links to an element**, one page of the server's
   `GET /{type}/{id}/backlinks`, an `OWClient.Backlinks`. Its rows (`OWClient.BacklinkRow`) are the elements you can
   read, of every type, that name the element in a link field or as a Pin's `element`: a short head with `via`, the
   fields that carry the id, and any other key the row carries in `extra`. The first page adds `counts` (every type
@@ -30,6 +30,9 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Changed
 
+- **Public text names the server as a reader meets it.** The doc comments and `docs/reference.md` now say "the
+  server" or "the API document" where they used the server's internal name. Only the name and the words a sentence
+  needs changed; no name in the API was renamed and no behaviour changed. Parity with the TypeScript SDK 4.232.1.
 - The docs link in `ow_sync.gd` and the tests' error bodies point at docs.onlyworlds.com, as the API's `doc_url` now does.
 - `OWTools` repinned at the tools list's `56f7b5c` (tools.json sha256 `0c8ac504…`), the list the TypeScript SDK 4.231.3
   and the Python package 0.160.3 bake: OnlyWorlds Parlor is listed, a chat room inside your world. It opens a world

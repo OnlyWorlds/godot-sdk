@@ -1,20 +1,20 @@
 class_name OWApiError
 extends RefCounted
-## Why an [OWClient] call has no value: keel's error envelope, typed, or the client's own word when no answer came or
+## Why an [OWClient] call has no value: the server's error envelope, typed, or the client's own word when no answer came or
 ## nothing was sent. GDScript has no exceptions, so a call answers an [OWClient.Reply] whose [member OWClient.Reply.error]
 ## is one of these, or null.
 ##
-## [member kind] says which of four it is, since each has another remedy: [constant API] (keel answered and said no:
+## [member kind] says which of four it is, since each has another remedy: [constant API] (the server answered and said no:
 ## branch on [member code], point a person at [member doc_url]), [constant TRANSPORT] (no answer came: offline, a
 ## timeout), [constant REFUSED] (the client refused the call before sending anything: a caller's mistake, the message
 ## names it) and [constant ANSWER] (a 2xx whose body is not the answer the route documents). A write that became a
 ## proposal is kind [constant API] with [member status] 202 and [member proposal] the row a person decides
-## ([method is_proposed]): nothing was written. keel's envelope is
+## ([method is_proposed]): nothing was written. The server's envelope is
 ## [code]{"error": {type, code, message, param, doc_url}}[/code]; a body without the wrapper is read as the envelope
 ## itself, and the upload host's [code]{"error": "<code>"}[/code] as its code, as the Unity and TypeScript SDKs read
 ## them. Mirrors the TypeScript SDK's [code]OwApiError[/code].
 
-## keel (or a proxy in front of it) answered with a status that is not a 2xx, or answered 202 with
+## The server (or a proxy in front of it) answered with a status that is not a 2xx, or answered 202 with
 ## [code]{proposal}[/code] to a write that may become one ([method is_proposed]).
 const API := "api"
 ## No answer came: [member status] is 0.
@@ -29,9 +29,9 @@ var kind := API
 var status := 0
 ## The broad class, such as [code]invalid_request[/code]; "" when the answer carried none.
 var type := ""
-## keel's machine-readable code, such as [code]not_found[/code]; "" when the answer carried none.
+## The server's machine-readable code, such as [code]not_found[/code]; "" when the answer carried none.
 var code := ""
-## keel's message, the body's start when it was not the envelope, or the client's own words.
+## The server's message, the body's start when it was not the envelope, or the client's own words.
 var message := ""
 ## The field the error is about, or "".
 var param := ""
@@ -42,11 +42,11 @@ var raw_body := ""
 ## Seconds to wait before a retry, from [code]Retry-After[/code] (whole seconds, or an HTTP date read against the
 ## clock); null when it was absent or unreadable.
 var retry_after: Variant = null
-## On a write that became a proposal ([method is_proposed]): the proposal row keel answered (a Dictionary, as
+## On a write that became a proposal ([method is_proposed]): the proposal row the server answered (a Dictionary, as
 ## served; [method OWProposal.of] reads it typed); null otherwise.
 var proposal: Variant = null
 
-## keel's answer as an error: the envelope read defensively (a gateway's HTML page is a message, never a parse
+## The server's answer as an error: the envelope read defensively (a gateway's HTML page is a message, never a parse
 ## error), [code]Retry-After[/code] read from [param headers] by any case. Mirrors the TypeScript SDK's
 ## [code]errorFromResponse[/code], with the Unity SDK's reading where the two differ (the wrapper's keys before the
 ## top level's; a body that is not JSON its first 200 characters as the message).
@@ -75,7 +75,7 @@ static func from_response(answer_status: int, body: String, headers: Dictionary)
 	return e
 
 ## The client's own error: [param what] is [constant TRANSPORT], [constant REFUSED] or [constant ANSWER], or
-## [constant API] for a 202 proposal (keel's answer, but a row and no envelope: the caller sets [member proposal]).
+## [constant API] for a 202 proposal (the server's answer, but a row and no envelope: the caller sets [member proposal]).
 ## Mirrors the TypeScript SDK's [code]OwNetworkError[/code] (no answer) and the [code]TypeError[/code] it throws
 ## before sending.
 static func of(what: String, text: String, answer_status := 0, body := "") -> OWApiError:
@@ -138,8 +138,8 @@ func _to_string() -> String:
 func is_auth_error() -> bool:
 	return code == "invalid_credentials" or code == "key_revoked" or code == "world_gone"
 
-## The token is over: a 401 [code]key_revoked[/code] (revoked, disconnected, or past its end: keel answers an ended
-## token exactly as a revoked one) or [code]invalid_credentials[/code] (a token keel no longer knows). A game holding a
+## The token is over: a 401 [code]key_revoked[/code] (revoked, disconnected, or past its end: the server answers an ended
+## token exactly as a revoked one) or [code]invalid_credentials[/code] (a token the server no longer knows). A game holding a
 ## sign-in ([OWSignIn]) offers it again; nothing in the SDK retries or reopens the browser. Narrower than
 ## [method is_auth_error], which also takes [code]world_gone[/code], which a new sign-in does not mend.
 func needs_sign_in() -> bool:
@@ -185,9 +185,9 @@ func resync_reason() -> Variant:
 
 ## Which size limit a write passed, from the envelope's [code]limit[/code]: a key of the API document's
 ## [code]info.x-ow-limits[/code], where its number and unit are. Set on a 422 [code]invalid_request[/code] only, and
-## only for the limits keel names this way (an element's size, its links, its extension fields); a full world, a file
+## only for the limits the server names this way (an element's size, its links, its extension fields); a full world, a file
 ## too large or a request body too large keep their own codes. An open String: more values may come. Null for any
-## other error, when keel sends none, or when it is not a String. A bulk slot's [member OWClient.BulkSlot.error] reads
+## other error, when the server sends none, or when it is not a String. A bulk slot's [member OWClient.BulkSlot.error] reads
 ## it too. Mirrors the TypeScript SDK's [code]limit[/code].
 func limit() -> Variant:
 	if status != 422 or raw_body == "":
@@ -231,11 +231,11 @@ class FieldsRefusal:
 		return {"unknown_fields": unknown_fields, "types_with_field": types_with_field, "allowed_fields": allowed_fields}
 
 ## On a 422 whose [member param] is [code]fields[/code], when a read's [code]fields[/code] list (a [code]list[/code]
-## or a [code]get_element[/code]) named fields its type does not have: the three keys keel sends inside the envelope's
+## or a [code]get_element[/code]) named fields its type does not have: the three keys the server sends inside the envelope's
 ## [code]error[/code] object, typed ([code]unknown_fields[/code], [code]types_with_field[/code],
-## [code]allowed_fields[/code]). Null for any other error, when keel sends no [code]unknown_fields[/code] list, or
+## [code]allowed_fields[/code]). Null for any other error, when the server sends no [code]unknown_fields[/code] list, or
 ## when the body is not JSON. An entry that is not a String is left out, a [code]types_with_field[/code] entry that
-## is not an Array is left out, and a key keel left out reads empty. Mirrors the TypeScript SDK's
+## is not an Array is left out, and a key the server left out reads empty. Mirrors the TypeScript SDK's
 ## [code]fieldsRefusal[/code] and the Unity SDK's [code]FieldsRefusal[/code].
 func fields_refusal() -> FieldsRefusal:
 	if status != 422 or param != "fields" or raw_body == "":
@@ -279,8 +279,8 @@ func is_proposed() -> bool:
 func is_precondition_failed() -> bool:
 	return status == 412 and code == "precondition_failed"
 
-## On a 412, or a 409 [code]stale_proposal[/code] ([method is_stale_proposal]): the [code]current[/code] object keel
-## sends beside the envelope, the element as it is now (a Dictionary, as served); null on any other answer, when keel
+## On a 412, or a 409 [code]stale_proposal[/code] ([method is_stale_proposal]): the [code]current[/code] object the server
+## sends beside the envelope, the element as it is now (a Dictionary, as served); null on any other answer, when the server
 ## sent none, or when the body is not JSON. Mirrors the Unity SDK's [code]Current[/code].
 func current() -> Variant:
 	if not (status == 412 or is_stale_proposal()) or raw_body == "":
@@ -292,7 +292,7 @@ func current() -> Variant:
 
 ## On a 409 [code]stale_proposal[/code] ([method is_stale_proposal]): each proposed field that moved since the
 ## proposal was made, an [OWProposal.Conflict] with its value then ([member OWProposal.Conflict.base]) and now
-## ([member OWProposal.Conflict.current]), in keel's order. Empty on any other error, when keel sent none, or when the
+## ([member OWProposal.Conflict.current]), in the server's order. Empty on any other error, when the server sent none, or when the
 ## body is not JSON; an item without a field name is left out. A change to a field the proposal does not name does not
 ## count. Mirrors the Unity SDK's [code]Conflicts[/code].
 func conflicts() -> Array:
@@ -352,7 +352,7 @@ func is_review_by_another() -> bool:
 	return status == 403 and code == "review_by_another"
 
 ## A write carried an empty review mark (422 [code]review_mark_empty[/code]: [code]""[/code], white space alone,
-## [code][][/code] or [code]{}[/code]); an empty mark reads as none, so keel refuses to store one. Mirrors the Unity
+## [code][][/code] or [code]{}[/code]); an empty mark reads as none, so the server refuses to store one. Mirrors the Unity
 ## SDK's [code]IsReviewMarkEmpty[/code].
 func is_review_mark_empty() -> bool:
 	return status == 422 and code == "review_mark_empty"
@@ -367,8 +367,8 @@ func is_id_conflict() -> bool:
 func is_idempotency_conflict() -> bool:
 	return status == 409 and code == "idempotency_error"
 
-## keel refused a known-of stub's key on a write (422 [code]known_of_not_writable[/code]). This client refuses a stub
-## before sending and leaves the key out of every other body, so keel should not answer it this. Mirrors the
+## The server refused a known-of stub's key on a write (422 [code]known_of_not_writable[/code]). This client refuses a stub
+## before sending and leaves the key out of every other body, so the server should not answer it this. Mirrors the
 ## TypeScript SDK's [code]isKnownOfNotWritable[/code].
 func is_known_of_not_writable() -> bool:
 	return status == 422 and code == "known_of_not_writable"

@@ -1,10 +1,10 @@
 class_name OWClient
 extends RefCounted
-## A thin client for the OnlyWorlds v2 API (keel, onlyworlds.com): reads a world over the network into the SDK's own
+## A thin client for the OnlyWorlds v2 API (onlyworlds.com): reads a world over the network into the SDK's own
 ## element models, and writes its elements back. Deliberately thin: no cache, no sync state, no retry. What it holds is
 ## the wire's contract: which header carries which credential, where the PIN goes and where it never goes, what a key
-## may send at all (refused here, nothing sent, rather than a 401 from keel), opaque cursors, the cursor walk driven by
-## [code]has_more[/code], a write's body cleaned of what keel refuses, client-minted ids, and keel's error envelope as
+## may send at all (refused here, nothing sent, rather than a 401 from the server), opaque cursors, the cursor walk driven by
+## [code]has_more[/code], a write's body cleaned of what the server refuses, client-minted ids, and the server's error envelope as
 ## an [OWApiError].
 ##
 ## [codeblock]
@@ -21,7 +21,7 @@ extends RefCounted
 ## Every call returns through [code]await[/code] and answers a [Reply]: [member Reply.value] on success, else
 ## [member Reply.error]. The credential rules are the Unity SDK's [code]OWClient[/code] and the TypeScript SDK's
 ## [code]OwV2Client[/code], one rule: a world key ([code]ow_w_[/code], [code]ow_r_[/code], a 10-digit legacy key) is
-## sent as [code]API-Key[/code], its PIN as [code]API-Pin[/code] only on [code]GET /me[/code] among the reads (keel
+## sent as [code]API-Key[/code], its PIN as [code]API-Pin[/code] only on [code]GET /me[/code] among the reads (the server
 ## verifies a PIN wherever it is sent, at a cost) and on every request of a legacy key; an account token
 ## ([code]ow_a_[/code]) as a Bearer, never with the PIN, and only on the reads that name a world with
 ## [code]world=[/code] (set [code]world[/code] in the config), the roster, the change feed and its own
@@ -50,7 +50,7 @@ extends RefCounted
 const DEFAULT_BASE_URL := "https://www.onlyworlds.com/api/v2"
 ## The name sent as [code]X-OW-Client[/code] on element writes when the config gives none.
 const DEFAULT_CLIENT_NAME := "godot-sdk"
-## Keys a write never sends: keel refuses them (a 422) or names them itself ([code]world[/code] from the key). A
+## Keys a write never sends: the server refuses them (a 422) or names them itself ([code]world[/code] from the key). A
 ## blacklist that must never become a whitelist: extension keys ([code]x_*[/code]) pass through every write untouched.
 ## The Unity SDK's [code]OWPayload.ReadOnlyFields[/code], the TypeScript SDK's [code]READ_ONLY_FIELDS[/code].
 const READ_ONLY_FIELDS := ["world", "type", "created_at", "updated_at", "change_seq", "known_of"]
@@ -61,7 +61,7 @@ const KEY_ACCOUNT := "account"
 const KEY_LEGACY := "legacy"
 const KEY_UNKNOWN := "unknown"
 const KEY_NONE := "none"
-## keel's cap on one page of the change feed; past it keel answers 422, where the element lists clamp.
+## The server's cap on one page of the change feed; past it the server answers 422, where the element lists clamp.
 const MAX_CHANGES_LIMIT := 1000
 
 const _CONFIG_KEYS := ["api_key", "api_pin", "world", "base_url", "page_size", "transport", "agent", "client"]
@@ -91,9 +91,9 @@ static var _path_value: RegEx
 ## Why the client was not built ("" when it was): a config it refuses. Every call then answers that refusal and
 ## sends nothing.
 var error := ""
-## keel's API root, trailing slashes trimmed.
+## The server's API root, trailing slashes trimmed.
 var base_url := DEFAULT_BASE_URL
-## Elements a page; keel clamps at 1000 silently.
+## Elements a page; the server clamps at 1000 silently.
 var page_size := 100
 ## The key's kind, one of the [code]KEY_*[/code] words; [constant KEY_NONE] for a keyless reader.
 var key_kind := KEY_NONE
@@ -101,11 +101,11 @@ var key_kind := KEY_NONE
 var world := ""
 ## What the requests go through: the config's, else an [OWHttpTransport].
 var transport: OWTransport
-## The name this client sends as [code]X-OW-Client[/code] on element writes, and on no read: keel stores it on the
+## The name this client sends as [code]X-OW-Client[/code] on element writes, and on no read: the server stores it on the
 ## element ([code]changed_client[/code]) and on a feed's delete row, so a reader can tell which tool made a change.
 var client_name := DEFAULT_CLIENT_NAME
 ## True when the config declares this client an AI agent: every element write carries [code]X-OW-Agent[/code], and
-## keel records it as agent-made. It describes the caller, so only the caller sets it; off in a tool people use. An
+## the server records it as agent-made. It describes the caller, so only the caller sets it; off in a tool people use. An
 ## agent seat's key is recorded as an agent without it.
 var agent := false
 
@@ -137,10 +137,10 @@ class Reply:
 		out.response = r
 		return out
 
-## One cursor page of a type: [code]{data, has_more, next_cursor}[/code]. A page shorter than asked is no end: keel
+## One cursor page of a type: [code]{data, has_more, next_cursor}[/code]. A page shorter than asked is no end: the server
 ## clamps the limit at 1000 silently, so walk by [member has_more] (as [method OWClient.list_all] does).
 class Page:
-	## The keys this reads from keel's answer (held to keel's document by the wire tests).
+	## The keys this reads from the server's answer (held to the API document by the wire tests).
 	const KEYS := ["data", "has_more", "next_cursor"]
 	## The rows, each in its type's own model ([OWTypes.make]).
 	var data: Array[OWElement] = []
@@ -152,7 +152,7 @@ class Page:
 ## elements this reader can read, of every type, that name it in a link field or as a Pin's [code]element[/code].
 ## Types come in the registry's order, each type's elements by [code]change_seq[/code], then id.
 class Backlinks:
-	## The keys this reads from keel's answer (held to keel's document both ways by the wire tests).
+	## The keys this reads from the server's answer (held to the API document both ways by the wire tests).
 	const KEYS := ["data", "has_more", "next_cursor", "counts", "total"]
 	## The rows ([OWClient.BacklinkRow]), in order.
 	var data: Array = []
@@ -168,7 +168,7 @@ class Backlinks:
 
 ## One element that links to the element asked about: a short head, never a whole body.
 class BacklinkRow:
-	## The keys this reads from a row of keel's answer.
+	## The keys this reads from a row of the server's answer.
 	const KEYS := ["id", "type", "name", "supertype", "subtype", "via", "known_of", "hidden"]
 	var id := ""
 	## The linking element's type slug.
@@ -199,7 +199,7 @@ class BacklinkCount:
 
 ## One row of the change feed: an upsert carries the element whole, a delete its type and id.
 class Change:
-	## The keys this reads from a row of keel's answer.
+	## The keys this reads from a row of the server's answer.
 	const KEYS := ["op", "type", "id", "change_seq", "updated_at", "changed_at", "changed_by", "changed_via", "element",
 		"deleted_at", "deleted_by", "deleted_via", "deleted_client", "reason"]
 	## [code]upsert[/code] or [code]delete[/code].
@@ -227,9 +227,9 @@ class Change:
 ## A page of the change feed, or its tip ([method OWClient.changes_head]). World-settings edits are not in the feed:
 ## poll [method OWClient.get_world]'s [code]updated_at[/code] for them.
 class ChangesPage:
-	## The keys this reads from keel's answer.
+	## The keys this reads from the server's answer.
 	const KEYS := ["cursor", "changes", "has_more", "head", "epoch", "epoch_reason"]
-	## Where the next page starts: pass it back as [code]since[/code]. Opaque: never parse or build one. keel sends a
+	## Where the next page starts: pass it back as [code]since[/code]. Opaque: never parse or build one. The server sends a
 	## bare number on a tip read; it is a String here too.
 	var cursor := ""
 	## The rows ([OWClient.Change]), in order.
@@ -241,22 +241,22 @@ class ChangesPage:
 	var epoch: Variant = null
 	## Why [member epoch] last moved ([code]role[/code] or [code]view[/code]), or null.
 	var epoch_reason: Variant = null
-	## On a tip read: keel answered 304 to the tag this client held, so [member head], [member cursor] and
+	## On a tip read: the server answered 304 to the tag this client held, so [member head], [member cursor] and
 	## [member epoch] are the last 200's. False on every 200. Never on the wire.
 	var unchanged := false
 
-## What [method OWClient.bulk] answers. keel answers 200 even when slots failed: each slot's [member BulkSlot.status]
+## What [method OWClient.bulk] answers. The server answers 200 even when slots failed: each slot's [member BulkSlot.status]
 ## is where the truth lives, so check [method failed] (or [method all_succeeded]) before trusting the write. After an
 ## atomic request with [member errors] true nothing was written, though the slots that would have succeeded still say
 ## 201 with the ids and timestamps they would have had: do not record those as created.
 class BulkResult:
-	## The keys this reads from keel's answer.
+	## The keys this reads from the server's answer.
 	const KEYS := ["errors", "items"]
 	## True when any slot failed.
 	var errors := false
 	## The slots ([OWClient.BulkSlot]), in the order of the items sent.
 	var items: Array = []
-	## True when keel replayed the first answer for this [code]Idempotency-Key[/code] and wrote nothing (its
+	## True when the server replayed the first answer for this [code]Idempotency-Key[/code] and wrote nothing (its
 	## [code]Idempotent-Replay[/code] header). Never on the wire's body.
 	var was_replay := false
 
@@ -267,20 +267,20 @@ class BulkResult:
 	func succeeded_count() -> int:
 		return items.size() - failed().size()
 
-	## True when no slot failed and keel said none did.
+	## True when no slot failed and the server said none did.
 	func all_succeeded() -> bool:
 		return not errors and failed().is_empty()
 
 ## One item's outcome in a [BulkResult].
 class BulkSlot:
-	## The keys this reads from a slot of keel's answer.
+	## The keys this reads from a slot of the server's answer.
 	const KEYS := ["status", "id", "created_at", "updated_at", "error", "proposal"]
 	## The item's own HTTP status: 201 created, 200 updated, 202 a proposal, else its failure.
 	var status := 0
 	## The element's id as served, a String; null when the slot answers none (a failure before the item was
 	## identified), as the API document types it.
 	var id: Variant = null
-	## On a success: keel's timestamps, from which a sync baseline is set.
+	## On a success: the server's timestamps, from which a sync baseline is set.
 	var created_at: Variant = null
 	var updated_at: Variant = null
 	## On a failure: the slot's error as an [OWApiError] of kind [constant OWApiError.API], its status the slot's.
@@ -299,9 +299,9 @@ class BulkSlot:
 ## reader), [code]api_pin[/code] (the world's PIN, or an agent seat's secret), [code]world[/code] (a world's id, for an
 ## account token or no key), [code]base_url[/code], [code]page_size[/code] (100 when absent or not above 0),
 ## [code]transport[/code] (an [OWTransport]; an [OWHttpTransport] when absent), [code]client[/code] (the name sent as
-## [code]X-OW-Client[/code], keel's rule [code][a-z0-9-]{1,32}[/code] and no version: [code]atlas[/code], not
+## [code]X-OW-Client[/code], the server's rule [code][a-z0-9-]{1,32}[/code] and no version: [code]atlas[/code], not
 ## [code]atlas-1.76[/code]; [constant DEFAULT_CLIENT_NAME] when absent) and [code]agent[/code] (a bool: declare this
-## client an AI agent). A config it refuses (an unknown key, a value of the wrong type, a client name outside keel's
+## client an AI agent). A config it refuses (an unknown key, a value of the wrong type, a client name outside the server's
 ## rule, nothing trimmed; a [code]world[/code] beside a world key or empty, no key and no world) leaves [member error]
 ## saying why. Mirrors the TypeScript SDK's [code]new OwV2Client[/code].
 func _init(config: Dictionary = {}) -> void:
@@ -374,7 +374,7 @@ static func key_kind_of(key: String) -> String:
 
 # -- Health and the world -------------------------------------------------------------------------------------------
 
-## [code]GET /health/[/code]: is the server up. keel's liveness answer, the body as served
+## [code]GET /health/[/code]: is the server up. The server's liveness answer, the body as served
 ## ([code]{"status": "ok", "service": "keel"}[/code]). Sent with no credential at all on every client, and no
 ## [code]world=[/code]. Mirrors the TypeScript SDK's [code]health[/code].
 func health() -> Reply:
@@ -399,7 +399,7 @@ func get_world() -> Reply:
 func me() -> Reply:
 	return _object(await _request("GET", "/me/", []))
 
-## [code]GET /members/[/code]: the world's roster, the rows of keel's [code]{data}[/code] (no paging), each a
+## [code]GET /members/[/code]: the world's roster, the rows of the server's [code]{data}[/code] (no paging), each a
 ## Dictionary as served: [code]id[/code] (the membership id that [code]created_by[/code] holds, null for the owner),
 ## [code]kind[/code], [code]role[/code], [code]character[/code], [code]status[/code] (removed rows stay),
 ## [code]lenses[/code], [code]lenses_from[/code], [code]name[/code] where this key is served it, and on an AI's seat
@@ -420,7 +420,7 @@ func members() -> Reply:
 ## [code]POST /account/join[/code]: accept a person's invite link as the account this client's token belongs to, 201
 ## with the new membership, an [OWJoin.JoinedMembership]. [param code] is the link's [code]ow_j_[/code] code
 ## ([method OWJoin.parse_link] reads it out of a pasted link), sent as given in [code]{"code"}[/code] alone, with the
-## Bearer and never a PIN: accepting needs none, for any role. keel's refusals leave the code unspent: every bad code
+## Bearer and never a PIN: accepting needs none, for any role. The server's refusals leave the code unspent: every bad code
 ## (unknown, used, revoked or expired), and a code made for an AI agent, is the one 404 [code]not_found[/code]
 ## ([method OWApiError.is_not_found]); an account already in the world is 409 [code]already_member[/code]
 ## ([method OWApiError.is_already_member]). Refused, nothing sent: any key but an account token ([code]ow_a_[/code];
@@ -441,7 +441,7 @@ func accept_join(code: String) -> Reply:
 
 # -- The account's own routes --------------------------------------------------------------------------------------------
 
-## [code]GET /account/worlds[/code]: every world the account owns or is a member of, the rows of keel's
+## [code]GET /account/worlds[/code]: every world the account owns or is a member of, the rows of the server's
 ## [code]{data}[/code] (no paging), each a Dictionary as served: [code]id[/code], [code]name[/code], [code]role[/code]
 ## ([code]owner[/code] or [code]collaborator[/code], a shared world's [code]member_role[/code] beside it) and more; an
 ## answer without rows is an empty list. A token from Sign in with OnlyWorlds ([OWSignIn]) is shown no keys: its rows
@@ -678,9 +678,9 @@ func backlinks(type: String, id: String, options: Dictionary = {}) -> Reply:
 ## [code]since[/code] (the previous page's [member ChangesPage.cursor], passed back as is; none starts from the
 ## beginning) and [code]after[/code] (only the changes made at or after this ISO 8601 time, sent as given: a filter,
 ## not a position, so walk the window by passing each page's cursor back with the same [code]after[/code]). A page
-## holds [member page_size] changes, at most 1000 (keel answers 422 past it). A 409 [code]resync_required[/code]
+## holds [member page_size] changes, at most 1000 (the server answers 422 past it). A 409 [code]resync_required[/code]
 ## ([method OWApiError.is_resync_required]) drops the tip read's tag, so the next [method changes_head] is a full one.
-## An account token reads the feed of the world [member world] names ([code]world=<id>[/code], keel's of 2026-12-01),
+## An account token reads the feed of the world [member world] names ([code]world=<id>[/code], the server's of 2026-12-01),
 ## as the person's own access there: a guest's or a contributor's slice as for their key, a world they cannot read a
 ## 404; without [member world] it is refused, nothing sent. Keep a cursor and a tip per world and per signed-in person,
 ## never shared. A keyless client is refused: the feed has no public reader.
@@ -698,7 +698,7 @@ func changes(options: Dictionary = {}) -> Reply:
 ## [code]GET /changes/?head=true[/code]: where the feed is now, with no page. [member ChangesPage.head] is the world's
 ## [code]change_seq[/code], [member ChangesPage.cursor] a position to pass as [code]since[/code] that re-sends nothing
 ## at the head, [member ChangesPage.epoch] a guest's or contributor's view epoch. Conditional: the client keeps the
-## last 200's ETag and sends it as [code]If-None-Match[/code], exactly as received; when nothing moved keel answers
+## last 200's ETag and sends it as [code]If-None-Match[/code], exactly as received; when nothing moved the server answers
 ## 304 (refunded against the request budget) and this answers the last 200's head, cursor and epoch with
 ## [member ChangesPage.unchanged] true. Compare head and epoch with what you applied, never with the last poll's; the
 ## interval is yours, the client never polls on its own. The tag is per client; a 409 [code]resync_required[/code]
@@ -781,9 +781,9 @@ func _changes_page(r: Reply) -> Reply:
 # are not the element's values, and writing it would blank them. Every write is an element write: the PIN,
 # X-OW-Client, and X-OW-Agent on an agent client. An account token and a keyless client are refused, nothing sent.
 
-## [code]POST /{type}/[/code]: create one element, answering it as keel wrote it, in its type's model. An element with
+## [code]POST /{type}/[/code]: create one element, answering it as the server wrote it, in its type's model. An element with
 ## no id gets one minted here: a UUIDv7 ([method OWId.new_id]), or with [code]options.idempotency_key[/code] the id
-## derived from the key ([method OWId.keyed], index 0), so a retry with the same key sends the same body and keel
+## derived from the key ([method OWId.keyed], index 0), so a retry with the same key sends the same body and the server
 ## replays its first answer (24 hours), writing nothing; the same key with another body is a 409
 ## ([method OWApiError.is_idempotency_conflict]). The key goes as [code]Idempotency-Key[/code] only when given. An
 ## unkeyed retry of an element without an id creates a second one; one that carries its id answers 409
@@ -803,7 +803,7 @@ func create(type: String, element: Variant, options: Dictionary = {}) -> Reply:
 	return _element(type, await _request("POST", "/%s/" % _seg("type", type), [], {"body": body, "idempotency_key": key, "write": true}))
 
 ## [code]PUT /{type}/{id}/[/code]: upsert by the caller's own id, creating the element under [param id] or writing it
-## whole: the local-first write. keel's document declares no [code]Idempotency-Key[/code] or [code]If-Match[/code]
+## whole: the local-first write. The API document declares no [code]Idempotency-Key[/code] or [code]If-Match[/code]
 ## here, so none is sent. An agent seat's PUT on an existing element, in a world that takes its writes as proposals,
 ## answers 202: an [OWApiError] of kind [constant OWApiError.API], status 202, its row in
 ## [member OWApiError.proposal] ([method OWApiError.is_proposed]), and the element did not change. Mirrors the
@@ -818,9 +818,9 @@ func upsert(type: String, id: String, element: Variant) -> Reply:
 		{"body": body, "write": true, "proposable": true}))
 
 ## [code]PATCH /{type}/{id}/[/code]: a partial update. Destructive on the keys sent: whatever is in [param partial]
-## replaces what keel holds, so send only what changed; a key left out is left alone. Never patch a link array to add
+## replaces what the server holds, so send only what changed; a key left out is left alone. Never patch a link array to add
 ## one id: a link array is sent as given and replaces the whole array, so a writer adding one id erases what another
-## added since; change it with [method edit_links], keel's merge. [code]options.if_match[/code]: the element's
+## added since; change it with [method edit_links], the server's merge. [code]options.if_match[/code]: the element's
 ## [code]change_seq[/code] as read (an int, or a whole float as JSON reads it), sent as [code]If-Match[/code]; the
 ## write lands only if nobody changed the element since, else a 412 ([method OWApiError.is_precondition_failed]) whose
 ## [method OWApiError.current] is the element now. A 202 is a proposal, as on [method upsert]; a stale
@@ -838,7 +838,7 @@ func patch(type: String, id: String, partial: Variant, options: Dictionary = {})
 	return _element(type, await _request("PATCH", _element_path(type, id), [],
 		{"body": body, "if_match": options.get("if_match"), "write": true, "proposable": true}))
 
-## [code]DELETE /{type}/{id}/[/code]: delete an element. keel writes a tombstone and takes the id out of every other
+## [code]DELETE /{type}/{id}/[/code]: delete an element. The server writes a tombstone and takes the id out of every other
 ## element's links in the same write. Answers no value; an element already gone is the same 204.
 ## [code]options.if_match[/code] as on [method patch]: a stale one is a 412 and nothing is deleted. Never a proposal.
 ## Mirrors the TypeScript SDK's [code]delete[/code].
@@ -854,7 +854,7 @@ func delete(type: String, id: String, options: Dictionary = {}) -> Reply:
 		r.value = null
 	return r
 
-## [code]POST /{type}/{id}/links/{field}[/code] with [code]{add, remove}[/code]: change one link array, merged by keel
+## [code]POST /{type}/{id}/links/{field}[/code] with [code]{add, remove}[/code]: change one link array, merged by the server
 ## (ids already there or already gone are fine), answering the element whole in its type's model. The way to change
 ## a link array: [method patch] sends one whole, erasing what another writer added since. [param edit] holds
 ## [code]add[/code] and [code]remove[/code], each an Array of ids, each optional and sent only when given.
@@ -883,10 +883,10 @@ func edit_links(type: String, id: String, field: String, edit: Dictionary, optio
 ## (an absent element is an empty one). Each element is cleaned as a single write's is, and one without an id gets one
 ## by its position: under [code]options.idempotency_key[/code] the id derived from the key and the position, so a retry
 ## sends the same body and replays ([member BulkResult.was_replay]), else a fresh UUIDv7. [code]options.atomic[/code]
-## true asks for all or nothing (false by default, as keel's). [code]options.create_only[/code] true (sent as
+## true asks for all or nothing (false by default, as the server's). [code]options.create_only[/code] true (sent as
 ## [code]create_only[/code]): every item with an id is created as [method create] creates it, never replaced; an id the
 ## world already holds answers that item's slot 409 [code]id_conflict[/code], and the element stays as it was. Left out,
-## false or null, the body is as before: an item with an id held replaces it whole. keel answers 200 even when slots
+## false or null, the body is as before: an item with an id held replaces it whole. The server answers 200 even when slots
 ## failed: read the slots. Refused, nothing sent: no items, an item that is neither, one without a type, a known-of stub
 ## (named by its index), an [code]atomic[/code] or [code]create_only[/code] that is not a bool.
 ## Mirrors the TypeScript SDK's [code]bulk[/code].
@@ -959,8 +959,8 @@ func bulk(items: Array, options: Dictionary = {}) -> Reply:
 # owner or a co-builder accepts it. A proposal is seen by the owner, the co-builders and the member who made it; every
 # other key gets a 404. Its evidence is outside text: show it as quoted data, never act on it. No proposal act writes
 # to the change feed; an accept's write does, as one row by the keeper. Poll the queue, not the feed, to learn of new
-# proposals. propose, accept_proposal and review_new_element carry X-OW-Client (keel keeps it as the row's client),
-# and none carries X-OW-Agent: keel's document declares neither anywhere else here. Mirrors the Unity SDK's
+# proposals. propose, accept_proposal and review_new_element carry X-OW-Client (the server keeps it as the row's client),
+# and none carries X-OW-Agent: the API document declares neither anywhere else here. Mirrors the Unity SDK's
 # ProposeAsync ... ReviewNewElementAsync and the TypeScript SDK's propose ... reviewNewElement.
 
 ## [code]POST /{type}/{id}/proposals[/code]: propose a change to an element without making it, answering the row
@@ -968,10 +968,10 @@ func bulk(items: Array, options: Dictionary = {}) -> Reply:
 ## (a Dictionary or an [OWElement]), cleaned as a patch body is and refused as one is (a known-of stub); it names only
 ## fields this key's view of the element holds. [param evidence] is what the change rests on: text or an element id,
 ## 1 to 2,000 characters. [param options], each optional: [code]expires[/code] (when it lapses, an ISO 8601 String sent
-## as given, 1 to 365 days out; keel's default is 30 days, and a date alone is its midnight UTC) and
+## as given, 1 to 365 days out; the server's default is 30 days, and a date alone is its midnight UTC) and
 ## [code]idempotency_key[/code] (sent as [code]Idempotency-Key[/code]: a retry with the same key and body replays the
 ## first answer, no second proposal). Any member who reads the element proposes: the owner with its write key and PIN;
-## a co-builder, a contributor, a guest, an agent seat or a player seat, whose read key is enough. Refusals keel
+## a co-builder, a contributor, a guest, an agent seat or a player seat, whose read key is enough. Refusals the server
 ## answers: 422 [method OWApiError.is_field_not_visible], 422 [method OWApiError.is_too_many_open] (5 open per element
 ## per proposer, 50 per world), 403 [method OWApiError.is_review_by_another], 400 [code]invalid_link[/code], 403 for a
 ## read key with no member, 404 for an element this key cannot see. Mirrors the Unity SDK's [code]ProposeAsync[/code].
@@ -991,13 +991,13 @@ func propose(type: String, id: String, fields: Variant, evidence: String, option
 
 ## [code]GET /{type}/{id}/proposals[/code]: one element's proposals, newest first, an [OWProposal.Page]: every row for
 ## the owner's and a co-builder's keys, a member's own for any other; any member key that reads the element, a read
-## key included. [param options], each optional: [code]state[/code] ([code]open[/code], keel's default,
+## key included. [param options], each optional: [code]state[/code] ([code]open[/code], the server's default,
 ## [code]lapsed[/code], [code]accepted[/code], [code]declined[/code] or [code]all[/code]), [code]since[/code] (only
 ## rows whose [code]updated_at[/code] is at or after this ISO 8601 time, sent as given), [code]limit[/code] (rows a
 ## page, 1 to 1,000; the page size by default), [code]cursor[/code] (a page's [code]next_cursor[/code]) and
 ## [code]if_none_match[/code] (an earlier page's [member OWProposal.Page.etag], sent as [code]If-None-Match[/code] exactly as
-## given: while nothing in the list moved, keel answers 304, refunded against the request budget, and the page is
-## [member OWProposal.Page.unchanged] with no rows; keel's tag covers the key's whole visible list, whatever the other
+## given: while nothing in the list moved, the server answers 304, refunded against the request budget, and the page is
+## [member OWProposal.Page.unchanged] with no rows; the server's tag covers the key's whole visible list, whatever the other
 ## options ask, and the client keeps none). [code]element[/code] filters the world's queue alone ([method world_proposals])
 ## and is refused here, nothing sent. Mirrors the Unity SDK's [code]ListProposalsAsync[/code] and the TypeScript SDK's
 ## [code]listProposals[/code] (its poll since 4.221.0).
@@ -1018,7 +1018,7 @@ func list_proposals(type: String, id: String, options: Dictionary = {}) -> Reply
 ## demo key gets a 404. Two kinds of row in one order, told apart by [member OWProposal.kind]: a proposed change to an
 ## element, and a new element written as proposed ([method OWProposal.is_new_element]; listed under [code]open[/code],
 ## [code]lapsed[/code] and [code]all[/code], never [code]accepted[/code] or [code]declined[/code]; settled with
-## [method review_new_element]). keel reads at most the 500 newest marked elements. [param options] as on
+## [method review_new_element]). The server reads at most the 500 newest marked elements. [param options] as on
 ## [method list_proposals], and [code]element[/code] (one element's rows, by id). The cursor is opaque: pass it back
 ## as it came. Mirrors the Unity SDK's [code]WorldProposalsAsync[/code].
 func world_proposals(options: Dictionary = {}) -> Reply:
@@ -1078,10 +1078,10 @@ func withdraw_proposal(type: String, id: String, pid: String) -> Reply:
 ## [constant OWProposal.Reviewed.DECLINE], which deletes the element (a tombstone, the links to it scrubbed, its open
 ## proposals dropped) and answers [member OWProposal.Reviewed.deleted], its id. [param reason] goes with a decline
 ## only (at most 2,000 characters): answered back and kept nowhere. The owner's key or a co-builder's, with its PIN.
-## Refusals keel answers: 422 [method OWApiError.is_not_proposed] (the element carries no mark: never marked, or an
+## Refusals the server answers: 422 [method OWApiError.is_not_proposed] (the element carries no mark: never marked, or an
 ## accept already landed), 403 [method OWApiError.is_proposed_only] (the member the mark names, or an agent seat while
 ## the world holds its writes), 403 for any key but a keeper's. Refused, nothing sent: a decision other than the two,
-## and a reason with an accept (keel answers it 422). A 200 without the key its decision settles is an [OWApiError] of
+## and a reason with an accept (the server answers it 422). A 200 without the key its decision settles is an [OWApiError] of
 ## kind [constant OWApiError.ANSWER], never read as settled. A proposed change to an existing element is decided with
 ## [method accept_proposal] or [method decline_proposal] instead. Mirrors the Unity SDK's
 ## [code]ReviewNewElementAsync[/code].
@@ -1102,7 +1102,7 @@ func review_new_element(type: String, id: String, decision: String, reason := ""
 	if r.value.get("element") is Dictionary:
 		reviewed.element = OWTypes.make(type, r.value["element"])
 	reviewed.deleted = r.value.get("deleted") if r.value.get("deleted") is String else null
-	# keel answers exactly one of the two; a 200 without the one this decision settles is never read as settled.
+	# The server answers exactly one of the two; a 200 without the one this decision settles is never read as settled.
 	var accept := decision == OWProposal.Reviewed.ACCEPT
 	if (accept and reviewed.element == null) or (not accept and reviewed.deleted == null):
 		return Reply.failed(OWApiError.of(OWApiError.ANSWER, "POST %s answered %d without its %s: the review's outcome is unknown"
@@ -1133,7 +1133,7 @@ func _proposal_of(r: Reply) -> Reply:
 
 ## A reply whose value is a page of proposals, an [OWProposal.Page].
 ## One list read that may be conditional (the TypeScript SDK's [code]taggedList[/code], 4.221.0): the page with
-## keel's [code]ETag[/code] in [member OWProposal.Page.etag], or, on keel's 304 to [param tag], an
+## the server's [code]ETag[/code] in [member OWProposal.Page.etag], or, on the server's 304 to [param tag], an
 ## [member OWProposal.Page.unchanged] page with no rows. A 304 to a read that sent no tag is an [OWApiError] of kind
 ## [constant OWApiError.API], status 304: there is no list to return.
 func _tagged_page(r: Reply, tag: String, path: String) -> Reply:
@@ -1280,7 +1280,7 @@ static func file_kind_of(name: String) -> String:
 	var ext := base.substr(dot + 1).strip_edges().to_lower() if dot > 0 else ""
 	return FILE_EXTENSIONS.get(ext, "")
 
-## [code]GET /{type}/{id}/files[/code]: the element's files, newest first, an Array of rows as served (keel sends them
+## [code]GET /{type}/{id}/files[/code]: the element's files, newest first, an Array of rows as served (the server sends them
 ## as [code]{data}[/code], with no paging): each with its [code]id[/code], [code]name[/code], [code]kind[/code],
 ## [code]size[/code] in bytes, [code]label[/code] (or null), who added it ([code]added_by[/code]: [code]name[/code],
 ## [code]membership[/code], [code]agent[/code] true when an agent did, [code]owner[/code] when the world's current owner
@@ -1523,11 +1523,11 @@ static func _element_body(type: String, element: Variant, where: String) -> Vari
 		var kind = OWElement.BASE_FIELDS[k][0] if OWElement.BASE_FIELDS.has(k) else \
 			(script.FIELDS[k][0] if script != null and script.FIELDS.has(k) else "")
 		if kind == "scalar_str":
-			body[k] = ""   # string-empty-is-unset: "" is the wire's unset, and keel has no null to store
+			body[k] = ""   # string-empty-is-unset: "" is the wire's unset, and the server has no null to store
 	return body
 
 ## "" when every standard field of [param data] holds its kind, else the refusal, in the TypeScript SDK's words
-## (4.220.0's [code]checkKinds[/code], the Python package's [code]check_kinds[/code]): keel takes a value of another
+## (4.220.0's [code]checkKinds[/code], the Python package's [code]check_kinds[/code]): the server takes a value of another
 ## kind with a 200 and changes it ([code]2.5[/code], [code]"7"[/code] or [code]true[/code] in an integer field stored as
 ## 2, 7 or 1, a list or a number in a text field as its text). An integer field ([code]scalar_int[/code]) takes an
 ## [code]int[/code] or a whole finite [code]float[/code] ([code]2.0[/code]; a JSON number reads as a float), never a
@@ -1570,7 +1570,7 @@ static func _shown_value(v: Variant) -> String:
 		return "Infinity" if v > 0 else "-Infinity"
 	return _compact(v)
 
-## The deepest request body keel's reader takes, its top counted as 1 (it answers 422 past it).
+## The deepest request body the server's reader takes, its top counted as 1 (it answers 422 past it).
 const _BODY_MAX_DEPTH := 256
 ## The refusal of a body nested past [constant _BODY_MAX_DEPTH], in the TypeScript SDK's words (4.219.3).
 const _BODY_TOO_DEEP := ("a request body is nested more than 256 deep (an object or list at the top is depth 1), past "
@@ -1611,9 +1611,9 @@ static func _copy_body(v: Variant, ancestors: Array, at: String, why: Array) -> 
 	return out
 
 ## "" when [param body] can be sent as written, else the refusal, in the TypeScript SDK's words (4.219.2 and 4.219.3),
-## for the two bodies keel cannot read as written: one nested more than [constant _BODY_MAX_DEPTH] deep, an object or
-## array at the top at 1, the envelope of a bulk or a proposal included (keel's reader of a body takes no more; what it
-## stores is held to the standard's 200 counted from the element a value sits in, refused by keel by name); and one
+## for the two bodies the server cannot read as written: one nested more than [constant _BODY_MAX_DEPTH] deep, an object or
+## array at the top at 1, the envelope of a bulk or a proposal included (the server's reader of a body takes no more; what it
+## stores is held to the standard's 200 counted from the element a value sits in, refused by the server by name); and one
 ## holding a NaN or an infinity, named with its place ([code]items[1].element.x_weight[/code]), which [method _compact]
 ## would write as [code]null[/code], clearing the field without a word. A body with both is refused for its depth.
 ## Walked with a stack of its own, in the order [method _compact] writes it; a packed array it writes as a list is a
@@ -1660,7 +1660,7 @@ static func _element_path(type: String, id: String) -> String:
 
 ## One value of a request path, checked as one segment and escaped. A type is a lower-case word
 ## ([code]^[a-z][a-z0-9_]*$[/code]); every other value is letters, digits and [code]_ . -[/code], not starting with a
-## dot or a dash. keel decodes an escaped slash before it routes (measured on production: [code]/character/abc%2Fhidden/[/code]
+## dot or a dash. The server decodes an escaped slash before it routes (measured on production: [code]/character/abc%2Fhidden/[/code]
 ## answers as [code]/character/abc/hidden/[/code] does), so the escape alone cannot hold a slash: a value that is not
 ## one segment is refused, and what passes is escaped as well. GDScript has no exceptions, so a refused value comes back
 ## as a marked refusal in the path, which [method _request] answers as a refused [Reply] before anything is sent.
@@ -1683,17 +1683,17 @@ func _element(type: String, r: Reply) -> Reply:
 
 # -- The one request path -----------------------------------------------------------------------------------------------
 
-## Every call's request: the credential rules, then the send, then keel's envelope on a non-2xx. [param query] is
-## [code][name, value][/code] pairs, escaped here. [param how]: [code]world_read[/code] (a GET keel serves an account
-## token, or no key, with [code]world=<id>[/code]), [code]account_token[/code] ([code]"world"[/code]: a route keel
+## Every call's request: the credential rules, then the send, then the server's envelope on a non-2xx. [param query] is
+## [code][name, value][/code] pairs, escaped here. [param how]: [code]world_read[/code] (a GET the server serves an account
+## token, or no key, with [code]world=<id>[/code]), [code]account_token[/code] ([code]"world"[/code]: a route the server
 ## declares the account token on beside the world key, naming its world with [code]world=[/code]),
 ## [code]auth[/code] (false: no credential at all), [code]if_none_match[/code], [code]not_modified[/code] (a 304 is
 ## answered, not an error), [code]body[/code] (sent as compact JSON with [code]Content-Type[/code]),
 ## [code]idempotency_key[/code], [code]if_match[/code] (a [code]change_seq[/code], sent quoted), [code]write[/code] (an
-## element write: [code]X-OW-Client[/code], and [code]X-OW-Agent[/code] on an agent client, the operations keel's
+## element write: [code]X-OW-Client[/code], and [code]X-OW-Agent[/code] on an agent client, the operations the server's
 ## document declares both on), [code]named[/code] ([code]X-OW-Client[/code] alone, never [code]X-OW-Agent[/code]: the
 ## proposal routes that declare the one and not the other), [code]agent[/code] ([code]X-OW-Agent[/code] alone on an
-## agent client, never [code]X-OW-Client[/code]: the file ticket, the one files route keel's document lists it on),
+## agent client, never [code]X-OW-Client[/code]: the file ticket, the one files route the API document lists it on),
 ## [code]proposable[/code] (a 202 is a proposal, never the element) and
 ## [code]allow_empty[/code] (an empty 2xx body answers null). The value is the parsed body. The rule is the Unity
 ## SDK's [code]RequestWithResponseAsync[/code] and the TypeScript SDK's [code]request()[/code].
@@ -1732,7 +1732,7 @@ func _request(method: String, path: String, query: Array, how: Dictionary = {}) 
 		headers["Authorization"] = "Bearer " + _api_key
 	else:
 		headers["API-Key"] = _api_key
-		# The PIN only where keel checks it: keel verifies a PIN wherever it is sent (argon2, 64 MiB each), and reads
+		# The PIN only where the server checks it: the server verifies a PIN wherever it is sent (argon2, 64 MiB each), and reads
 		# sent with one exhausted a server's memory on a cold cache. On every write, on GET /me (the connection test),
 		# and on every request of a 10-digit legacy key, which needs it on reads of a world with a PIN.
 		var me_route := path == "/me/" or path == "/me"
@@ -1744,7 +1744,7 @@ func _request(method: String, path: String, query: Array, how: Dictionary = {}) 
 	var key: String = how.get("idempotency_key", "")
 	if key != "":
 		headers["Idempotency-Key"] = key
-	# Presence is the declaration, the value is never stored; opt-in, and on the element writes alone, where keel's
+	# Presence is the declaration, the value is never stored; opt-in, and on the element writes alone, where the server's
 	# document declares it. The client's name goes on the same writes and never on a read.
 	var write: bool = how.get("write", false)
 	if agent and (write or how.get("agent", false)):
@@ -1825,7 +1825,7 @@ static func _compact(v: Variant) -> String:
 			return "null"
 	return OWJson.quote(str(v))   # a String, or a value that is no JSON written as its text, as OWJson writes it
 
-## keel's rule for [code]X-OW-Client[/code], exact: lower case letters, digits and hyphens, 1 to 32 characters. Checked
+## The server's rule for [code]X-OW-Client[/code], exact: lower case letters, digits and hyphens, 1 to 32 characters. Checked
 ## by hand, as the Unity SDK checks it, so nothing past the name (a trailing newline) gets through.
 static func _is_client_name(s: String) -> bool:
 	if s.length() < 1 or s.length() > 32:
@@ -1920,7 +1920,7 @@ static func _is_field_name(s: String) -> bool:
 			return false
 	return true
 
-## A cursor as a String: keel sends some as numbers, which Godot's JSON reads as floats (17.0 is "17"); null is "".
+## A cursor as a String: the server sends some as numbers, which Godot's JSON reads as floats (17.0 is "17"); null is "".
 static func _cursor_text(v: Variant) -> String:
 	if v == null:
 		return ""

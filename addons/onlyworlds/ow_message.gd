@@ -4,7 +4,7 @@ extends RefCounted
 ## world, a Narrative with supertype [code]Message[/code], and the Note beside it, which is not one. To whom it is
 ## addressed, whether its sender is proved, who edited it, which messages a reader has read (the read mark), a
 ## thread, and a Character's line. The npm SDK's [code]message.ts[/code] and the Python package's
-## [code]message.py[/code], read against the profile's text, which wins; keel's mail rule
+## [code]message.py[/code], read against the profile's text, which wins; the server's mail rule
 ## ([code]elements/lens.py[/code] [code]_mail[/code], [code]elements/read_mark.py[/code]) reads the same rules on the
 ## server. The fixture beside the profile is this file's test, and [OWLens] reads its mail rule through it.
 ##
@@ -28,7 +28,7 @@ const READ_MARK_SUPERTYPE := "Read"
 const READ_MARK_NAME_PREFIX := "Read: "
 const READ_MARK_READER_FIELD := "actor"
 const READ_MARK_MESSAGES_FIELD := "narratives"
-## keel's mark on a body served to a key that may not see every link: the names of the fields that lost an id.
+## The server's mark on a body served to a key that may not see every link: the names of the fields that lost an id.
 const SERVED_TRIMMED := "x_served_trimmed"
 
 ## What [method sender_status] answers.
@@ -84,7 +84,7 @@ static func is_note(element: Variant) -> bool:
 
 ## The Character ids in the message's [code]characters[/code], each once, in the order of its first place (a list
 ## served with one Character twice is read once, serial 128), entries that are not ids left out and ids compared as
-## written. Empty (absent, null or [code][][/code]) is addressed to every member unless keel trimmed it; ask
+## written. Empty (absent, null or [code][][/code]) is addressed to every member unless the server trimmed it; ask
 ## [method is_addressed_to] for "is it for X". Only a message has recipients ([method is_message]): a Note, a Story or
 ## any other element has none, whatever its [code]characters[/code] holds (serial 128). npm [code]recipientsOf[/code].
 static func recipients_of(message: Variant) -> Array:
@@ -99,7 +99,7 @@ static func recipients_of(message: Variant) -> Array:
 	return out
 
 ## True when the message is addressed to [param character_id]: its id is in [code]characters[/code], or
-## [code]characters[/code] is empty and keel did not trim it for this reader ([method is_to_everyone]). Nothing else
+## [code]characters[/code] is empty and the server did not trim it for this reader ([method is_to_everyone]). Nothing else
 ## addresses a message: not [code]narrator[/code], not a name or an id in [code]story[/code], no other link. An empty
 ## id ([code]""[/code]) is no Character, not even for a message to everyone. Only a message is addressed
 ## ([method is_message]): a Note, a Story or any other element is addressed to nobody (serial 128).
@@ -114,7 +114,7 @@ static func is_addressed_to(message: Variant, character_id: Variant) -> bool:
 ## True when the message is addressed to every member: its [code]characters[/code] absent, null or
 ## [code][][/code], and its [code]x_served_trimmed[/code] not naming [code]characters[/code] (then it is to someone the
 ## reader cannot see). A list that names no valid id ([code][""][/code]) or a value that is not a list is to nobody.
-## [param keyless] true for a body read with no credential: keel serves it no mark, so it is never asserted to
+## [param keyless] true for a body read with no credential: the server serves it no mark, so it is never asserted to
 ## everyone. Only a message is ever to everyone: a Note, a Story or any other element never is (serial 128). npm
 ## [code]isToEveryone(message, {keyless})[/code].
 static func is_to_everyone(message: Variant, keyless: bool = false) -> bool:
@@ -125,7 +125,7 @@ static func is_to_everyone(message: Variant, keyless: bool = false) -> bool:
 
 ## True when someone this reader cannot see is a recipient: the body's [code]x_served_trimmed[/code] names
 ## [code]characters[/code], whatever is left in the list; never who or how many. Null (unknown) for a body read
-## [param keyless], which keel serves no mark. False for anything that is not a message (a Note, a Story: it has no
+## [param keyless], which the server serves no mark. False for anything that is not a message (a Note, a Story: it has no
 ## recipients; serial 128), keyless or not. npm [code]hasUnseenRecipients[/code].
 static func has_unseen_recipients(message: Variant, keyless: bool = false) -> Variant:
 	if not is_message(message):

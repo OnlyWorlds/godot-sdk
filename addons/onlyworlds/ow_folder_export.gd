@@ -48,7 +48,7 @@ const PRODUCER_VERSION := "0.18.0"
 ## The keys every known-of stub keeps, written even when empty (folder spec section 4.4).
 const KNOWN_OF_KEEPS := ["id", "type", "name", "description", "supertype", "subtype", "image_url", "created_at",
 	"updated_at", "change_seq"]
-## The member roles whose slice is the role's, with no Character ([code]co_builder[/code] as keel serves it).
+## The member roles whose slice is the role's, with no Character ([code]co_builder[/code] as the server serves it).
 const MEMBER_ROLES := ["co_builder", "contributor"]
 ## Wire key to disk key for world.json (folder spec section 5).
 const WIRE_TO_DISK_WORLD_KEYS := {"time_range_current": "time_current"}
@@ -92,7 +92,7 @@ static func is_known_of(body: Dictionary) -> bool:
 
 ## A known-of stub as the folder format writes it (section 4.4), its keys in received order, then
 ## [code]known_of: true[/code]: every [constant KNOWN_OF_KEEPS] key, and every other key the server sent with a value.
-## The unset values keel serves on a stub ([code]""[/code], [code]null[/code], [code][][/code]) are left out: on disk
+## The unset values the server serves on a stub ([code]""[/code], [code]null[/code], [code][][/code]) are left out: on disk
 ## they would read as a whole element with nothing filled in. [code]0[/code] and [code]false[/code] are values. The
 ## input is not changed.
 static func known_of_for_disk(body: Dictionary) -> Dictionary:

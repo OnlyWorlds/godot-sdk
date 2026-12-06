@@ -37,7 +37,7 @@ class Request:
 class Response:
 	## The HTTP status, or 0 when no answer came ([member failure] says why).
 	var status := 0
-	## Header name -> value, as received (keel sends them lowercase); read them with [method header].
+	## Header name -> value, as received (the server sends them lowercase); read them with [method header].
 	var headers := {}
 	## The body as text (UTF-8), "" for none.
 	var body := ""
@@ -48,7 +48,7 @@ class Response:
 	func is_success() -> bool:
 		return status >= 200 and status < 300
 
-	## A header's value by name, ignoring case (HTTP names are case-insensitive, and keel sends them lowercase), or
+	## A header's value by name, ignoring case (HTTP names are case-insensitive, and the server sends them lowercase), or
 	## null when it is absent.
 	func header(name: String) -> Variant:
 		for k: String in headers:

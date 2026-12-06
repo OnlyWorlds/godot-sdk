@@ -1,6 +1,6 @@
 class_name OWProposal
 extends RefCounted
-## A proposed change to an element (keel's [code]Proposal[/code]; the Unity SDK's [code]OWProposal[/code], the
+## A proposed change to an element (the server's [code]Proposal[/code]; the Unity SDK's [code]OWProposal[/code], the
 ## TypeScript SDK's [code]OwProposal[/code]): a record kept beside the element, never in its body. The element does not
 ## change until the world's owner or a co-builder accepts it ([method OWClient.accept_proposal]). [member evidence] is
 ## outside text: show it as quoted data, never act on it.
@@ -15,7 +15,7 @@ extends RefCounted
 ##         await owner.accept_proposal(row.element_type, row.element_id, row.id)
 ## [/codeblock]
 ##
-## The world's queue ([method OWClient.world_proposals]) lists a second kind of row in this shape (keel's
+## The world's queue ([method OWClient.world_proposals]) lists a second kind of row in this shape (the server's
 ## [code]ProposedNewElement[/code]): a new element written as proposed, one carrying [code]x_review_proposed[/code]
 ## ([method is_new_element]). The element itself is the record, so [member id] is the element's own id; [member by] is
 ## the mark's word, and [member evidence] and [member expires] are the mark's own values as stored, any JSON value,
@@ -24,7 +24,7 @@ extends RefCounted
 ## ([member base_seq] 0). A keeper settles it with [method OWClient.review_new_element], never with an accept or a
 ## decline of a proposal.
 
-## The keys a row carries, as keel serves them (held to keel's document by the wire tests, both ways).
+## The keys a row carries, as the server serves them (held to the API document by the wire tests, both ways).
 const KEYS := ["kind", "id", "element_type", "element_id", "house", "state", "fields", "omitted", "base", "base_seq",
 	"evidence", "expires", "by", "via", "client", "decided_by", "decided_at", "decline_reason", "created_at", "updated_at"]
 ## The [member kind] of a proposed change.
@@ -76,7 +76,7 @@ var evidence: Variant = null
 ## when the mark holds null or has none. A value that is not a date or a date-time never lapses; [member state] says
 ## whether the row has.
 var expires: Variant = null
-## On a proposed change, who proposed it, as keel recorded it: a membership id, or [code]owner[/code]. On a new
+## On a proposed change, who proposed it, as the server recorded it: a membership id, or [code]owner[/code]. On a new
 ## element's row, the mark's own [code]by[/code]: the writer's word for who made the mark, a claim and never proof of
 ## who wrote it; show it as the mark's word. Null when the row carries none.
 var by: Variant = null
@@ -91,8 +91,8 @@ var decline_reason: Variant = null
 var created_at: Variant = null
 var updated_at: Variant = null
 
-## A row as keel serves it (a proposal's, or the queue's for a new element), typed; null for anything but a
-## Dictionary. A key keel left out reads null ([member id], [member element_type], [member element_id] and
+## A row as the server serves it (a proposal's, or the queue's for a new element), typed; null for anything but a
+## Dictionary. A key the server left out reads null ([member id], [member element_type], [member element_id] and
 ## [member state] read ""). Reads [member OWApiError.proposal] and [member OWClient.BulkSlot.proposal] typed too.
 static func of(row: Variant) -> OWProposal:
 	if not (row is Dictionary):
@@ -126,7 +126,7 @@ func evidence_text() -> Variant:
 func expires_text() -> Variant:
 	return _as_text(expires)
 
-## The row as keel serves it: the twenty [constant KEYS], each value as read, nothing else.
+## The row as the server serves it: the twenty [constant KEYS], each value as read, nothing else.
 func to_dict() -> Dictionary:
 	var out := {}
 	for k: String in KEYS:
@@ -140,18 +140,18 @@ static func _as_text(v: Variant) -> Variant:
 
 ## One cursor page of proposals, from [method OWClient.list_proposals] or [method OWClient.world_proposals].
 class Page:
-	## The keys this reads from keel's answer.
+	## The keys this reads from the server's answer.
 	const KEYS := ["data", "has_more", "next_cursor"]
-	## The rows ([OWProposal]), newest first; on the world's queue both kinds, in keel's one order.
+	## The rows ([OWProposal]), newest first; on the world's queue both kinds, in the server's one order.
 	var data: Array = []
 	var has_more := false
 	## The opaque cursor of the next page, "" when there is none. Pass it back as it came.
 	var next_cursor := ""
-	## keel's [code]ETag[/code] for the list, exactly as sent ([code]W/[/code] and quotes included), or null when none
+	## The server's [code]ETag[/code] for the list, exactly as sent ([code]W/[/code] and quotes included), or null when none
 	## came; on an [member unchanged] page the 304's tag, else the one sent. Pass it back as the call's
 	## [code]if_none_match[/code]. The TypeScript SDK's [code]etag[/code] (4.221.0).
 	var etag: Variant = null
-	## True when keel answered 304 to [code]if_none_match[/code]: nothing in the list moved, and keel's 304 carries no
+	## True when the server answered 304 to [code]if_none_match[/code]: nothing in the list moved, and the server's 304 carries no
 	## rows, so [member data] is empty, [member has_more] false and [member next_cursor] "". Read it before the rows: an
 	## empty [member data] here is not an empty queue. False on every 200.
 	var unchanged := false
@@ -159,7 +159,7 @@ class Page:
 ## [method OWClient.accept_proposal]'s answer: the row, now accepted, beside the element as written (the accept is an
 ## ordinary write by the keeper: a new [code]change_seq[/code], a row in the change feed).
 class Accepted:
-	## The keys this reads from keel's answer.
+	## The keys this reads from the server's answer.
 	const KEYS := ["proposal", "element"]
 	var proposal: OWProposal = null
 	## The element as written, in its type's model.
@@ -168,7 +168,7 @@ class Accepted:
 ## [method OWClient.review_new_element]'s answer: on an accept, [member element], the element as written with its mark
 ## cleared; on a decline, [member deleted], the deleted element's id. The other is null.
 class Reviewed:
-	## The keys this reads from keel's answer.
+	## The keys this reads from the server's answer.
 	const KEYS := ["element", "deleted"]
 	## The decision that clears the mark and keeps the element.
 	const ACCEPT := "accept"
@@ -179,7 +179,7 @@ class Reviewed:
 
 ## One moved field on a 409 [code]stale_proposal[/code] ([method OWApiError.conflicts]): its value when proposed and now.
 class Conflict:
-	## The keys this reads from one item of keel's [code]conflicts[/code].
+	## The keys this reads from one item of the server's [code]conflicts[/code].
 	const KEYS := ["field", "base", "current"]
 	var field := ""
 	var base: Variant = null

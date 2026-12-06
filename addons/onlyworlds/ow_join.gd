@@ -16,7 +16,7 @@ extends RefCounted
 ## Static, beside [OWClient] rather than on it, as the Unity SDK's [code]OWJoin[/code] is: a client is built with a key,
 ## and joining is how a program gets one. The TypeScript SDK puts the same two calls on its client
 ## ([code]previewJoin[/code], [code]redeemJoin[/code]) and sends them with no credential whatever key it holds; the wire
-## is the same. Each answers an [OWClient.Reply]: keel's refusals as an [OWApiError] of kind [constant OWApiError.API],
+## is the same. Each answers an [OWClient.Reply]: the server's refusals as an [OWApiError] of kind [constant OWApiError.API],
 ## a caller's mistake as one of kind [constant OWApiError.REFUSED] with nothing sent.
 ##
 ## A link is [code]<site>/join#<code>[/code], or [code]<site>/join/<world_id>#<code>[/code] when its owner turned the
@@ -28,9 +28,9 @@ extends RefCounted
 const CODE_PREFIX := "ow_j_"
 const DEFAULT_BASE_URL := OWClient.DEFAULT_BASE_URL
 ## Where the request goes, on both calls: [code]transport[/code] (an [OWTransport]; an [OWHttpTransport] when absent)
-## and [code]base_url[/code] (keel's API root; [constant DEFAULT_BASE_URL] when absent).
+## and [code]base_url[/code] (the server's API root; [constant DEFAULT_BASE_URL] when absent).
 const _WHERE_KEYS := ["transport", "base_url"]
-## What [method redeem] sends beside the code, in the order keel's tests and the TypeScript SDK send it.
+## What [method redeem] sends beside the code, in the order the server's tests and the TypeScript SDK send it.
 const _REDEEM_KEYS := ["name", "agent_name", "character"]
 
 ## A world, as a join code's answers name it.
@@ -39,7 +39,7 @@ class World:
 	## Null in a preview: the code is not spent, so the world's id is not handed out.
 	var id: Variant = null
 	var name := ""
-	## Null when keel sends none.
+	## Null when the server sends none.
 	var description: Variant = null
 
 	static func of(v: Variant) -> World:
@@ -73,7 +73,7 @@ class Pick:
 	var name := ""
 	## The Character's picture, or null.
 	var image_url: Variant = null
-	## A live seat in the world plays it already, a person's included. keel's order puts these last.
+	## A live seat in the world plays it already, a person's included. The server's order puts these last.
 	var taken := false
 
 	static func of(v: Dictionary) -> Pick:
@@ -117,10 +117,10 @@ class GlimpseThing:
 ## One link in a join preview's glimpse, between two of its [member Glimpse.things].
 class GlimpseLink:
 	const KEYS := ["from", "to", "field", "label"]
-	## The place in [member Glimpse.things], from 0, of the thing whose field holds the link; -1 when keel sent no whole
+	## The place in [member Glimpse.things], from 0, of the thing whose field holds the link; -1 when the server sent no whole
 	## number.
 	var from := -1
-	## The place in [member Glimpse.things], from 0, of the thing linked to; -1 when keel sent no whole number.
+	## The place in [member Glimpse.things], from 0, of the thing linked to; -1 when the server sent no whole number.
 	var to := -1
 	## The name of the field that holds the link.
 	var field := ""
@@ -171,12 +171,12 @@ class Glimpse:
 	func is_links() -> bool:
 		return picked_by == "links"
 
-	## The glimpse in keel's shape, key for key: [code]{picked_by, things, links}[/code].
+	## The glimpse in the server's shape, key for key: [code]{picked_by, things, links}[/code].
 	func to_dict() -> Dictionary:
 		return {"picked_by": picked_by, "things": things.map(func(x): return x.to_dict()),
 			"links": links.map(func(x): return x.to_dict())}
 
-## [code]POST /join/preview[/code]'s answer: what a join code holds, without using it (keel's
+## [code]POST /join/preview[/code]'s answer: what a join code holds, without using it (the server's
 ## [code]preview_join[/code]; the TypeScript SDK's [code]OwJoinPreview[/code]).
 class Preview:
 	const KEYS := ["reader", "world", "invited_by", "owner_character", "role", "with_character", "expires_at", "note",
@@ -273,13 +273,13 @@ class Joined:
 	## An agent's: the lines of a [code].env[/code] file; null for a player.
 	var env: Variant = null
 	## An agent's: the world's front door for the new seat (its sponsor, its Character, the Charter to read first and,
-	## from keel's of 2026-12-01, its own text: [code]charter_text[/code], the first 20,000 code points, and
+	## from the server's of 2026-12-01, its own text: [code]charter_text[/code], the first 20,000 code points, and
 	## [code]charter_text_more[/code], true when cut), a Dictionary as served, as [method OWClient.me] serves it; null
 	## for a player.
 	var front_door: Variant = null
 	## An agent's: the world's reading aids as the new seat reads them, the Charter, the Guide, the Domains and the
 	## strand ([method OWCharter.served] of the answer, the same packet as [code]GET /me[/code]'s); null for a player or
-	## an older keel.
+	## an older server.
 	var reading_aids: OWCharter.Packet = null
 	## The answer as served, for what is not modelled here (an agent's [code]next[/code], [code]members[/code],
 	## [code]with_character[/code]).
@@ -375,8 +375,8 @@ static func preview(code: String, options := {}) -> OWClient.Reply:
 ## Character's name, or "Player", when left out), [code]agent_name[/code] (an agent's, required for an agent code: a 422
 ## on [code]agent_name[/code] without it), [code]character[/code] (a party link's pick, an id from the preview's
 ## [member Preview.characters]; a table that lists none wants [code]name[/code] instead, and a link for one ignores
-## it), [code]transport[/code] and [code]base_url[/code]. Each sent only when given and not null, in keel's spelling, in
-## that order. keel's refusals: every bad code, and a person's, is the one 404 ([method OWApiError.is_not_found]); a
+## it), [code]transport[/code] and [code]base_url[/code]. Each sent only when given and not null, in the server's spelling, in
+## that order. The server's refusals: every bad code, and a person's, is the one 404 ([method OWApiError.is_not_found]); a
 ## taken pick [method OWApiError.is_character_taken], one off the list [method OWApiError.is_character_invalid], a
 ## world with its 50 players [method OWApiError.is_world_full]. None spends the code. Refused, nothing sent: an empty
 ## or blank code, an unknown option, a value of the wrong type. Mirrors the TypeScript SDK's [code]redeemJoin[/code] and the
@@ -414,8 +414,8 @@ static func _check(call: String, code: String, options: Dictionary, sends: Array
 			return "%s: %s is a String; got %s. Nothing was sent." % [call, k, type_string(typeof(v))]
 	return ""
 
-## The one keyless request: no [code]API-Key[/code], no [code]API-Pin[/code], no Bearer (keel declares no security on
-## either route), the body as compact JSON; keel's envelope on a non-2xx, and a 2xx whose body is no JSON object an
+## The one keyless request: no [code]API-Key[/code], no [code]API-Pin[/code], no Bearer (the server declares no security on
+## either route), the body as compact JSON; the server's envelope on a non-2xx, and a 2xx whose body is no JSON object an
 ## [constant OWApiError.ANSWER].
 static func _post(path: String, body: Dictionary, options: Dictionary) -> OWClient.Reply:
 	var transport: OWTransport = options["transport"] if options.get("transport") != null else OWHttpTransport.new()

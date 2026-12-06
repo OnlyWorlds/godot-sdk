@@ -8,7 +8,7 @@ extends RefCounted
 ## [method lenses_in_use] (where a seat's choice lives), [method resolve] (the one resolution every reader agrees on),
 ## [method date_of] (an element's date by the profile's table) and [method is_charter_element] (the room profile's
 ## reading aids). The npm and Python packages' [code]isLens[/code], [code]isTemplate[/code], [code]lensesInUse[/code],
-## [code]resolveLens[/code], [code]dateOf[/code] and [code]isCharterElement[/code], ported from npm 4.98.0, with keel's
+## [code]resolveLens[/code], [code]dateOf[/code] and [code]isCharterElement[/code], ported from npm 4.98.0, with the server's
 ## reader where it reads otherwise; the fixture beside the profile is this file's test, and [OWGraph] reads the graph
 ## section through it.
 ##
@@ -78,11 +78,11 @@ const DATE_FIELD := {
 	"event": "start_date", "narrative": "start_date", "relation": "start_date", "zone": "start_date",
 }
 
-## What a known-of stub keeps beside its type's public fields (keel's base: never a link, never a date); every other
+## What a known-of stub keeps beside its type's public fields (the server's base: never a link, never a date); every other
 ## field it serves at its unset value.
 const STUB_FIELDS := ["id", "type", "name", "description", "supertype", "subtype", "image_url", "created_at", "updated_at",
 	"change_seq"]
-## The server's hands, which a stub serves as null (keel's [code]_known_of_value[/code]).
+## The server's hands, which a stub serves as null (the server's [code]_known_of_value[/code]).
 const HANDS := ["created_by", "changed_by", "changed_via", "changed_client"]
 ## The fields the platform shows on a stub beside those (schema-dist presentation.json [code]types.<type>.public[/code];
 ## held equal to it by the tests). A type not named here has none.
@@ -93,9 +93,9 @@ const PUBLIC_FIELDS := {"character": ["physicality", "height", "weight", "specie
 const RUNGS := ["owner", "co-builder", "contributor", "guest", "public"]
 
 ## The served mark: the fields a body served to a reader below the owner lost an id from, where that changes what it
-## means (keel elements/serialize.py). Names only, never an id or a count; never on the public rung, never written.
+## means (the server's elements/serialize.py). Names only, never an id or a count; never on the public rung, never written.
 const SERVED_TRIMMED := "x_served_trimmed"
-## A Message's addressing, the fields its mark may name (keel's SERVED_TRIMMED_FIELDS); a lens names its anchor fields.
+## A Message's addressing, the fields its mark may name (the server's SERVED_TRIMMED_FIELDS); a lens names its anchor fields.
 const MESSAGE_TRIMMED := ["characters", "narrator"]
 
 const _MAIL_MICROS := 30 * 86400 * 1000000
@@ -288,7 +288,7 @@ static func _anchors_of(lens: Dictionary, r: View) -> Dictionary:
 ## One lens by its own recipe, whole, its children entered once each through the shared visited set and each resolved
 ## the same way: {list: the kept ids, cut: id -> its first reason, mail: its mail part or null}. Its own anchors and
 ## hops come first, then each child's kept list; its mail rule takes its messages out of that union and its budget caps
-## it, the rest counted budget (keel's reading: a child keeps at most its own budget, and its mail part is not served).
+## it, the rest counted budget (the server's reading: a child keeps at most its own budget, and its mail part is not served).
 ## An anchor is kept and followed whatever types, window and changed_within say (a reading aid too; a room element is
 ## kept and not followed); what a hop or a filter reaches is cut by the fence, then types, then the window, then
 ## changed_within, against [param wall], the reading's wall clock.
@@ -302,7 +302,7 @@ static func _resolve_one(lens: Dictionary, recipe: Dictionary, r: View, visited:
 	var frontier := []
 	for id in a["anchors"]:
 		# Every anchor the reader cannot see is counted for the owner, a lens's own id under a field of another type among
-		# them (keel keys an anchor by its field's type, so that is no lens of the reading; as the profile reads it). Counts
+		# them (the server keys an anchor by its field's type, so that is no lens of the reading; as the profile reads it). Counts
 		# are per reader: below the owner the anchor is as if not there, recorded under no reason, so a child's later
 		# reason for the same element (types, window) is its first (the profile's owner, ahead of its next serial).
 		if not r.view.has(id) or a["unseen"].has(id):
@@ -373,7 +373,7 @@ static func _resolve_one(lens: Dictionary, recipe: Dictionary, r: View, visited:
 		mail = _mail_part(r, recipe["mail"], recipe["budget"], wall)
 		for id in mail["unread"] + mail["read"]:
 			in_mail[id] = true
-	# The union drops an element only by id (keel's reading): a lens a child's hop kept before it was entered as a
+	# The union drops an element only by id (the server's reading): a lens a child's hop kept before it was entered as a
 	# later child stays kept. Nothing visited can reach the list otherwise, since every hop and anchor skips it.
 	var seen := {}
 	var union := []
@@ -581,7 +581,7 @@ static func is_hidden(element: Variant) -> bool:
 ## serial 87): its [code]x_review_proposed[/code] is present as a mark counts by presence ([method _has_mark], the one
 ## presence since serial 126), so an empty mark ([code]""[/code], White_Space only, [code][][/code], [code]{}[/code]) is
 ## settled, never a doubt. Any other value counts, a doubt (a string, a number, a list) with a mark, and is never
-## compared. keel's [code]doubt_or_mark[/code], the npm SDK's [code]handsOnAsProposed[/code].
+## compared. The server's [code]doubt_or_mark[/code], the npm SDK's [code]handsOnAsProposed[/code].
 static func is_proposed(element: Variant) -> bool:
 	return element is Dictionary and _has_mark(element, PROPOSED_MARK)
 
@@ -590,7 +590,7 @@ static func is_proposed(element: Variant) -> bool:
 ## ([code]{}[/code], [code][][/code], [code]""[/code] or White_Space only) and a value that is not a Dictionary (a
 ## doubt: a string, a number, a boolean, a list with something in it) are not. The rule of a reader that shows a world
 ## to its people, of the review queue and of the review route, as the Unity SDK's [code]OWPayload.IsProposed[/code]
-## and keel's [code]has_mark[/code]: use it to say an element is waiting for a keeper. A reader that hands a world on
+## and the server's [code]has_mark[/code]: use it to say an element is waiting for a keeper. A reader that hands a world on
 ## to an AI reads the wider [method is_proposed], which counts a doubt too, so a doubt never reaches it as canon.
 static func carries_proposed_mark(element: Variant) -> bool:
 	return is_proposed(element) and element[PROPOSED_MARK] is Dictionary
@@ -653,7 +653,7 @@ class View:
 	var hidden := {}
 	## The ids written as proposed, which no reader's view holds.
 	var proposed := {}
-	## The ids keel serves this reader (elements/visibility.py [code]scoped[/code]): the view, and on every rung but the
+	## The ids the server serves this reader (elements/visibility.py [code]scoped[/code]): the view, and on every rung but the
 	## public one the proposed ids that rung sees too. A served body's links and a lens's notes keep these; the hop reads
 	## the view alone.
 	var scoped := {}
@@ -719,7 +719,7 @@ class View:
 						stubs[id] = true
 			if OWLens.is_proposed(by_id[id]):
 				proposed[id] = true
-				# Keel leaves a proposed element out of the public rung's scope only; the hop never lands on one.
+				# The server leaves a proposed element out of the public rung's scope only; the hop never lands on one.
 				if sees and seen_rung != "public":
 					scoped[id] = true
 			elif sees:
@@ -758,7 +758,7 @@ class View:
 
 	## The ids the element's owner-served body links to, in the schema's field order, each once. A link reaches only an
 	## element of its field's target type, and a generic pair only when its type key is one of the 22 slugs exactly as
-	## stored, nothing trimmed or folded (as the profile reads it, keel's [code]et in _TYPES[/code]): a wrongly
+	## stored, nothing trimmed or folded (as the profile reads it, the server's [code]et in _TYPES[/code]): a wrongly
 	## typed id, or one no element holds, is no link.
 	func full_links(id: String) -> PackedStringArray:
 		if _full.has(id):
@@ -788,8 +788,8 @@ class View:
 		return out
 
 	## The body this reader is served, a copy: a stub for a known-of element; a keeper (the owner reading as itself, or
-	## a co-builder), the body as stored; any other reader, the body as keel serves it ([method _trim]). A stored [constant OWLens.SERVED_TRIMMED]
-	## is never served (keel's serialize pops it before any trim): only the mark this serving makes reaches a reader. The
+	## a co-builder), the body as stored; any other reader, the body as the server serves it ([method _trim]). A stored [constant OWLens.SERVED_TRIMMED]
+	## is never served (the server's serialize pops it before any trim): only the mark this serving makes reaches a reader. The
 	## hidden mark is served as [code]hidden: true[/code], so a [code]full[/code] row of a hidden element carries it.
 	func body(id: String) -> Dictionary:
 		if _served.has(id):
@@ -798,7 +798,7 @@ class View:
 		var type: String = type_of[id]
 		var b := el.duplicate(true)
 		b.erase(OWLens.SERVED_TRIMMED)
-		# A keeper (the owner reading as itself, or a co-builder) is served as keel serves a reader with no viewer:
+		# A keeper (the owner reading as itself, or a co-builder) is served as the server serves a reader with no viewer:
 		# nothing redacted, a link to a proposed element kept too.
 		if seen_rung != "owner" and seen_rung != "co-builder":
 			_trim(b, type)
@@ -814,7 +814,7 @@ class View:
 		_served[id] = b
 		return b
 
-	## A served body as its known-of stub (keel elements/visibility.py [code]known_of[/code], as the profile reads it):
+	## A served body as its known-of stub (the server's elements/visibility.py [code]known_of[/code], as the profile reads it):
 	## the base and the type's public fields kept (a public link as the trim left it), every other field at its unset
 	## value (text [code]""[/code], a number or a single link null, a list [code][][/code], a generic pair
 	## [code]""[/code] and null, the server's hands null), every other key dropped (an extension, the trimmed mark),
@@ -841,11 +841,11 @@ class View:
 		out["known_of"] = true
 		return out
 
-	## Keel's reading of a body for a reader below the owner (elements/visibility.py [code]redact[/code],
+	## The server's reading of a body for a reader below the owner (elements/visibility.py [code]redact[/code],
 	## elements/serialize.py), in place: a link to an id outside [member scoped], or to an element not of the field's
-	## target type (keel checks each id against its target type's table), is left out, a single link null and a list
+	## target type (the server checks each id against its target type's table), is left out, a single link null and a list
 	## keeping its order; a Pin's generic pair whose target is unseen or not of its [code]element_type[/code], compared
-	## exactly as stored, reads "" and null; a lens's [code]x_lens.notes[/code] keeps the notes on its served anchors and on other ids keel serves
+	## exactly as stored, reads "" and null; a lens's [code]x_lens.notes[/code] keeps the notes on its served anchors and on other ids the server serves
 	## it, so its keys never name what the reader cannot see. Never on the public rung, [constant OWLens.SERVED_TRIMMED] names what
 	## the trim changed the meaning of: a Message's [constant OWLens.MESSAGE_TRIMMED], a lens's anchor fields and, when
 	## an anchor's note went with it, [code]notes[/code]. The hop never reads this: it follows the stored link.
@@ -905,7 +905,7 @@ class View:
 		if not mark.is_empty() and seen_rung != "public":
 			b[OWLens.SERVED_TRIMMED] = mark
 
-	## A link to [param t] stays in a served body: keel serves the reader it and it is of the field's [param target] type.
+	## A link to [param t] stays in a served body: the server serves the reader it and it is of the field's [param target] type.
 	func _served_as(t: String, target: String) -> bool:
 		return scoped.has(t) and type_of[t] == target
 
@@ -966,7 +966,7 @@ class View:
 		if by_id.has(t) and not view.has(t) and not excluded.call(t):
 			out[t] = true
 
-	## The fence (keel's as_of, on the element's own date) and undated.
+	## The fence (the server's as_of, on the element's own date) and undated.
 	func fence_cut(id: String, recipe: Dictionary) -> Variant:
 		var field: Variant = OWLens.DATE_FIELD.get(type_of[id])
 		if field == null:
@@ -976,7 +976,7 @@ class View:
 			return "undated" if recipe["undated"] == "exclude" else null
 		return "after_as_of" if as_of != null and d > as_of else null
 
-	## Whether the element is dated after the reading's as_of: the fence cuts it, and nothing hops out of it (keel's
+	## Whether the element is dated after the reading's as_of: the fence cuts it, and nothing hops out of it (the server's
 	## reader builds its frontier without it).
 	func after_as_of(id: String) -> bool:
 		var why: Variant = fence_cut(id, {"undated": OWLens.DEFAULT_UNDATED})
@@ -1129,7 +1129,7 @@ static func check_keys(x_lens: Variant) -> Variant:
 ## The lenses a seat reads, by id: its membership's choice when it has made one (a list; an empty list is a choice),
 ## else its Character's [code]x_lens_uses[/code], else none. Never both: the membership wins. Strings only, each once,
 ## in the order given; a value that is not a list is no choice. [param membership] null means there is no membership
-## (a folder world); a keel membership that never chose is not this reading's case: keel starts that seat with its
+## (a folder world); a server membership that never chose is not this reading's case: the server starts that seat with its
 ## Titles' lenses and never reads [code]x_lens_uses[/code] (the lens profile, serial 112).
 static func lenses_in_use(membership: Variant, x_lens_uses: Variant) -> PackedStringArray:
 	var list: Variant = membership if _is_list(membership) else x_lens_uses

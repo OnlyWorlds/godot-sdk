@@ -5,7 +5,7 @@ extends RefCounted
 ## of its [code]events[/code] and one of that Event's [code]locations[/code]; the hero is the story's
 ## [code]protagonist[/code] and where the hero is now is the hero's [code]location[/code].
 ##
-## [method strand_of] answers the six slots as one reader sees the world: keel's [code]elements/strand.py[/code]
+## [method strand_of] answers the six slots as one reader sees the world: the server's [code]elements/strand.py[/code]
 ## ([code]strand_of[/code]) is the reading this follows, the npm SDK's [code]strandOf[/code] and the Python package's
 ## [code]strand_of[/code] the same. The world and the reader are [method OWLens.resolve]'s, read through the same
 ## [OWLens.View], never a second copy of who sees what. The fixture beside the profile is this file's test.
