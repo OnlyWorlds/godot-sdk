@@ -50,6 +50,8 @@ var top := OWLanding.most_linked_of(g, {"per_type": 3})                   # per_
 var space := OWMapSpace.map_space(bodies)                                  # maps, zones, pins, out: in the Map's pixels
 var lay := OWMapSpace.layout_of(map_row, map_rows, pin_rows)               # layout, ground, hand: one Map's layout keys
 var view := OWViews.view_of(body)                                          # row, sentence, banners, order: how it is shown
+var own := body.keys().filter(func(k): return OWTypes.is_own_field("character", k))   # the world's own fields only
+# never `world`, a key the server adds (OWElement.SERVER_FIELDS) or a mark (OWElement.MARKS), whatever its prefix
 
 var cal := OWCalendar.read_value(element.get(OWCalendar.FIELD))   # null: not a calendar, show bare numbers
 print(OWCalendar.format_step(cal, 1200))                           # the step in the world's words, or "1200"

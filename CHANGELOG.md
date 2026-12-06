@@ -26,6 +26,13 @@ build. The entries below are in the detail a maintainer needs; the history befor
   (one type), `field` and `fields` (with it), `limit`, `cursor` and `view_as`; an unknown one is refused before
   anything is sent. It reads as `list` does: a world key, or with `world` set an account token or no key on an open
   world. Parity with the TypeScript SDK 4.235.0, its test vectors ported.
+- **`OWTypes.is_own_field(type, key)`: whether a key in an element body is one of the world's own fields**, the rule
+  schema-dist states from serial 153: the base fields and the type's fields, each under the key it has in a body, and
+  any key with an extension prefix; never `world`, a key the server adds, or a mark, whatever its prefix. A game that
+  shows or publishes an element's fields asks it of each key. Beside `OWElement.BASE_FIELDS`, generated from the
+  distribution's `server_fields.json`: `OWElement.SERVER_FIELDS` (the nine keys the server adds), `OWElement.MARKS`
+  (`hidden`, `known_of`, `x_served_trimmed`) and `OWElement.EXTENSION_PREFIXES` (`x_`, `atlas_`, `shadow_`). Held to
+  the distribution's 14 own-fields cases.
 - `AGENTS.md` at the repository's root: for an AI working in a project that uses the addon, what it is, how to try it with no account, where to read next and what not to invent. The README links the Godot page on docs.onlyworlds.com, and its docs links point there.
 
 ### Changed

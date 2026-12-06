@@ -14,6 +14,20 @@ const BASE_FIELDS := {
 	"world": ["scalar_str", ""],
 }
 
+## The keys the server adds to an element body it serves (server_fields.json's [code]server_fields[/code], in its
+## order): the type, the times and [code]change_seq[/code], and who made the element and its last write, through
+## which door. None of them is a field of the world.
+const SERVER_FIELDS := ["type", "created_at", "updated_at", "change_seq", "created_by", "changed_by", "changed_via", "changed_client", "doors"]
+
+## The marks the server sets on an element it serves (server_fields.json's [code]marks[/code]): a hidden element,
+## a stub the reader knows of, the names served with ids left out. None is a field of the world, whatever its
+## prefix ([code]x_served_trimmed[/code]).
+const MARKS := ["hidden", "known_of", "x_served_trimmed"]
+
+## The prefixes that make a key an extension field of the world (server_fields.json's
+## [code]extension_prefixes[/code]), matched as written: [code]X_mood[/code] and [code]xenon[/code] are not.
+const EXTENSION_PREFIXES := ["x_", "atlas_", "shadow_"]
+
 ## Unique identifier for the element, a UUID. New ids are minted as uuidv7; ids minted earlier as uuidv4 remain valid.
 var id: String:
 	get: return _str("id")

@@ -41,3 +41,25 @@ static func make(type: String, data: Dictionary) -> OWElement:
 	var e := OWElement.new(data)
 	e._type = StringName(type)
 	return e
+
+## True when [param key] in an element body of type [param type] is one of the element's own fields, the rule
+## under the schema distribution README's "Reading schema.json": the base fields and the type's fields, each
+## under the key it has in a body (a Pin's generic link is [code]element_type[/code] and [code]element_id[/code],
+## never [code]element[/code]), and any key that starts with one of [constant OWElement.EXTENSION_PREFIXES].
+## Not fields: [code]world[/code], every key in [constant OWElement.SERVER_FIELDS] or
+## [constant OWElement.MARKS] whatever its prefix, and any other key, whether a list names it or not (another
+## type's field, a tool's folder key). Both are matched as written, case included ([code]STR[/code] on a
+## Character, never [code]str[/code]). A type that is not one of the 22 has its base fields and its extension
+## keys only. The rule is about keys: a field with an unset value is still a field.
+static func is_own_field(type: String, key: String) -> bool:
+	if key.is_empty() or OWElement.SERVER_FIELDS.has(key) or OWElement.MARKS.has(key):
+		return false
+	if key == "world":
+		return false
+	for prefix: String in OWElement.EXTENSION_PREFIXES:
+		if key.begins_with(prefix):
+			return true
+	if OWElement.BASE_FIELDS.has(key):
+		return true
+	var script = SCRIPTS.get(type)
+	return script != null and (script.get_script_constant_map().get("FIELDS", {}) as Dictionary).has(key)
