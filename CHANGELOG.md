@@ -18,6 +18,14 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Added
 
+- **`OWClient.backlinks(type, id, options)`: what links to an element**, one page of keel's
+  `GET /{type}/{id}/backlinks`, an `OWClient.Backlinks`. Its rows (`OWClient.BacklinkRow`) are the elements you can
+  read, of every type, that name the element in a link field or as a Pin's `element`: a short head with `via`, the
+  fields that carry the id, and any other key the row carries in `extra`. The first page adds `counts` (every type
+  that can link here, zeros included, each an `OWClient.BacklinkCount`) and `total`. The options are `source_type`
+  (one type), `field` and `fields` (with it), `limit`, `cursor` and `view_as`; an unknown one is refused before
+  anything is sent. It reads as `list` does: a world key, or with `world` set an account token or no key on an open
+  world. Parity with the TypeScript SDK 4.235.0, its test vectors ported.
 - `AGENTS.md` at the repository's root: for an AI working in a project that uses the addon, what it is, how to try it with no account, where to read next and what not to invent. The README links the Godot page on docs.onlyworlds.com, and its docs links point there.
 
 ### Changed
@@ -35,6 +43,10 @@ build. The entries below are in the detail a maintainer needs; the history befor
   thread only when it is a message, so the thread of a board entry is the messages under it, and a report or any other
   Narrative under the root is walked through and left out (a Note already was). Parity with the published fixture of
   schema-dist dist.151, its two new thread cases the vector, and with the TypeScript SDK 4.232.0.
+- Schema pin to `v0.34.1-dist.152` (`1917c0b`); canonical 00.34.01 unchanged. No field or type moved, so the
+  generated files change only in their header lines. The serial adds the Markdown profile (a world folder as a vault
+  of notes for Obsidian), which this addon does not read, and moves the report page's docs link to
+  docs.onlyworlds.com; no fixture the tests read changed.
 
 ## [0.18.0] - 2026-12-03
 

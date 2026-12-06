@@ -46,6 +46,7 @@ func _calls() -> Array:
 			{"ids": ["l1"], "created_by": "owner", "expand": ["zone"], "view_as": "public", "name_contains": "harb"})],
 		["list all", false, true, true, func(c): return await c.list_all("location")],
 		["get", false, true, true, func(c): return await c.get_element("location", "l1")],
+		["backlinks", false, true, true, func(c): return await c.backlinks("location", "l1")],
 		["changes", false, true, false, func(c): return await c.changes()],
 		["changes head", false, true, false, func(c): return await c.changes_head()],
 	]
@@ -87,7 +88,7 @@ static func _sent_with_none(t, name: String, sent) -> bool:
 
 func test_pin_world_key_with_a_pin_only_on_me(t) -> void:
 	var all := await _sweep(t, "ow_w_test", "1234")
-	t.eq(all.size(), 10, "every read call sent")
+	t.eq(all.size(), 11, "every read call sent")
 	for s in all:
 		if _sent_with_none(t, s[0], s[2]):
 			continue
@@ -126,7 +127,7 @@ func test_pin_unknown_key_reads_as_a_prefixed_key(t) -> void:
 func test_account_token_bearer_never_a_pin_world_on_its_reads(t) -> void:
 	var all := await _sweep(t, "ow_a_acct", "1234", "w1")
 	t.eq(all.map(func(s): return s[0]), ["health", "world", "members", "list", "list (typed options)", "list all", "get",
-		"changes", "changes head"], "the health pulse, the world reads, the roster and the feed sent; /me refused")
+		"backlinks", "changes", "changes head"], "the health pulse, the world reads, the roster and the feed sent; /me refused")
 	for s in all:
 		if _sent_with_none(t, s[0], s[2]):
 			continue
@@ -139,7 +140,7 @@ func test_account_token_bearer_never_a_pin_world_on_its_reads(t) -> void:
 
 func test_keyless_reader_sends_no_credential_and_world(t) -> void:
 	var all := await _sweep(t, null, "1234", "w1")
-	t.eq(all.map(func(s): return s[0]), ["health", "world", "list", "list (typed options)", "list all", "get"],
+	t.eq(all.map(func(s): return s[0]), ["health", "world", "list", "list (typed options)", "list all", "get", "backlinks"],
 		"the health pulse and the world reads; the roster has no public reader")
 	for s in all:
 		for h in ["API-Key", "API-Pin", "Authorization"]:

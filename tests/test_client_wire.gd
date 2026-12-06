@@ -8,14 +8,14 @@ extends RefCounted
 ## names is one keel lists. The checks are the Unity SDK's OWWireContractTests, those that apply to these calls.
 ##
 ## The fixture is keel's published document as the Unity SDK's tools/refresh_wire.py reduces it, vendored byte for
-## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 06e2dfd, fetched
-## 2026-12-05T09:48+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
-## 8ac1a01e62d8556f8035fdd3aa14f04ae46c3a8c91783b24488256b18518aa04, checked below. A trailing slash is ignored when
+## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 7eafa25, fetched
+## 2026-12-06T02:10+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
+## 1b8fbea199d5cceb32e2ea2a6825518dc872f1b43071cecdc309024dd5fdff03, checked below. A trailing slash is ignored when
 ## matching (keel serves both spellings). Answer keys go one level down there: data[].name, world.id.
 
 const Fake := preload("res://tests/fake_transport.gd")
 const WIRE := "res://tests/data/keel-wire.json"
-const WIRE_SHA256 := "8ac1a01e62d8556f8035fdd3aa14f04ae46c3a8c91783b24488256b18518aa04"
+const WIRE_SHA256 := "1b8fbea199d5cceb32e2ea2a6825518dc872f1b43071cecdc309024dd5fdff03"
 const BASE := "https://example.test/api/v2"
 
 ## Never a declared parameter in OpenAPI: a body's media type.
@@ -46,6 +46,10 @@ func _doc() -> Dictionary:
 	if _wire.is_empty():
 		_wire = JSON.parse_string(FileAccess.get_file_as_string(WIRE))
 	return _wire
+
+## Every option of the backlinks at once (as npm's wire check drives it), so each query parameter is judged.
+const BACKLINKS_EVERY_OPTION := {"source_type": "character", "field": "location", "fields": ["name"], "limit": 1,
+	"cursor": "c", "view_as": "public"}
 
 ## Every write, every option given, with a body that holds each kind of key a write cleans or keeps.
 static func _writes(c: OWClient) -> void:
@@ -124,6 +128,10 @@ func _record() -> Array:
 		fake.body = "{}"
 		await c.get_element("character", "c1")
 		await c.get_element("character", "c1", {"expand": ["friends"], "fields": ["name"], "view_as": "public"})
+		# What links to an element, bare and with every option, so each query parameter is checked.
+		fake.body = "{\"data\":[],\"has_more\":false}"
+		await c.backlinks("location", "l1")
+		await c.backlinks("location", "l1", BACKLINKS_EVERY_OPTION)
 		fake.body = "{\"changes\":[],\"has_more\":false,\"head\":0,\"cursor\":\"0\"}"
 		await c.changes({"since": "4:069620b9-0794-708d-8000-42b0ea685f38", "after": "2026-10-22T00:00:00Z"})
 		fake.headers = {"etag": "W/\"0:-\""}
@@ -155,6 +163,7 @@ func _record() -> Array:
 		await c.list("character", {"limit": 5, "cursor": "c", "fields": ["name"], "name": "n", "name_contains": "m",
 			"supertype": "s", "subtype": "u", "expand": ["friends"], "ids": ["c1"], "created_by": "owner", "view_as": "public"})
 		await c.list("location", {"filter": {"parent_location": "p1"}})
+		await c.backlinks("location", "l1", BACKLINKS_EVERY_OPTION)
 		fake.body = "{}"
 		await _writes(c)   # refused, nothing sent: neither writes
 		await _proposals(c)   # refused, nothing sent: neither proposes nor reads the queue
@@ -201,8 +210,8 @@ func test_the_fixture_is_the_vendored_bytes(t) -> void:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(FileAccess.get_file_as_bytes(WIRE))
-	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 06e2dfd's copy, byte for byte")
-	t.eq(_doc()["fetched"], "2026-12-05T09:48+01:00", "")
+	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 7eafa25's copy, byte for byte")
+	t.eq(_doc()["fetched"], "2026-12-06T02:10+01:00", "")
 	t.done()
 
 func test_every_call_hits_a_path_and_method_keel_serves(t) -> void:
@@ -289,9 +298,10 @@ func test_every_body_key_is_one_keel_declares(t) -> void:
 func test_the_recording_covers_every_read_and_write(t) -> void:
 	# An empty recording would pass the checks above with nothing checked.
 	var calls := await _record()
-	t.eq(calls.size(), 4 * (12 + 7 + 9 + 10) + 9 + 5 + 3,
-		("12 reads, 7 writes, 9 proposal calls and 10 files and images requests to keel on each world key (list_all one page), "
-		+ "9 reads on an account token (the feed's three among them), 5 on no key (its roster and feed refused); neither "
+	t.eq(calls.size(), 4 * (14 + 7 + 9 + 10) + 10 + 6 + 3,
+		("14 reads (two backlinks), 7 writes, 9 proposal calls and 10 files and images requests to keel on each world key "
+		+ "(list_all one page), 10 reads on an account token (the feed's three among them), 6 on no key (its roster and feed "
+		+ "refused); neither "
 		+ "writes, proposes nor sends a file; the keyless preview and redeem, and a person's join on an account token"))
 	var paths := {}
 	for c in calls:
@@ -305,9 +315,9 @@ func test_the_recording_covers_every_read_and_write(t) -> void:
 			"POST /api/v2/character/c1/proposals/p1/decline", "DELETE /api/v2/character/c1/proposals/p1",
 			"POST /api/v2/character/c1/review", "GET /api/v2/location/l1/files", "GET /api/v2/world/files",
 			"POST /api/v2/location/l1/files", "GET /api/v2/location/l1/files/f1/download", "DELETE /api/v2/location/l1/files/f1",
-			"POST /api/v2/media/ticket", "POST /api/v2/media/remove-ticket"]:
+			"POST /api/v2/media/ticket", "POST /api/v2/media/remove-ticket", "GET /api/v2/location/l1/backlinks"]:
 		t.ok(paths.has(p), "%s is recorded" % p)
-	t.eq(calls.filter(func(c): return c.url.contains("world=")).size(), 12,
+	t.eq(calls.filter(func(c): return c.url.contains("world=")).size(), 14,
 		"the world reads of an account token (its feed's three among them) and of no key")
 	t.eq(calls.filter(func(c): return c.url.contains("/changes/") and c.url.contains("world=w1")).size(), 3,
 		"the feed on an account token names its world")
@@ -367,6 +377,53 @@ func test_every_key_an_element_model_reads_is_one_keel_serves(t) -> void:
 			t.ok(got.has(key), "%s.%s is not a key GET /%s/{id} serves" % [type, key, type])
 		t.eq(OWClient.Page.KEYS.filter(func(k): return not list_op["response"].has(k)), [],
 			"OWClient.Page reads only what GET /%s/ serves" % type)
+	t.done()
+
+func test_the_backlinks_options_send_every_query_parameter_keel_declares_world_from_an_account_token_or_no_key(t) -> void:
+	# The six options are every key keel's document declares on the backlinks of each of the 22 types, but world: an
+	# account token's or a keyless reader's world, sent beside them from those clients with a world, as the TypeScript
+	# SDK's backlinks() sends it (4.235.0); a world key reads its own world and sends none. A key keel adds there fails
+	# here: add it to the call's options.
+	var paths: Dictionary = _doc()["paths"]
+	var routes := paths.keys().filter(func(p): return p.ends_with("/{id}/backlinks"))
+	t.eq(routes.size(), 22, "keel serves the backlinks of each of the 22 types")
+	var declared: Array = paths["/api/v2/location/{id}/backlinks"]["GET"]["query"].duplicate()
+	declared.sort()
+	for r: String in routes:
+		var q: Array = paths[r]["GET"]["query"].duplicate()
+		q.sort()
+		t.eq(q, declared, r)
+	t.ok(declared.has("world"), "keel declares world= on the backlinks")
+	var fake = Fake.new()
+	fake.body = "{\"data\":[],\"has_more\":false}"
+	for config in [{"api_key": "ow_w_test"}, {"api_key": "ow_a_test", "world": "w1"}, {"world": "w1"}]:
+		config.merge({"base_url": BASE, "transport": fake})
+		await OWClient.new(config).backlinks("location", "l1", BACKLINKS_EVERY_OPTION)
+	var sent: Array = fake.calls.map(func(q): return Array(q.url.get_slice("?", 1).split("&")).map(func(p): return p.get_slice("=", 0)))
+	t.eq(sent.size(), 3, "three requests")
+	t.eq(sent[0], ["source_type", "field", "fields", "limit", "cursor", "as"], "a world key, in the TypeScript SDK's order")
+	for i in [1, 2]:
+		var s: Array = sent[i].duplicate()
+		s.sort()
+		t.eq(s, declared, "with a world (%d)" % i)
+	t.done()
+
+func test_the_backlinks_page_reads_every_key_keel_serves_and_no_other(t) -> void:
+	# A page's keys and a row's, held to each type's route both ways, as npm's wire check holds OwBacklinks and
+	# OwBacklinkRow (4.235.0): a key keel adds, or one the client renames, fails here.
+	var paths: Dictionary = _doc()["paths"]
+	var page: Array = OWClient.Backlinks.KEYS.duplicate()
+	var row: Array = OWClient.BacklinkRow.KEYS.duplicate()
+	page.sort()
+	row.sort()
+	for r: String in paths.keys().filter(func(p): return p.ends_with("/{id}/backlinks")):
+		var served: Array = paths[r]["GET"]["response"]
+		var top := _top(served)
+		var rows := _below(served, "data[].")
+		top.sort()
+		rows.sort()
+		t.eq(page, top, "%s: OWClient.Backlinks reads every key of the page, and only those" % r)
+		t.eq(row, rows, "%s: OWClient.BacklinkRow reads every key of a row, and only those" % r)
 	t.done()
 
 func test_the_changes_page_reads_what_keel_serves_and_every_key_of_a_row(t) -> void:

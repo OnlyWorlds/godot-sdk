@@ -69,7 +69,7 @@ var copy := await OWFolderExport.export(client, "user://worlds/mine")   # copy.o
 
 `OWClient` reads an onlyworlds.com world over its v2 API into the same typed models a folder gives, and writes its
 elements back. The reads: `health`, `get_world`, `me`, `members`, `list` (one page), `list_all` (every page),
-`get_element`, `changes` (a page of the change feed) and `changes_head` (its tip, conditional on the last ETag). The
+`get_element`, `backlinks` (a page of what links to an element), `changes` (a page of the change feed) and `changes_head` (its tip, conditional on the last ETag). The
 writes: `create`, `upsert`, `patch`, `delete`, `edit_links` (the one way to change a link array) and `bulk`. The
 proposed changes: `propose`, `list_proposals`, `world_proposals`, `accept_proposal`, `decline_proposal`,
 `withdraw_proposal` and `review_new_element`. Images: `create_media_ticket`, `upload_image`, `create_removal_ticket`
