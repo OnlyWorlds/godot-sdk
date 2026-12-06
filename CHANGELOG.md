@@ -4,17 +4,25 @@ Notable changes to the OnlyWorlds SDK for Godot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Where it stands.** 0.18.0 is the latest release. `onlyworlds-godot-0.18.0.zip`, on the repository's Releases page,
+**Where it stands.** 0.19.0 is the latest release. `onlyworlds-godot-0.19.0.zip`, on the repository's Releases page,
 holds the addon folder to copy into a game, and a zip of a commit holds that folder alone; the [README](README.md) has the install and a first run. What a game can
 do with it: read and write an OnlyWorlds world over the onlyworlds.com API and on disk (world folders, `.owworld`
 files and the one-file download from onlyworlds.com), as typed elements of all 22 types; let a player sign in with
 their OnlyWorlds account and read their own worlds; hold a world in the game and keep it current from the API's change
-feed; let a player join a world by an invite link, and propose changes the world's owner accepts or declines in the game; set an element's image and attach files to it; and read a world it holds
+feed; let a player join a world by an invite link, and propose changes the world's owner accepts or declines in the game; set an element's image and attach files to it; ask what links to an element; tell a world's own fields from the keys the server adds; and read a world it holds
 without a server (as a graph, as map geometry, by its own calendar, as one reader may see it), each reader giving the
 same answers as the other OnlyWorlds SDKs on a shared set of test cases. Built and tested on Godot 4.7, the standard
 build. The entries below are in the detail a maintainer needs; the history before this file is in the git log.
 
 ## [Unreleased]
+
+## [0.19.0] - 2026-12-06
+
+A minor release because it adds public API (below). A game can ask what links to an element (`OWClient.backlinks`),
+and whether a key in an element body is one of the world's own fields (`OWTypes.is_own_field`, with the server's keys
+and the extension prefixes as data). The addon follows serial 153 of the standard, and folder exports stamp format
+0.3.27. `OWMessage.thread_of` lists messages only, and public text names the server as a reader meets it. Parity
+with the TypeScript SDK 4.236.0.
 
 ### Added
 
