@@ -163,6 +163,38 @@ func test_account_token_without_world_refuses_the_world_reads(t) -> void:
 			t.ok(r.error.message.ends_with("Nothing was sent."), "%s: the refusal says so (%s)" % [call[0], r.error.message])
 	t.done()
 
+# -- The refusals name every world read (the TypeScript SDK 4.235.1's test/world-reads.test.mjs matchers) -------------
+
+## The reads a client with no key, or an account token, makes with a world set: every refusal that lists them lists
+## them whole, backlinks included. Written out here, not read from the client, so a read left out of the list fails.
+const WORLD_READS := "list, list_all, get_element, get_world and backlinks"
+
+func test_the_refusals_name_every_world_read(t) -> void:
+	# No key, a world set, a write: refused, naming the reads it may make.
+	var fake = Fake.new()
+	var r: OWClient.Reply = await _make(fake, null, null, "w1").create("character", {"name": "Ana"})
+	t.ok(r.error != null and r.error.message.contains("needs a key") and r.error.message.contains(WORLD_READS),
+		"no key: %s" % r.error)
+	# An account token with a world, a write: the same reads named.
+	r = await _make(fake, "ow_a_acct", null, "w1").create("character", {"name": "Ana"})
+	t.ok(r.error != null and r.error.message.contains("needs a world key") and r.error.message.contains(WORLD_READS),
+		"an account token's write: %s" % r.error)
+	# An account token without a world, each world read: refused, naming them.
+	for call in _calls():
+		if not ["world", "list", "list (typed options)", "list all", "get", "backlinks"].has(call[0]):
+			continue
+		r = await call[4].call(_make(fake, "ow_a_acct", null))
+		t.ok(r.error != null and r.error.message.contains(WORLD_READS), "an account token without a world, %s: %s"
+			% [call[0], r.error])
+	t.eq(fake.calls.size(), 0, "nothing sent")
+	# The config: an empty world, and a world beside a world key.
+	var empty := OWClient.new({"world": "  ", "transport": fake})
+	t.ok(empty.error.contains("world is a world's id") and empty.error.contains(WORLD_READS), "an empty world: %s" % empty.error)
+	var keyed := OWClient.new({"api_key": "ow_w_test", "world": "w1", "transport": fake})
+	t.ok(keyed.error.contains("A world key reads its own world") and keyed.error.contains(WORLD_READS),
+		"a world key with a world: %s" % keyed.error)
+	t.done()
+
 # -- The feed on an account token (the TypeScript SDK 4.229.0's test/changes-account.test.mjs) ------------------------
 
 static func _query_of(url: String) -> Dictionary:
