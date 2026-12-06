@@ -18,6 +18,14 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Added
 
+- **`OWClient.backlinks(type, id, options)`: what links to an element**, one page of keel's
+  `GET /{type}/{id}/backlinks`, an `OWClient.Backlinks`. Its rows (`OWClient.BacklinkRow`) are the elements you can
+  read, of every type, that name the element in a link field or as a Pin's `element`: a short head with `via`, the
+  fields that carry the id, and any other key the row carries in `extra`. The first page adds `counts` (every type
+  that can link here, zeros included, each an `OWClient.BacklinkCount`) and `total`. The options are `source_type`
+  (one type), `field` and `fields` (with it), `limit`, `cursor` and `view_as`; an unknown one is refused before
+  anything is sent. It reads as `list` does: a world key, or with `world` set an account token or no key on an open
+  world. Parity with the TypeScript SDK 4.235.0, its test vectors ported.
 - `AGENTS.md` at the repository's root: for an AI working in a project that uses the addon, what it is, how to try it with no account, where to read next and what not to invent. The README links the Godot page on docs.onlyworlds.com, and its docs links point there.
 
 ### Changed

@@ -68,6 +68,7 @@ const _CONFIG_KEYS := ["api_key", "api_pin", "world", "base_url", "page_size", "
 const _LIST_KEYS := ["limit", "cursor", "expand", "fields", "ids", "created_by", "name", "name_contains", "supertype",
 	"subtype", "filter", "view_as"]
 const _GET_KEYS := ["expand", "fields", "view_as"]
+const _BACKLINKS_KEYS := ["source_type", "field", "fields", "limit", "cursor", "view_as"]
 const _CHANGES_KEYS := ["since", "after"]
 const _CREATE_KEYS := ["idempotency_key"]
 const _IF_MATCH_KEYS := ["if_match"]
@@ -80,7 +81,7 @@ const _UPLOAD_IMAGE_KEYS := ["key", "ticket"]
 const _REMOVE_IMAGE_KEYS := ["ticket"]
 const _FILE_TICKET_KEYS := ["kind", "label"]
 const _UPLOAD_FILE_KEYS := ["name", "kind", "label", "ticket", "on_progress"]
-const _WORLD_READS := "list, list_all, get_element and get_world"
+const _WORLD_READS := "list, list_all, get_element, get_world and backlinks"
 ## Around the refusal [method _seg] puts in a path for a value that is not one segment.
 const _REFUSED_OPEN := "\u0001"
 const _REFUSED_CLOSE := "\u0002"
@@ -146,6 +147,55 @@ class Page:
 	var has_more := false
 	## The opaque cursor of the next page, "" when there is none. Pass it back as is.
 	var next_cursor := ""
+
+## One page of what links to an element ([method OWClient.backlinks], [code]GET /{type}/{id}/backlinks[/code]): the
+## elements this reader can read, of every type, that name it in a link field or as a Pin's [code]element[/code].
+## Types come in the registry's order, each type's elements by [code]change_seq[/code], then id.
+class Backlinks:
+	## The keys this reads from keel's answer (held to keel's document both ways by the wire tests).
+	const KEYS := ["data", "has_more", "next_cursor", "counts", "total"]
+	## The rows ([OWClient.BacklinkRow]), in order.
+	var data: Array = []
+	var has_more := false
+	## Pass it back as [code]cursor[/code], with the same [code]source_type[/code] and [code]field[/code], for the next
+	## page; "" on the last.
+	var next_cursor := ""
+	## First page only, else null: every type that can link here (or the one [code]source_type[/code] names), zeros
+	## included, as a Dictionary of type slug to [OWClient.BacklinkCount].
+	var counts: Variant = null
+	## First page only, else null: how many elements link here, all pages (an int).
+	var total: Variant = null
+
+## One element that links to the element asked about: a short head, never a whole body.
+class BacklinkRow:
+	## The keys this reads from a row of keel's answer.
+	const KEYS := ["id", "type", "name", "supertype", "subtype", "via", "known_of", "hidden"]
+	var id := ""
+	## The linking element's type slug.
+	var type := ""
+	var name := ""
+	var supertype := ""
+	var subtype := ""
+	## The fields of this element, as this reader is served it, that carry the id: a link field's name, or
+	## [code]element[/code] for a Pin's.
+	var via: Array[String] = []
+	## True when this reader is served the element as a known-of stub; null where the row does not say.
+	var known_of: Variant = null
+	## True when the element carries the hidden mark; null where the row does not say.
+	var hidden: Variant = null
+	## Every other key of the row, as served: the marks that say what it is ([code]x_review_proposed[/code],
+	## [code]x_record[/code], [code]x_room_of[/code], [code]x_charter_of[/code]) where it has them, and with the option
+	## [code]fields[/code] those keys of its body.
+	var extra := {}
+
+## How many elements of one type link here, and how many through each of its link fields.
+class BacklinkCount:
+	## The keys this reads.
+	const KEYS := ["elements", "fields"]
+	## An element linking through two fields counts once here and once under each field.
+	var elements := 0
+	## Link field name to count (a Pin's [code]element[/code] included).
+	var fields := {}
 
 ## One row of the change feed: an upsert carries the element whole, a delete its type and id.
 class Change:
@@ -546,6 +596,80 @@ func get_element(type: String, id: String, options: Dictionary = {}) -> Reply:
 	var r := _object(await _request("GET", "/%s/%s/" % [_seg("type", type), _seg("id", id)], query, {"world_read": true}))
 	if r.ok:
 		r.value = OWTypes.make(type, r.value)
+	return r
+
+## [code]GET /{type}/{id}/backlinks[/code]: one page of what links to an element, a [Backlinks]: the elements this
+## reader can read, of every type, that name it in a link field or as a Pin's [code]element[/code], each a short
+## [BacklinkRow] with [member BacklinkRow.via], the fields that carry the id. The first page adds
+## [member Backlinks.counts] and [member Backlinks.total]. [param options], each optional: [code]source_type[/code]
+## (only the elements of this type), [code]field[/code] (with it only: one of its link fields), [code]fields[/code]
+## (with it only: keys of its body added to each row, into [member BacklinkRow.extra]), [code]limit[/code] (an int; the
+## page size by default), [code]cursor[/code] (the previous page's [member Backlinks.next_cursor]) and
+## [code]view_as[/code] (sent as [code]as[/code], as [method list] takes it). Sent in that order, [code]fields[/code]
+## joined by commas. Refused, nothing sent: an unknown option, a value of the wrong type, a type or an id that is not
+## one path segment. On a client with [member world] set it reads that world, as [method list] does. An id kept in an
+## extension key or in text is not found. Mirrors the TypeScript SDK's [code]backlinks[/code] (4.235.0).
+func backlinks(type: String, id: String, options: Dictionary = {}) -> Reply:
+	var refused := _check(options, _BACKLINKS_KEYS, "backlinks")
+	if refused != "":
+		return _refused(refused)
+	var query := [
+		["source_type", _opt(options, "source_type")],
+		["field", _opt(options, "field")],
+		["fields", ",".join(_names(options, "fields"))],
+		["limit", str(options["limit"]) if options.get("limit") != null else str(page_size)],
+		["cursor", _opt(options, "cursor")],
+		["as", _opt(options, "view_as")],
+	].filter(func(p): return p[1] != "")
+	var where := "GET /%s/%s/backlinks" % [type, id]
+	var r := _object(await _request("GET", "/%s/%s/backlinks" % [_seg("type", type), _seg("id", id)], query,
+		{"world_read": true}))
+	if not r.ok:
+		return r
+	var body: Dictionary = r.value
+	var page := Backlinks.new()
+	var rows = body.get("data", [])
+	if not (rows is Array):
+		return _bad(r, "%s answered data that is not a list" % where)
+	for row in rows:
+		if not (row is Dictionary):
+			return _bad(r, "%s answered a row that is not an object" % where)
+		var b := BacklinkRow.new()
+		b.id = _text(row.get("id"))
+		b.type = _text(row.get("type"))
+		b.name = _text(row.get("name"))
+		b.supertype = _text(row.get("supertype"))
+		b.subtype = _text(row.get("subtype"))
+		var via = row.get("via", [])
+		if via is Array:
+			for v in via:
+				if v is String:
+					b.via.append(v)
+		b.known_of = row.get("known_of") if row.get("known_of") is bool else null
+		b.hidden = row.get("hidden") if row.get("hidden") is bool else null
+		for k in row:
+			if not BacklinkRow.KEYS.has(k):
+				b.extra[k] = row[k]
+		page.data.append(b)
+	page.has_more = body.get("has_more") == true
+	page.next_cursor = _cursor_text(body.get("next_cursor"))
+	var counts = body.get("counts")
+	if counts is Dictionary:
+		page.counts = {}
+		for t: String in counts:
+			var c := BacklinkCount.new()
+			var one = counts[t]
+			if one is Dictionary:
+				c.elements = int(one.get("elements")) if (one.get("elements") is float or one.get("elements") is int) else 0
+				var fields = one.get("fields")
+				if fields is Dictionary:
+					for f in fields:
+						if fields[f] is float or fields[f] is int:
+							c.fields[f] = int(fields[f])
+			page.counts[t] = c
+	var total = body.get("total")
+	page.total = int(total) if (total is float or total is int) else null
+	r.value = page
 	return r
 
 # -- The change feed ----------------------------------------------------------------------------------------------------
