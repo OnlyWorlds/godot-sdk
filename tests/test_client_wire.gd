@@ -4,18 +4,19 @@ extends RefCounted
 ## client that sends the wrong thing consistently; this asserts what keel SERVES: the path is one keel has, the method
 ## one it takes there, every query parameter and header sent one keel declares on that operation, no body on a read and
 ## a JSON object on a write, every body key one keel declares there (a bulk item's element as its type's create); the
-## other way round, every key a model reads is one keel's answer declares, and every error code an OWApiError helper
-## names is one keel lists. The checks are the Unity SDK's OWWireContractTests, those that apply to these calls.
+## other way round, every key a model reads is one keel's answer declares, every error code an OWApiError helper
+## names is one keel lists, and every key keel's error envelope declares is one OWApiError reads, or is named with why
+## it does not. The checks are the Unity SDK's OWWireContractTests, those that apply to these calls.
 ##
 ## The fixture is keel's published document as the Unity SDK's tools/refresh_wire.py reduces it, vendored byte for
-## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 9208738, fetched
-## 2026-12-06T10:45+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
-## ec47a94c36608cd4194bfd8acf35c3ab32891e93119ff210b5e5565eb61128cb, checked below. A trailing slash is ignored when
+## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 1de1728, fetched
+## 2026-12-06T20:53+01:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
+## 0fb74da162d4f9b65466b1f2753df33cbcd87d08530933b9d9c729726d3c0280, checked below. A trailing slash is ignored when
 ## matching (keel serves both spellings). Answer keys go one level down there: data[].name, world.id.
 
 const Fake := preload("res://tests/fake_transport.gd")
 const WIRE := "res://tests/data/keel-wire.json"
-const WIRE_SHA256 := "ec47a94c36608cd4194bfd8acf35c3ab32891e93119ff210b5e5565eb61128cb"
+const WIRE_SHA256 := "0fb74da162d4f9b65466b1f2753df33cbcd87d08530933b9d9c729726d3c0280"
 const BASE := "https://example.test/api/v2"
 
 ## Never a declared parameter in OpenAPI: a body's media type.
@@ -38,6 +39,30 @@ const JOIN_NOT_SERVED := {
 ## Codes a helper names that keel's document does not list yet, each with why. Each must stay unlisted.
 const RESERVED := {
 	"world_gone": "OWApiError.is_auth_error names it as reserved, as the Unity and TypeScript SDKs do (keel has no world_gone row yet)",
+}
+
+## The error envelope's keys OWApiError reads, each with what surfaces it. Every one is driven through
+## OWApiError.from_response below, so a key named here that the code does not read fails. A bulk slot's error is an
+## OWApiError built the same way, so it reads them too.
+const ERROR_KEYS_READ := {
+	"type": "OWApiError.type",
+	"code": "OWApiError.code",
+	"message": "OWApiError.message",
+	"param": "OWApiError.param",
+	"doc_url": "OWApiError.doc_url",
+	"reason": "OWApiError.resync_reason()",
+	"limit": "OWApiError.limit()",
+	"target_type": "OWApiError.link_target().type",
+	"target_id": "OWApiError.link_target().id",
+	"unknown_fields": "OWApiError.fields_refusal().unknown_fields",
+	"types_with_field": "OWApiError.fields_refusal().types_with_field",
+	"allowed_fields": "OWApiError.fields_refusal().allowed_fields",
+}
+
+## Keys keel's error envelope declares that OWApiError does not read, each with why. Each must stay declared: when
+## keel drops one, drop it here; when the client reads one, move it to ERROR_KEYS_READ.
+const ERROR_KEYS_NOT_READ := {
+	"refusals": "an AI use's 422 answer_not_parsed lists the answers it refused; this SDK makes no AI call, so the answer never arrives (the TypeScript SDK reads it as err.refusals)",
 }
 
 var _wire: Dictionary
@@ -210,8 +235,8 @@ func test_the_fixture_is_the_vendored_bytes(t) -> void:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(FileAccess.get_file_as_bytes(WIRE))
-	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 9208738's copy, byte for byte")
-	t.eq(_doc()["fetched"], "2026-12-06T10:45+01:00", "")
+	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 1de1728's copy, byte for byte")
+	t.eq(_doc()["fetched"], "2026-12-06T20:53+01:00", "")
 	t.done()
 
 func test_every_call_hits_a_path_and_method_keel_serves(t) -> void:
@@ -593,4 +618,56 @@ func test_every_error_code_a_helper_names_is_one_keel_lists(t) -> void:
 		t.ok(statuses.has(float(m.get_string(1))), "'%s': a helper checks status %s, keel lists %s" % [code, m.get_string(1), want])
 	for code in RESERVED:
 		t.ok(not listed.has(code), "'%s' is listed by keel now; drop it from RESERVED" % code)
+	t.done()
+
+func test_every_key_of_the_error_envelope_is_one_owapierror_reads_and_only_those(t) -> void:
+	var declared = _doc().get("error_keys")
+	t.ok(declared is Array, "the fixture has no error_keys: refresh it with the Unity SDK's tools/refresh_wire.py")
+	if not (declared is Array):
+		t.done()
+		return
+	for k in declared:
+		t.ok(ERROR_KEYS_READ.has(k) or ERROR_KEYS_NOT_READ.has(k),
+			"keel's error envelope declares '%s', which OWApiError does not read: read it, or name it in ERROR_KEYS_NOT_READ with why" % k)
+	for k in ERROR_KEYS_READ:
+		t.ok(declared.has(k), "'%s' is not in keel's error envelope: drop it from ERROR_KEYS_READ" % k)
+	for k in ERROR_KEYS_NOT_READ:
+		t.ok(declared.has(k), "'%s' is not in keel's error envelope: drop it from ERROR_KEYS_NOT_READ" % k)
+	# Each key named as read is driven through the client's own parser, on the answer that carries it.
+	var envelope := func(code: String, param: Variant) -> Dictionary:
+		return {"type": "invalid_request", "code": code, "message": "probe message", "param": param,
+			"doc_url": "https://example.invalid/e"}
+	var parse := func(status: int, error: Dictionary) -> OWApiError:
+		return OWApiError.from_response(status, JSON.stringify({"error": error}), {})
+	var plain: OWApiError = parse.call(422, {"type": "api_error", "code": "probe_code", "message": "probe message",
+		"param": "probe_param", "doc_url": "https://example.invalid/e"})
+	var resync: Dictionary = envelope.call("resync_required", "since")
+	resync["reason"] = "role"
+	var sized: Dictionary = envelope.call("invalid_request", null)
+	sized["limit"] = "element_bytes"
+	var link: Dictionary = envelope.call("invalid_link", "friends")
+	link["target_type"] = "probe-type"
+	link["target_id"] = "probe-id"
+	var fields: Dictionary = envelope.call("invalid_request", "fields")
+	fields["unknown_fields"] = ["probe-name"]
+	fields["types_with_field"] = {"probe-name": ["probe-type"]}
+	fields["allowed_fields"] = ["probe-allowed"]
+	var target = parse.call(400, link).link_target()
+	var refusal = parse.call(422, fields).fields_refusal()
+	var surfaced := {
+		"type": plain.type == "api_error",
+		"code": plain.code == "probe_code",
+		"message": plain.message == "probe message",
+		"param": plain.param == "probe_param",
+		"doc_url": plain.doc_url == "https://example.invalid/e",
+		"reason": parse.call(409, resync).resync_reason() == "role",
+		"limit": parse.call(422, sized).limit() == "element_bytes",
+		"target_type": target != null and target.type == "probe-type",
+		"target_id": target != null and target.id == "probe-id",
+		"unknown_fields": refusal != null and refusal.unknown_fields == ["probe-name"],
+		"types_with_field": refusal != null and refusal.types_with_field == {"probe-name": ["probe-type"]},
+		"allowed_fields": refusal != null and refusal.allowed_fields == ["probe-allowed"],
+	}
+	for k in ERROR_KEYS_READ:
+		t.ok(surfaced.get(k, false), "'%s' is named as read, but %s does not surface it from an envelope that carries it" % [k, ERROR_KEYS_READ[k]])
 	t.done()

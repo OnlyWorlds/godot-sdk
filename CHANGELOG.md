@@ -24,6 +24,14 @@ build. The entries below are in the detail a maintainer needs; the history befor
   answers alike for an element the world does not hold and one the caller may not link to, so `link_target()` names
   the element and never says which. Parity with the TypeScript SDK 4.237.0, its test vector ported.
 
+### Changed
+
+- Tests only: the wire fixture is the Unity SDK's newest, which records the error envelope's keys (`error_keys`, the
+  API document's `Error.error` properties), and `tests/test_client_wire.gd` fails on a key the document declares that
+  `OWApiError` does not read, and on a key it names that the document no longer declares. Each key named as read is
+  driven through `OWApiError.from_response` on an answer that carries it. `refusals` (an AI use's refused answers) is
+  named as not read: this SDK makes no AI call. Before this, a new envelope key moved only the fixture's stamp.
+
 ## [0.19.0] - 2026-12-06
 
 A minor release because it adds public API (below). A game can ask what links to an element (`OWClient.backlinks`),
