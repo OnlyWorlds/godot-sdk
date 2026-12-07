@@ -18,6 +18,15 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Changed
 
+- Schema pin to `v0.34.1-dist.155` (`9c80552`); canonical 00.34.01 unchanged. No field or type moved, so the
+  generated files change only in their header lines. `server_fields.json` gains a fourth list, `sent_back`: the keys
+  a tool sends back with a write. Its one key, `left_out_seal`, is an opaque string the platform will put in a copy
+  of an element served to a reader who is not served all of the world; it names, sealed, the ids that copy leaves
+  out, and it is not a field of the world (the own-fields cases gain a 15th saying so). Folder exports now stamp
+  `format_version` 0.3.29, the version that lets an element's file keep the key with that copy's values. For a game
+  nothing changes in what the addon sends: a read element's `left_out_seal` stays with its copy, through the folder
+  reader and writer, an export and a write's body, as any key the addon does not know does. The platform does not
+  serve the key yet.
 - Schema pin to `v0.34.1-dist.154` (`78a0252`); canonical 00.34.01 unchanged. No field or type moved, so the
   generated files change only in their header lines. The folder writers' shared unsafe-id cases now write two more
   ids (`abc` with U+FFFD, `abc` with an emoji: 24 refused, 7 written), and the two ids holding half of a surrogate

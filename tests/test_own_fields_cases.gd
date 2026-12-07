@@ -34,7 +34,7 @@ func test_the_cases_and_the_list_are_the_dists(t) -> void:
 	t.eq(FileAccess.get_sha256(CASES), manifest["fixtures/folder-reader/own-fields.cases.json"], "the cases' bytes are the dist's")
 	t.eq(FileAccess.get_sha256(SERVER_FIELDS_FILE), manifest["server_fields.json"], "server_fields.json's bytes are the dist's")
 	t.eq(_fixture()["version"], 1.0, "the cases' version")
-	t.eq(_fixture()["cases"].size(), 14, "the cases' count")
+	t.eq(_fixture()["cases"].size(), 15, "the cases' count")
 	t.done()
 
 func test_the_generated_lists_are_the_files_in_their_order(t) -> void:

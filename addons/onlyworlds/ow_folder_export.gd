@@ -40,8 +40,11 @@ extends RefCounted
 ## name, the tail in code points. 0.3.27 (serial 153) says which keys of a body are the world's own fields, a reading
 ## rule ([method OWTypes.is_own_field]); it changes no writer's bytes. 0.3.28 (serial 154) says a world file's name
 ## check refuses a name that is not well-formed Unicode, so an id holding half of a surrogate pair is not written (no
-## Godot String can hold one); it changes no writer's bytes. Held to the vendored folder check's by a test.
-const FORMAT_VERSION := "0.3.28"
+## Godot String can hold one); it changes no writer's bytes. 0.3.29 (serial 155) says an element's file may keep
+## [code]left_out_seal[/code], the key a tool sends back with a write, byte for byte with that copy's values; the reader,
+## the writer and the export keep it as they keep any key, so it changes no writer's bytes. Held to the vendored folder
+## check's by a test.
+const FORMAT_VERSION := "0.3.29"
 ## The name this addon's releases publish under ([code]onlyworlds-godot-X.Y.Z.zip[/code]): the [code]tool[/code] of
 ## the [code]producer[/code] line.
 const PRODUCER_TOOL := "onlyworlds-godot"
