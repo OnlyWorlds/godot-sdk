@@ -258,6 +258,64 @@ func test_export_keeps_the_served_doors_on_a_whole_element_and_on_a_stub_that_ho
 	t.ok(not stub_file.contains("physicality"), "a stub's unset field is left out")
 	t.done()
 
+# -- The key a tool sends back (folder format 0.3.29): kept with its copy on disk, read back, sent in a write's body ------
+
+## [the one key of the vendored server_fields.json's sent_back, the own-fields case's body that carries it] (a Character
+## served with ids left out), both read from the pinned dist.
+static func _sent_back_case(t) -> Array:
+	var names := []
+	for e in JSON.parse_string(_text("res://codegen/schema-dist/server_fields.json"))["sent_back"]:
+		names.append(e["name"])
+	t.eq(names, ["left_out_seal"], "server_fields.json's sent_back")
+	for c in JSON.parse_string(_text("res://codegen/schema-dist/fixtures/folder-reader/own-fields.cases.json"))["cases"]:
+		if c["body"].has(names[0]):
+			return [names[0], c["body"]]
+	return [names[0], {}]
+
+func test_export_keeps_the_seal_with_its_copy_the_folder_reads_it_back_and_a_write_sends_it(t) -> void:
+	var parent := _parent()
+	var folder := parent + "/world"
+	var found := _sent_back_case(t)
+	var key: String = found[0]
+	var served: Dictionary = found[1]
+	t.ok(not served.is_empty(), "an own-fields case carries the key")
+	var id: String = served["id"]
+	var seal: String = served[key]
+	# JSON.stringify sorts the keys unless told not to: the page serves them in the case's order.
+	var report := await _export(_client(_testmoor().serve("character", [_page([JSON.stringify(served, "", false)])])), folder)
+	t.ok(report.ok, report.message)
+
+	# The export writes the copy as served, the seal beside its values, byte for byte.
+	var path := folder + "/elements/character/brawne--00000017.json"
+	var file := _text(path)
+	t.eq(file, OWJson.stringify(served), "the file is the served copy, every key in its order")
+	t.ok(file.contains("  \"%s\": \"%s\"\n" % [key, seal]), "the seal as served: " + file)
+
+	# The folder reader keeps it in the body it reads.
+	var read: Dictionary = OWWorld.read_folder(folder).get_element(id).to_dict()
+	t.eq(read.get(key), seal, "the reader keeps the seal")
+
+	# The folder writer, handed the body read as a new element, writes the same bytes into another folder.
+	var again := parent + "/again"
+	var w := OWWorld.from_files({"world.json": OWJson.to_bytes({"id": "w-again", "name": "again"})})
+	w.add_element(OWTypes.make("character", read.duplicate(true)))
+	t.eq(w.write_folder(again), OK, "written")
+	t.eq(_text(again + "/elements/character/brawne--00000017.json"), file, "the writer keeps the seal with the copy's values, byte for byte")
+	t.eq(OWWorld.read_folder(again).get_element(id).to_dict().get(key), seal, "and its reader reads it back")
+
+	# A whole replace from that copy sends the seal as a key of its cleaned body, from a Dictionary and from an element.
+	var routes := Routes.new()
+	var c := _client(routes)
+	await c.upsert("character", id, read)
+	await c.upsert("character", id, OWWorld.read_folder(folder).get_element(id))
+	t.eq(routes.calls.size(), 2, "two writes sent")
+	for i in routes.calls.size():
+		var sent: Dictionary = JSON.parse_string(routes.calls[i].body)
+		t.eq(routes.calls[i].method, "PUT", "a whole replace")
+		t.eq(sent.get(key), seal, "a PUT's cleaned body keeps the seal (%d)" % i)
+		t.ok(not sent.has("change_seq") and not sent.has("type"), "and is cleaned (%d)" % i)
+	t.done()
+
 func test_export_reports_what_it_wrote(t) -> void:
 	var folder := _parent() + "/world"
 	var report := await _export(_client(_testmoor()), folder)
