@@ -27,10 +27,16 @@ func _fixture() -> Dictionary:
 		_doc = JSON.parse_string(FileAccess.get_file_as_string(CASES))
 	return _doc
 
-## The id as the cases file spells it (JSON text): a U+FFFD here is the U+0000 Godot's String cannot hold (the file
-## holds no U+FFFD of its own).
-static func _spelled(c: Dictionary) -> String:
-	return OWJson.quote(c["id"]).replace(String.chr(0xfffd), "\\u0000")
+## Each id as the cases file spells it (JSON text, quoted), refused then written, in the file's order: read from the
+## bytes, since the parsed id cannot tell them apart (Godot turns the U+0000 of "a\u0000b" into U+FFFD, and the file
+## also writes an id holding U+FFFD of its own).
+static func _spelled_ids() -> Array:
+	var re := RegEx.new()
+	re.compile("\"id\": (\"(?:[^\"\\\\]|\\\\.)*\")")
+	var out := []
+	for m in re.search_all(FileAccess.get_file_as_string(CASES)):
+		out.append(m.get_string(1))
+	return out
 
 static func _root() -> String:
 	return ProjectSettings.globalize_path(P.TMP + "/unsafe-id-cases")
@@ -66,10 +72,14 @@ static func _write(c: Dictionary) -> Array:
 
 func get_cases() -> Array:
 	var out := []
+	var spelled := _spelled_ids()
+	var i := 0
 	for c in _fixture()["refused"]:
-		out.append(["unsafe id cases: %s, name '%s' is refused" % [_spelled(c), c["name"]], _refused.bind(c)])
+		out.append(["unsafe id cases: %s, name '%s' is refused" % [spelled[i], c["name"]], _refused.bind(c, spelled[i])])
+		i += 1
 	for c in _fixture()["written"]:
-		out.append(["unsafe id cases: %s, name '%s' is written" % [_spelled(c), c["name"]], _written.bind(c)])
+		out.append(["unsafe id cases: %s, name '%s' is written" % [spelled[i], c["name"]], _written.bind(c, spelled[i])])
+		i += 1
 	return out
 
 func test_the_cases_file_is_the_dists(t) -> void:
@@ -77,10 +87,10 @@ func test_the_cases_file_is_the_dists(t) -> void:
 	t.eq(FileAccess.get_sha256(CASES), manifest["fixtures/folder-writer/unsafe-ids.cases.json"], "the cases' bytes are the dist's")
 	t.eq(_fixture()["refused"].size(), 24, "the refused cases' count")
 	t.eq(_fixture()["written"].size(), 7, "the written cases' count")
+	t.eq(_spelled_ids().size(), 31, "every case's id is read from the bytes, for its label")
 	t.done()
 
-func _refused(t, c: Dictionary) -> void:   # bound arguments come after the call's
-	var spelled := _spelled(c)
+func _refused(t, c: Dictionary, spelled: String) -> void:   # bound arguments come after the call's
 	if spelled == NOT_POSED:
 		t.skip("a Godot String cannot hold U+0000 (it becomes U+FFFD), so this id cannot be posed")
 		return
@@ -98,8 +108,7 @@ func _refused(t, c: Dictionary) -> void:   # bound arguments come after the call
 	t.eq(got[2], [], "%s: nothing written, inside the folder or beside it" % spelled)
 	t.done()
 
-func _written(t, c: Dictionary) -> void:
-	var spelled := _spelled(c)
+func _written(t, c: Dictionary, spelled: String) -> void:
 	var got := _write(c)
 	t.eq(got[0], "", "%s: no refusal" % spelled)
 	t.eq(got[1], OK, "%s: written" % spelled)

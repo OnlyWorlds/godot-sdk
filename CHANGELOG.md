@@ -24,6 +24,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
   pair move to a file of their own. Folder exports now stamp `format_version` 0.3.28, the version that says a world
   file's name check refuses a name that is not well-formed Unicode; a Godot String cannot hold such an id, so nothing
   else a writer writes changed.
+- The writer's shared cases gain `lone-surrogate-ids.cases.json` from the vendored schema-dist (held to its
+  `MANIFEST.json`, 2 refused). Godot's JSON reader refuses that file whole, and a Godot String cannot hold half of a
+  surrogate pair, so its two rows cannot be posed here: the test holds the file's bytes and ids, and the reader's
+  refusal. The unsafe-id cases' test names each case as the file spells its id, so the written `abc` with U+FFFD no
+  longer prints as `"abc\u0000"`.
 
 ## [0.20.0] - 2026-12-07
 
