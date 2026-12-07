@@ -940,9 +940,10 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="exit 1 if any output would change")
     a = ap.parse_args()
     pin = read_pin()
+    out = outputs()  # verifies the vendored dist against the pin first, and exits with its FAIL lines if it differs
     print(f"dist OK: {pin['tag']}, MANIFEST.json sha256 {pin['manifest_sha256'][:12]}... matches the pin")
     drift = 0
-    for path, text in outputs().items():
+    for path, text in out.items():
         data = text.encode("utf-8")
         if a.check:
             if not path.is_file() or path.read_bytes() != data:
