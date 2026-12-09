@@ -1,19 +1,20 @@
 extends RefCounted
-## The folder writer's one-id-twice cases: one element id handed to a world twice in one type. The writer writes one
-## file for that id, from the last body handed in, and refuses nothing (folder spec section 4); the file names are made
-## after that, among the bodies left (section 3.2). Each case's elements are added in the order listed, since the order
-## decides the answer, then run through OWWorld.write_refusal, write_folder and get_element, and through
-## OWFolderExport.export with the bodies served in that order.
+## The folder writer's one-id-twice cases: one element id handed to a world more than once. Twice in one type, the
+## writer writes one file for that id, from the last body handed in, and refuses nothing (folder spec section 4); the
+## file names are made after that, among the bodies left (section 3.2). Under two or more types, the writer writes no
+## file for that id and names it: the world is refused, nothing written. Each case's elements are added in the order
+## listed, since the order decides the answer, then run through OWWorld.write_refusal, write_folder and get_element,
+## and through OWFolderExport.export with the bodies served in that order.
 ##
 ## The cases are a copy of schema-dist's codegen/fixtures/folder-writer/one-id-twice.cases.json, written for serial 156
 ## and not yet in the vendored tree: tests/data/one-id-twice.cases.json, sha256
-## 0df16d26cf6ac19cbdddfd3eac44dac4fd220ea415bc4c73205adb56bfe95165. The serial's repin points CASES at
+## 3d1b6af84ca0314dedf217a0ef70126f1310789248967ee263c26529eaff4f98. The serial's repin points CASES at
 ## res://codegen/schema-dist/fixtures/folder-writer/one-id-twice.cases.json, holds it to the MANIFEST and drops the copy.
 
 const P = preload("res://tests/paths.gd")
 
 const CASES := "res://tests/data/one-id-twice.cases.json"
-const SHA256 := "0df16d26cf6ac19cbdddfd3eac44dac4fd220ea415bc4c73205adb56bfe95165"
+const SHA256 := "3d1b6af84ca0314dedf217a0ef70126f1310789248967ee263c26529eaff4f98"
 const WORLD := "{\"id\": \"w-1\", \"name\": \"W\"}"
 const EMPTY_PAGE := "{\"data\":[],\"has_more\":false,\"next_cursor\":null}"
 
@@ -116,13 +117,15 @@ static func _run(c: Dictionary) -> Array:
 
 func get_cases() -> Array:
 	var out := []
+	for c in _fixture()["refused"]:
+		out.append(["one id twice cases: %s is refused" % _label(c), _refused.bind(c)])
 	for c in _fixture()["written"]:
 		out.append(["one id twice cases: %s is written" % _label(c), _written.bind(c)])
 	return out
 
 func test_the_cases_file_is_the_copy_named(t) -> void:
 	t.eq(FileAccess.get_sha256(CASES), SHA256, "the cases' bytes are the copy this file names")
-	t.eq(_fixture()["refused"].size(), 0, "the refused cases' count")
+	t.eq(_fixture()["refused"].size(), 3, "the refused cases' count")
 	t.eq(_fixture()["written"].size(), 5, "the written cases' count")
 	t.done()
 
@@ -168,11 +171,59 @@ func test_an_id_read_and_handed_again_keeps_its_file(t) -> void:
 	P.remove_tree(root)
 	t.done()
 
-## One id in two types is two elements here: only a repeat within a type is one element. (What a writer does with one
-## id under two types is not this file's question; the export refuses it.)
-func test_one_id_in_two_types_is_two_elements(t) -> void:
+## One id in two types is two elements in the world (only a repeat within a type is one element), and the writer
+## writes neither: write_folder and pack refuse, naming the id; three types are named in code point order.
+func test_one_id_in_two_types_is_two_elements_and_refused(t) -> void:
 	var w := OWWorld.from_files({"world.json": WORLD.to_utf8_buffer()})
-	w.add_element(OWTypes.make("character", {"id": "dup1", "name": "Ann"}))
-	w.add_element(OWTypes.make("location", {"id": "dup1", "name": "Bob"}))
+	w.add_element(OWTypes.make("pin", {"id": "dup1", "name": "Ann"}))
+	w.add_element(OWTypes.make("character", {"id": "dup1", "name": "Bob"}))
 	t.eq(w.elements.size(), 2, "two elements")
+	t.eq(w.write_refusal(), "Element id dup1 was given under both character and pin; nothing was written.", "named")
+	t.eq(w.pack("w").message, w.write_refusal(), "pack refuses in the same words")
+	w.add_element(OWTypes.make("location", {"id": "dup1", "name": "Cid"}))
+	t.eq(w.write_refusal(), "Element id dup1 was given under character, location and pin; nothing was written.",
+		"three types")
+	t.done()
+
+## A new element whose id the world read under another type is refused too: the read file is in the folder.
+func test_a_new_element_on_an_id_read_under_another_type_is_refused(t) -> void:
+	var w := OWWorld.from_files({"world.json": WORLD.to_utf8_buffer(),
+		"elements/character/ann--dup1.json": "{\"id\": \"dup1\", \"name\": \"Ann\"}".to_utf8_buffer()})
+	w.add_element(OWTypes.make("location", {"id": "dup1", "name": "Bob"}))
+	t.eq(w.write_refusal(), "Element id dup1 was given under both character and location; nothing was written.", "named")
+	t.eq(w.write_refusal(true), w.write_refusal(), "and on a write of the edited files only")
+	t.done()
+
+## A folder read holding one id under two types, written back unedited, is written as read: that fork is the reader's
+## report (its errors line), not this refusal.
+func test_a_folder_read_with_one_id_under_two_types_writes_back_as_read(t) -> void:
+	var w := OWWorld.from_files({"world.json": WORLD.to_utf8_buffer(),
+		"elements/character/ann--dup1.json": "{\"id\": \"dup1\", \"name\": \"Ann\"}".to_utf8_buffer(),
+		"elements/location/bob--dup1.json": "{\"id\": \"dup1\", \"name\": \"Bob\"}".to_utf8_buffer()})
+	t.eq(w.errors.size(), 1, "the reader reports the second file")
+	t.eq(w.write_refusal(), "", "no refusal")
+	t.done()
+
+## The writer's words for a case's one id given under two or more types: the id, then its types in code point order.
+static func _two_types_words(c: Dictionary) -> String:
+	var id: String = c["ids"][0]
+	var types := []
+	for e in c["elements"]:
+		if e["id"] == id and not types.has(e["type"]):
+			types.append(e["type"])
+	types.sort()
+	var under: String = "both %s and %s" % types if types.size() == 2 else ", ".join(types.slice(0, -1)) + " and " + types[-1]
+	return "Element id %s was given under %s; nothing was written." % [id, under]
+
+func _refused(t, c: Dictionary) -> void:   # bound arguments come after the call's
+	var label := _label(c)
+	t.eq(c["ids"].size(), 1, "%s: one id named" % label)
+	var got: Array = await _run(c)
+	t.eq(got[0], _two_types_words(c), "%s: write_refusal names the id" % label)
+	t.eq(got[1], ERR_INVALID_DATA, "%s: write_folder refuses" % label)
+	t.eq(got[2], [], "%s: write_folder wrote nothing" % label)
+	var report: OWFolderExport.Report = got[4]
+	t.ok(not report.ok, "%s: the export refuses" % label)
+	t.ok(report.message.begins_with("Element id %s came back under both " % c["ids"][0]), "%s: the export names the id: %s" % [label, report.message])
+	t.eq(got[5], [], "%s: the export wrote nothing" % label)
 	t.done()
