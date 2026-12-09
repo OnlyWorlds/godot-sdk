@@ -554,6 +554,7 @@
   "OWFolderExport.Report.world_name": {},
   "OWFolderExport.WIRE_TO_DISK_WORLD_KEYS": {},
   "OWFolderExport.export": {},
+  "OWFolderExport.export_file": {},
   "OWFolderExport.exported_as": {},
   "OWFolderExport.is_known_of": {},
   "OWFolderExport.known_of_for_disk": {},

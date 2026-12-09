@@ -113,7 +113,9 @@ which the world's owner can remove at any time.
 `OWWorldArchive.read_file(path)` an `.owworld` file (one zip that holds a folder), and `OWWorldExport.read_file(path)`
 the file a world's page on onlyworlds.com downloads (Export world); each gives the same typed elements (`to_world()`
 on the last two). `await OWFolderExport.export(client, path)` goes the other way: it reads the world a key reaches
-and writes it as a world folder, an offline copy a game can ship, with where it came from in its `world.json`. A
+and writes it as a world folder, an offline copy a game can ship, with where it came from in its `world.json`.
+`OWFolderExport.export_file(download, path)` writes the downloaded file as the same folder, by the same rules, with the
+file's own provenance; neither export fetches a Map's image, which the folder keeps as its `image_url`. A
 world you never edited is written back byte for byte. A pack (`OWWorldArchive.pack`, `OWWorld.pack`) is
 a copy by default: every element file travels whole, hidden ones included, as you would back up or move your own
 world. With `include_hidden` false it is a share, a file to hand to someone else: an element marked `hidden` is left
