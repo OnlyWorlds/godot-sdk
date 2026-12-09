@@ -4,7 +4,7 @@ Notable changes to the OnlyWorlds SDK for Godot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Where it stands.** 0.20.1 is the latest release. `onlyworlds-godot-0.20.1.zip`, on the repository's Releases page,
+**Where it stands.** 0.21.0 is the latest release. `onlyworlds-godot-0.21.0.zip`, on the repository's Releases page,
 holds the addon folder to copy into a game, and a zip of a commit holds that folder alone; the [README](README.md) has the install and a first run. What a game can
 do with it: read and write an OnlyWorlds world over the onlyworlds.com API and on disk (world folders, `.owworld`
 files and the one-file download from onlyworlds.com), as typed elements of all 22 types; let a player sign in with
@@ -15,6 +15,16 @@ same answers as the other OnlyWorlds SDKs on a shared set of test cases. Built a
 build. The entries below are in the detail a maintainer needs; the history before this file is in the git log.
 
 ## [Unreleased]
+
+## [0.21.0] - 2026-12-09
+
+A minor release, for two public names: `OWWorld.engine_name_fault` and `OWWorld.ENGINE_REFUSED_ON_WINDOWS`, Godot's
+own rule for the file names it cannot open on Windows. On Windows, `write_folder` now refuses such a world whole
+before its first write instead of leaving a half-written folder, and `read_folder` names the cause of a file it
+cannot open. A world handed one id twice in one type keeps the last body, written once; one id under two or more
+types is written under none, the write naming it. An agent client sends `X-OW-Agent` on propose, accept and review.
+The schema pin moves to `v0.34.1-dist.156` and folder exports stamp `format_version` 0.3.30. Parity with the
+TypeScript SDK 4.241.0.
 
 ### Changed
 
