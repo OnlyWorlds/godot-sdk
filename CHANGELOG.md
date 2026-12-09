@@ -16,6 +16,20 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Fixed
+
+- **A world handed one id twice in one type keeps the last body, written once** (folder spec §4, "one id handed to a
+  writer twice in one type", ruled for the next serial; its reason is §4.2's capture rule, where a walk of the API
+  meets an element a second time when it was written during the walk). Before, `OWWorld.write_folder` and `pack`
+  wrote two files for one id (`ann--dup1.json` and `bob--dup1.json`), and two such bodies with no name were refused
+  in case-collision words that misnamed the cause. Now `OWWorld.add_element` with an id the world already holds in
+  that type replaces the element held (moved to the end of `elements`; `get_element` serves the new one), so the
+  writer writes one file for the id, from the last body, and file names are made among the bodies left: a dropped
+  body takes no name (`aaaa-11111111` Bob, `bbbb-11111111` Bob, then `aaaa-11111111` Ann gives `ann--11111111.json`
+  and `bob--11111111.json`). When the element held was read from a file, the new body keeps that file, as an edit
+  would. One id in two types is still two elements. `OWFolderExport.export` already kept the last. The five shared
+  cases run from a copy in `tests/data/` until the serial that publishes them.
+
 ## [0.20.1] - 2026-12-09
 
 A patch release: no public API is added and nothing a game sends changes. The schema pin moves two serials, to
