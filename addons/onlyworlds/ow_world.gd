@@ -321,6 +321,10 @@ func add_element(e: OWElement) -> void:
 ## [code]..[/code]; or one whose [code]<id>.json[/code] the archive's name check refuses, such as U+007F, another
 ## character Windows refuses or a device name; in the TypeScript and Python packages' words), whatever its name. An
 ## empty id is the no-id refusal.
+##
+## Also one id held under two or more types when one of its elements is new or edited ([method _two_types_fault]): no
+## file is written for that id under any type, and the id is named (folder spec section 4). Within one type an id is
+## one element ([method add_element]).
 func write_refusal(only_edited := false) -> String:
 	if info.edited or not only_edited:
 		var id = info.get_value("id")
@@ -342,6 +346,9 @@ func write_refusal(only_edited := false) -> String:
 				why = _id_refusal(e)
 			if why != "":
 				return why
+	var two := _two_types_fault()
+	if two != "":
+		return two
 	var blockers := {}
 	var fresh := _new_paths(blockers)
 	for e in fresh:
@@ -356,6 +363,40 @@ func write_refusal(only_edited := false) -> String:
 			return "a new %s's two file names (%s, %s) are both held by files of this world, and a writer never writes over one: rename it" \
 				% [e.get_type(), short, full]
 	return ""
+
+## The refusal for one element id held under two or more types, or [code]""[/code] when there is none: an id given
+## under two types is two elements, and a writer cannot pick one, so it writes the id under none of them and names it
+## (folder spec section 4). Every element with an id counts, a read one too (its file is in the folder); an id all of whose
+## elements were read and left unedited is the reader's report, not this refusal, so a folder written back as read is
+## written as before. Of several such ids the lowest in code point order is named, with its types in code point order,
+## in the words of [OWFolderExport]'s refusal: [code]Element id dup1 was given under both character and location;
+## nothing was written.[/code] (three or more: [code]under character, location and pin[/code]).
+func _two_types_fault() -> String:
+	var types := {}     # id -> [type, ...]
+	var fresh := {}     # id -> true when a new or edited element holds it
+	for e in elements:
+		var id := e.id
+		if id == "":
+			continue
+		var type := String(e.get_type())
+		if not types.has(id):
+			types[id] = []
+		if not types[id].has(type):
+			types[id].append(type)
+		if e.edited or e.source_path == "":
+			fresh[id] = true
+	var named := ""
+	for id: String in types:
+		if types[id].size() > 1 and fresh.has(id) and (named == "" or id < named):   # String order is code point order
+			named = id
+	if named == "":
+		return ""
+	var under: Array = types[named].duplicate()
+	under.sort()
+	var words: String = ", ".join(PackedStringArray(under.slice(0, -1))) + " and " + String(under[-1])
+	if under.size() == 2:
+		words = "both " + words
+	return "Element id %s was given under %s; nothing was written." % [named, words]
 
 ## Why a new element cannot be written by its type, or [code]""[/code]. Its file goes in [code]elements/<type>/[/code], and
 ## a reader reads a type folder only when it is one of the 22 type slugs as written (folder spec section 4.8), so any
