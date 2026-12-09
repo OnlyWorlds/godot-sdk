@@ -34,6 +34,9 @@ extends RefCounted
 ##
 ## Not kept: Map images (the folder has their [code]image_url[/code]). Godot reads every JSON number as a double, so an
 ## integer past 2^53 in the world is written rounded, where the Python package writes every digit.
+##
+## [method export_file] writes the file an owner downloads from a world's page ([OWWorldExport]) as the same folder, by
+## the same rules, with the file's own provenance lines.
 
 ## The folder format version an export declares in world.json: the dist's folder check's [code]FORMAT_VERSION[/code].
 ## 0.3.26 (schema-dist serial 150) is the writers' naming rules: an id checked as [code]<id>.json[/code] whatever its
@@ -241,6 +244,77 @@ static func export(client: OWClient, folder: String, options: Dictionary = {}) -
 		if on_progress.is_valid():
 			on_progress.call(types[i], i + 1, types.size())
 
+	return _write(report, world, by_type, root)
+
+## The onlyworlds.com download ([OWWorldExport], the one file the [b]Export world[/b] button on a world's page gives)
+## at [param path] written as a world folder at [param folder]: the folder [method export] writes from the API, by the
+## same rules, so a game keeps the world it was handed offline in the standard's own form. Not awaited: it reads no
+## network. [param folder] is as [method export] takes it (absolute, [code]user://[/code] or [code]res://[/code]; must not
+## exist or be an empty directory; its parents are made).
+##
+## Each body is written as the file holds it, in the file's order, a known-of stub as [method known_of_for_disk] makes
+## it, and world.json is the file's world block through [method world_for_disk], so every key it carries rides along
+## (folder spec section 4.1). The file's maker is the folder's maker: the world block's [code]producer[/code],
+## [code]source[/code], [code]exported_as[/code] and [code]origin[/code] are written as the file gives them, and a file
+## with none gives a folder with none; this addon adds no line of its own (section 4.2).
+##
+## Refused, with nothing written: what [method OWWorldExport.read_file] refuses (its [member OWWorldExport.Result.message]
+## is the report's); and, since a folder is born whole or not at all, everything its [method OWWorldExport.Result.to_world]
+## would skip: an [code]elements[/code] that is not an object, a group that is not one of the 22 type words, a group
+## that is not a list, an entry that is not an object, a body with no id (a non-empty String). Then every refusal of
+## [method export]: one id under two types, an id that cannot be a file name, two names one once case is folded, an
+## occupied folder. Within a type a repeated id is one element, its last body at its last place (section 4), where
+## [method OWWorldExport.Result.to_world] serves the first.
+##
+## Not kept: Map images. The file carries none (only their [code]image_url[/code]), and this export fetches none.
+static func export_file(path: String, folder: String) -> Report:
+	var report := Report.new()
+	var root := _root_of(folder)
+	report.folder = root
+	if root == "" or root.get_base_dir() == root or root.get_base_dir() == "":
+		return _refuse(report, "'%s' has no parent directory to build the folder beside. Nothing was read." % folder)
+	var occupied := _occupied(root)
+	if occupied != "":
+		return _refuse(report, occupied + " Nothing was read.")
+
+	var read := OWWorldExport.read_file(path)
+	if not read.ok:
+		return _refuse(report, read.message + "; nothing was written.")
+	# Parsed again from the text the read checked: the bodies raw, in the file's order, never through to_world().
+	var doc: Dictionary = JSON.parse_string(read._text)
+	var where := read.source
+	var whole := ", and a folder is written whole or not at all; nothing was written."
+	var by_type := {}
+	if doc.has("elements"):
+		var groups: Variant = doc["elements"]
+		if not (groups is Dictionary):
+			return _refuse(report, "%s#elements: not an object%s" % [where, whole])
+		for key: String in groups:
+			var at := "%s#elements/%s" % [where, key]
+			if not OWTypes.SCRIPTS.has(key):
+				return _refuse(report, "%s: %s is not one of the standard's element types (the 22 type words, in lower case)%s" % [at, key, whole])
+			var list: Variant = groups[key]
+			if not (list is Array):
+				return _refuse(report, "%s: not a list%s" % [at, whole])
+			for i in list.size():
+				var body: Variant = list[i]
+				if not (body is Dictionary):
+					return _refuse(report, "%s/%d: not an object%s" % [at, i, whole])
+				var id: Variant = body.get("id")
+				if not (id is String and id != ""):
+					return _refuse(report, "%s/%d: no id (a non-empty String)%s" % [at, i, whole])
+				var type := OWWorld.declared_type(body, key)
+				if not by_type.has(type):
+					by_type[type] = []
+				by_type[type].append(body)
+	return _write(report, doc["world"], by_type, root)
+
+## The write half of an export, whatever the world was read from: [param by_type] (type to bodies, each type's in the
+## order read) settled, each id once, then built beside [param root] and moved into place. [param world] is the world
+## body as it will be carried (its provenance lines already set or left as given).
+static func _write(report: Report, world: Dictionary, by_type: Dictionary, root: String) -> Report:
+	var types := OWTypes.slugs()
+
 	# -- Settle what will be written, before any disk ------------------------------------------------------------------
 	var owner := {}
 	var elements := {}   # type -> (id -> body), each id once, a repeat keeping its last body at its last place
@@ -285,7 +359,7 @@ static func export(client: OWClient, folder: String, options: Dictionary = {}) -
 		_remove_tree(temp)
 		return _refuse(report, "could not write the world into %s (%s); nothing was left." % [temp, error_string(wrote)])
 	# Checked again: the folder may have been filled while the world was read.
-	occupied = _occupied(root)
+	var occupied := _occupied(root)
 	if occupied != "":
 		_remove_tree(temp)
 		return _refuse(report, occupied + " Nothing was written.")
