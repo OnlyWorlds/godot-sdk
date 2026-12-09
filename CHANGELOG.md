@@ -16,6 +16,17 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Fixed
+
+- **An agent client says so on propose, accept and review too.** With `agent: true` in the config, `propose`,
+  `accept_proposal` and `review_new_element` now send `X-OW-Agent`, which onlyworlds.com's API document declares on
+  them, so a proposal records the agent's door (`via`) instead of `api`, as an element write does. `X-OW-Client` goes
+  with them as before. `decline_proposal` and `withdraw_proposal` still send neither: the document declares neither
+  there. A client without `agent` sends what it sent before. (The TypeScript SDK's hide and unhide take the header
+  too; this addon has no hide or unhide.) The wire test now holds the other way too: every call the agent client
+  makes to an operation the document declares `X-OW-Agent` on carries it, read per operation from the document (it
+  failed on these three before the fix). Parity with the TypeScript SDK 4.240.3, its test vectors ported.
+
 ## [0.20.1] - 2026-12-09
 
 A patch release: no public API is added and nothing a game sends changes. The schema pin moves two serials, to

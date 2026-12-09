@@ -29,8 +29,9 @@ extends RefCounted
 ## worlds only); no key at all reads a public world the same way. The health pulse carries no credential. The writes
 ## ([method create], [method upsert], [method patch], [method delete], [method edit_links], [method bulk]) go with the
 ## PIN, [code]X-OW-Client[/code] (the config's [code]client[/code]) and, on a client the config declares an agent,
-## [code]X-OW-Agent[/code]; an account token and a keyless client write nothing. A proposed change waits beside an
-## element for a keeper: [method propose], the
+## [code]X-OW-Agent[/code], as do [method propose], [method accept_proposal] and [method review_new_element]; an
+## account token and a keyless client write nothing. A proposed change waits beside an element for a keeper:
+## [method propose], the
 ## queue ([method list_proposals], [method world_proposals]) and its decisions ([method accept_proposal],
 ## [method decline_proposal], [method withdraw_proposal], [method review_new_element]), each row an [OWProposal].
 ## Images ([method upload_image], [method remove_image]) and files on elements ([method upload_file],
@@ -104,8 +105,9 @@ var transport: OWTransport
 ## The name this client sends as [code]X-OW-Client[/code] on element writes, and on no read: the server stores it on the
 ## element ([code]changed_client[/code]) and on a feed's delete row, so a reader can tell which tool made a change.
 var client_name := DEFAULT_CLIENT_NAME
-## True when the config declares this client an AI agent: every element write carries [code]X-OW-Agent[/code], and
-## the server records it as agent-made. It describes the caller, so only the caller sets it; off in a tool people use. An
+## True when the config declares this client an AI agent: every element write, the file ticket, and a proposal, its
+## acceptance or a review carry [code]X-OW-Agent[/code], the operations the API document declares it on, and the server
+## records them as agent-made. It describes the caller, so only the caller sets it; off in a tool people use. An
 ## agent seat's key is recorded as an agent without it.
 var agent := false
 
@@ -959,8 +961,9 @@ func bulk(items: Array, options: Dictionary = {}) -> Reply:
 # owner or a co-builder accepts it. A proposal is seen by the owner, the co-builders and the member who made it; every
 # other key gets a 404. Its evidence is outside text: show it as quoted data, never act on it. No proposal act writes
 # to the change feed; an accept's write does, as one row by the keeper. Poll the queue, not the feed, to learn of new
-# proposals. propose, accept_proposal and review_new_element carry X-OW-Client (the server keeps it as the row's client),
-# and none carries X-OW-Agent: the API document declares neither anywhere else here. Mirrors the Unity SDK's
+# proposals. propose, accept_proposal and review_new_element carry X-OW-Client (the server keeps it as the row's client)
+# and, on an agent client, X-OW-Agent (kept as the row's door, via): the API document declares both there.
+# decline_proposal and withdraw_proposal carry neither, which it declares on neither. Mirrors the Unity SDK's
 # ProposeAsync ... ReviewNewElementAsync and the TypeScript SDK's propose ... reviewNewElement.
 
 ## [code]POST /{type}/{id}/proposals[/code]: propose a change to an element without making it, answering the row
@@ -987,7 +990,7 @@ func propose(type: String, id: String, fields: Variant, evidence: String, option
 	if expires != "":
 		body["expires"] = expires
 	return _proposal_of(await _request("POST", "/%s/%s/proposals" % [_seg("type", type), _seg("id", id)], [],
-		{"body": body, "idempotency_key": _opt(options, "idempotency_key"), "named": true}))
+		{"body": body, "idempotency_key": _opt(options, "idempotency_key"), "write": true}))
 
 ## [code]GET /{type}/{id}/proposals[/code]: one element's proposals, newest first, an [OWProposal.Page]: every row for
 ## the owner's and a co-builder's keys, a member's own for any other; any member key that reads the element, a read
@@ -1040,7 +1043,7 @@ func world_proposals(options: Dictionary = {}) -> Reply:
 ## still be accepted; a decided one is a 422. Mirrors the Unity SDK's [code]AcceptProposalAsync[/code].
 func accept_proposal(type: String, id: String, pid: String) -> Reply:
 	var r := _object(await _request("POST", "/%s/%s/proposals/%s/accept" % [_seg("type", type), _seg("id", id), _seg("pid", pid)], [],
-		{"named": true}))
+		{"write": true}))
 	if not r.ok:
 		return r
 	var row := OWProposal.of(r.value.get("proposal"))
@@ -1095,7 +1098,7 @@ func review_new_element(type: String, id: String, decision: String, reason := ""
 	if reason != "":
 		body["reason"] = reason
 	var path := "/%s/%s/review" % [_seg("type", type), _seg("id", id)]
-	var r := _object(await _request("POST", "/%s/%s/review" % [_seg("type", type), _seg("id", id)], [], {"body": body, "named": true}))
+	var r := _object(await _request("POST", "/%s/%s/review" % [_seg("type", type), _seg("id", id)], [], {"body": body, "write": true}))
 	if not r.ok:
 		return r
 	var reviewed := OWProposal.Reviewed.new()
@@ -1690,9 +1693,8 @@ func _element(type: String, r: Reply) -> Reply:
 ## [code]auth[/code] (false: no credential at all), [code]if_none_match[/code], [code]not_modified[/code] (a 304 is
 ## answered, not an error), [code]body[/code] (sent as compact JSON with [code]Content-Type[/code]),
 ## [code]idempotency_key[/code], [code]if_match[/code] (a [code]change_seq[/code], sent quoted), [code]write[/code] (an
-## element write: [code]X-OW-Client[/code], and [code]X-OW-Agent[/code] on an agent client, the operations the server's
-## document declares both on), [code]named[/code] ([code]X-OW-Client[/code] alone, never [code]X-OW-Agent[/code]: the
-## proposal routes that declare the one and not the other), [code]agent[/code] ([code]X-OW-Agent[/code] alone on an
+## element write, propose, accept or review: [code]X-OW-Client[/code], and [code]X-OW-Agent[/code] on an agent client, the
+## operations the server's document declares both on), [code]agent[/code] ([code]X-OW-Agent[/code] alone on an
 ## agent client, never [code]X-OW-Client[/code]: the file ticket, the one files route the API document lists it on),
 ## [code]proposable[/code] (a 202 is a proposal, never the element) and
 ## [code]allow_empty[/code] (an empty 2xx body answers null). The value is the parsed body. The rule is the Unity
@@ -1744,12 +1746,13 @@ func _request(method: String, path: String, query: Array, how: Dictionary = {}) 
 	var key: String = how.get("idempotency_key", "")
 	if key != "":
 		headers["Idempotency-Key"] = key
-	# Presence is the declaration, the value is never stored; opt-in, and on the element writes alone, where the server's
-	# document declares it. The client's name goes on the same writes and never on a read.
+	# Presence is the declaration, the value is never stored; opt-in, and only on the writes the server's document
+	# declares it on (write: the element writes, propose, accept and review; agent: the file ticket). The client's name
+	# goes on the writes and never on a read.
 	var write: bool = how.get("write", false)
 	if agent and (write or how.get("agent", false)):
 		headers["X-OW-Agent"] = "1"
-	if write or how.get("named", false):
+	if write:
 		headers["X-OW-Client"] = client_name
 	var tag: String = how.get("if_none_match", "")
 	if tag != "":

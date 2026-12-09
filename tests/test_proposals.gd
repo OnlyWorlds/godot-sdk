@@ -144,20 +144,34 @@ func test_propose_refuses_a_known_of_stub_or_no_fields_before_sending(t) -> void
 	_refused(t, await c.propose("location", EL, {"name": "H"}, "x", {"since": "x"}), fake, "unknown option", "an option")
 	t.done()
 
-func test_the_proposal_routes_send_no_agent_header_and_the_clients_own_name(t) -> void:
-	# keel's document lists X-OW-Client on propose, accept and review, and X-OW-Agent on none of them.
-	var fake = Fake.new()
-	var c := _make(fake, {"agent": true, "client": "atlas"})
-	fake.then(201, _proposed(_proposal()))
-	t.ok((await c.propose("location", EL, {"name": "H"}, "x")).ok, "propose")
-	fake.then(200, _json({"proposal": _proposal(), "element": _element()}))
-	t.ok((await c.accept_proposal("location", EL, PID)).ok, "accept")
-	fake.then(200, _json({"deleted": NEW_EL}))
-	t.ok((await c.review_new_element("character", NEW_EL, "decline")).ok, "review")
-	t.eq(fake.calls.size(), 3, "three requests")
-	for q in fake.calls:
-		t.ok(not q.headers.has("X-OW-Agent"), "%s: no agent header" % q.url)
-		t.eq(q.headers.get("X-OW-Client"), "atlas", "%s: the client's own name" % q.url)
+## The TypeScript SDK's vector (4.240.3, 1908a82): keel's document declares X-OW-Client and X-OW-Agent on propose,
+## accept and review (the row keeps the agent's door as via), and neither on decline or withdraw. So an agent client
+## sends X-OW-Agent on the three and not on the two, the client's own name goes on the three, and a client that is not
+## an agent sends X-OW-Agent nowhere.
+func test_an_agent_client_sends_the_agent_header_on_propose_accept_and_review_not_on_decline_or_withdraw(t) -> void:
+	for agent in [true, false]:
+		var fake = Fake.new()
+		var c := _make(fake, {"agent": agent, "client": "atlas"})
+		fake.then(201, _proposed(_proposal()))
+		t.ok((await c.propose("location", EL, {"name": "H"}, "x")).ok, "propose")
+		fake.then(200, _json({"proposal": _proposal(), "element": _element()}))
+		t.ok((await c.accept_proposal("location", EL, PID)).ok, "accept")
+		fake.then(200, _json({"deleted": NEW_EL}))
+		t.ok((await c.review_new_element("character", NEW_EL, "decline")).ok, "review")
+		fake.then(200, _proposed(_proposal()))
+		t.ok((await c.decline_proposal("location", EL, PID)).ok, "decline")
+		fake.then(204, "")
+		t.ok((await c.withdraw_proposal("location", EL, PID)).ok, "withdraw")
+		var sent: Array = fake.calls.map(func(q): return "%s %s %s %s" % [q.method, q.url.trim_prefix(BASE),
+			q.headers.get("X-OW-Agent", "-"), q.headers.get("X-OW-Client", "-")])
+		var mark := "1" if agent else "-"
+		t.eq(sent, [
+			"POST /location/%s/proposals %s atlas" % [EL, mark],
+			"POST /location/%s/proposals/%s/accept %s atlas" % [EL, PID, mark],
+			"POST /character/%s/review %s atlas" % [NEW_EL, mark],
+			"POST /location/%s/proposals/%s/decline - -" % [EL, PID],
+			"DELETE /location/%s/proposals/%s - -" % [EL, PID],
+		], "agent %s: X-OW-Agent and X-OW-Client per route" % agent)
 	t.done()
 
 # -- the lists ---------------------------------------------------------------------------------------------------------

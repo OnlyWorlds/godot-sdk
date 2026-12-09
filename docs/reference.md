@@ -146,7 +146,9 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   (the server's tag, exactly as sent, or null); pass it back as `if_none_match` and, while nothing in the list moved, the server
   answers 304 and the page is `unchanged` with no rows (`data` empty: read `unchanged` before the rows). The caller
   holds the tag; the client keeps none. `accept_proposal`, `decline_proposal(type, id, pid, reason)` and
-  `withdraw_proposal` decide or take back a row. The queue also lists every new element written as proposed (one
+  `withdraw_proposal` decide or take back a row. `propose`, `accept_proposal` and `review_new_element` send
+  `X-OW-Client` and, when the config says `agent: true`, `X-OW-Agent` (the row keeps the door as its `via`); a decline
+  and a withdrawal send neither, as the API document declares neither there. The queue also lists every new element written as proposed (one
   carrying `x_review_proposed`, `row.is_new_element()`), settled with `review_new_element(type, id,
   OWProposal.Reviewed.ACCEPT)` or `DECLINE` (which deletes it). To tell whether an element you hold was written as
   proposed, ask `OWLens.carries_proposed_mark(body)` of a raw body or `element.carries_proposed_mark()` of a typed
