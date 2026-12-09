@@ -18,6 +18,16 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Fixed
 
+- **On Windows, `OWWorld.write_folder` no longer leaves a half-written folder when Godot cannot make one of its
+  files.** Godot's own file access on Windows will not open a file whose name ends in a dot or a space, or whose stem
+  before its first dot is one of thirty device names, and ten of those (`com0`, `lpt0`, and `com` and `lpt` with `¹`,
+  `²` or `³`) are element ids a world may hold, which other engines write. Before, an element with id `com0` passed
+  `write_refusal`, the engine then refused its file, and `write_folder` returned `ERR_INVALID_PARAMETER` with
+  `world.json` and the files before it already on disk. Now `write_folder` checks every file against the engine's rule
+  before the first write and returns `ERR_INVALID_DATA`, nothing written, its error naming the file. The rule is
+  public as `OWWorld.engine_name_fault` and `OWWorld.ENGINE_REFUSED_ON_WINDOWS` (Godot 4.7's list); a test holds it
+  against the engine's own refusals. On other systems nothing changes. `OWFolderExport.export` already left nothing
+  behind.
 - **One id given to a world under two or more types is written under none of them, and the write names it**
   (folder spec §4, ruled for the next serial: those are two elements, since an element does not change its type, and a
   writer cannot pick one). Before, `OWWorld.write_folder` and `pack` wrote one file in each type folder

@@ -146,6 +146,30 @@ static func folder_fault(path: String) -> String:
 	names.append_array(DirAccess.get_directories_at(path))
 	return fixed_name_fault(names)
 
+## The names Godot's own file access on Windows will not open, for reading or for writing (Godot 4.7,
+## [code]FileAccessWindows::is_path_invalid[/code]): a file whose stem before its first dot, lowercased, is one of these.
+## Wider than the standard's twenty-two device names: com0, lpt0 and the superscript digits are allowed in a world
+## and written by other engines, and Godot on Windows cannot create them.
+const ENGINE_REFUSED_ON_WINDOWS := ["con", "prn", "aux", "nul",
+	"com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "com¹", "com²", "com³",
+	"lpt0", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9", "lpt¹", "lpt²", "lpt³"]
+
+## Why Godot on Windows could not make the file [param rel] (a path inside the world), by the engine's own rule, or
+## [code]""[/code]: its name ends in a dot or a space, or its stem is one of [constant ENGINE_REFUSED_ON_WINDOWS].
+## Only the file's own name is read, as the engine reads it. [method write_folder] asks it of every file on Windows,
+## before the first write.
+static func engine_name_fault(rel: String) -> String:
+	var file := rel.get_file()
+	var lower := file.to_lower()
+	if lower.ends_with(".") or lower.ends_with(" "):
+		return ("the file \"%s\" cannot be made by Godot on Windows: the engine refuses a file name that ends in a dot "
+			+ "or a space") % file
+	var dot := lower.find(".")
+	if ENGINE_REFUSED_ON_WINDOWS.has(lower if dot == -1 else lower.substr(0, dot)):
+		return ("the file \"%s\" cannot be made by Godot on Windows: the engine keeps its name for a device "
+			+ "(con, prn, aux, nul, com0 to com9, lpt0 to lpt9, and com and lpt with ¹, ² or ³)") % file
+	return ""
+
 ## Why writing [param rels] (paths inside the world) into the folder [param path] would put a file into a type folder
 ## that is held in another spelling, by the folder's own listing or by another of [param rels], or [code]""[/code]. Type
 ## folders are the second level under elements/ and spatial/, compared by OW-18's fold ([method OWUnicode.fold]); the
@@ -524,7 +548,9 @@ func to_files(only_edited := false) -> Dictionary:
 ## holds in another spelling ([code]elements/character/[/code] beside [code]elements/Character/[/code]): on such a disk
 ## the two are one folder, and a type folder is read as written, so the file would be read by no one (the error printed
 ## names both folders, [method type_folder_fault]). And when any file's resolved path would not lie inside the folder,
-## whatever made its name (the error printed names it).
+## whatever made its name (the error printed names it). On Windows, too, when Godot itself could not make one of the
+## files ([method engine_name_fault]: an element id such as [code]com0[/code] is allowed in a world, and the engine
+## keeps the name for a device), so a refusal never leaves a half-written folder.
 func write_folder(path: String, only_edited := false) -> Error:
 	if write_refusal(only_edited) != "":
 		return ERR_INVALID_DATA
@@ -545,6 +571,14 @@ func write_folder(path: String, only_edited := false) -> Error:
 			push_error("OnlyWorlds: nothing written to the world folder %s: the file %s would not lie inside it"
 				% [path, OWJson.quote(rel)])
 			return ERR_INVALID_DATA
+	# The engine's own refusals, before the first write: Godot on Windows cannot open some names the standard allows,
+	# and a refusal met halfway would leave a half-written folder.
+	if OS.get_name() == "Windows":
+		for rel: String in files:
+			why = engine_name_fault(rel)
+			if why != "":
+				push_error("OnlyWorlds: nothing written to the world folder %s: %s" % [path, why])
+				return ERR_INVALID_DATA
 	for rel: String in files:
 		var full := path + "/" + rel
 		var err := DirAccess.make_dir_recursive_absolute(full.get_base_dir())
