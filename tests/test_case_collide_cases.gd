@@ -97,8 +97,8 @@ func get_cases() -> Array:
 func test_the_cases_file_is_the_dists(t) -> void:
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))["files"]
 	t.eq(FileAccess.get_sha256(CASES), manifest["fixtures/folder-writer/case-collide.cases.json"], "the cases' bytes are the dist's")
-	t.eq(_fixture()["refused"].size(), 16, "the refused cases' count")
-	t.eq(_fixture()["written"].size(), 10, "the written cases' count")
+	t.eq(_fixture()["refused"].size(), 21, "the refused cases' count")
+	t.eq(_fixture()["written"].size(), 12, "the written cases' count")
 	t.done()
 
 func _refused(t, c: Dictionary) -> void:   # bound arguments come after the call's

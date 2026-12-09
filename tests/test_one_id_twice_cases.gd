@@ -6,15 +6,13 @@ extends RefCounted
 ## listed, since the order decides the answer, then run through OWWorld.write_refusal, write_folder and get_element,
 ## and through OWFolderExport.export with the bodies served in that order.
 ##
-## The cases are a copy of schema-dist's codegen/fixtures/folder-writer/one-id-twice.cases.json, written for serial 156
-## and not yet in the vendored tree: tests/data/one-id-twice.cases.json, sha256
-## 3d1b6af84ca0314dedf217a0ef70126f1310789248967ee263c26529eaff4f98. The serial's repin points CASES at
-## res://codegen/schema-dist/fixtures/folder-writer/one-id-twice.cases.json, holds it to the MANIFEST and drops the copy.
+## The cases are schema-dist's (codegen/schema-dist/fixtures/folder-writer/one-id-twice.cases.json, serial 156 on, held
+## to the vendored MANIFEST.json; the same bytes as the TypeScript SDK's and the Python package's).
 
 const P = preload("res://tests/paths.gd")
 
-const CASES := "res://tests/data/one-id-twice.cases.json"
-const SHA256 := "3d1b6af84ca0314dedf217a0ef70126f1310789248967ee263c26529eaff4f98"
+const CASES := "res://codegen/schema-dist/fixtures/folder-writer/one-id-twice.cases.json"
+const MANIFEST := "res://codegen/schema-dist/MANIFEST.json"
 const WORLD := "{\"id\": \"w-1\", \"name\": \"W\"}"
 const EMPTY_PAGE := "{\"data\":[],\"has_more\":false,\"next_cursor\":null}"
 
@@ -123,8 +121,9 @@ func get_cases() -> Array:
 		out.append(["one id twice cases: %s is written" % _label(c), _written.bind(c)])
 	return out
 
-func test_the_cases_file_is_the_copy_named(t) -> void:
-	t.eq(FileAccess.get_sha256(CASES), SHA256, "the cases' bytes are the copy this file names")
+func test_the_cases_file_is_the_dists(t) -> void:
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))["files"]
+	t.eq(FileAccess.get_sha256(CASES), manifest["fixtures/folder-writer/one-id-twice.cases.json"], "the cases' bytes are the dist's")
 	t.eq(_fixture()["refused"].size(), 3, "the refused cases' count")
 	t.eq(_fixture()["written"].size(), 5, "the written cases' count")
 	t.done()

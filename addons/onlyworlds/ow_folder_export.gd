@@ -42,9 +42,14 @@ extends RefCounted
 ## check refuses a name that is not well-formed Unicode, so an id holding half of a surrogate pair is not written (no
 ## Godot String can hold one); it changes no writer's bytes. 0.3.29 (serial 155) says an element's file may keep
 ## [code]left_out_seal[/code], the key a tool sends back with a write, byte for byte with that copy's values; the reader,
-## the writer and the export keep it as they keep any key, so it changes no writer's bytes. Held to the vendored folder
+## the writer and the export keep it as they keep any key, so it changes no writer's bytes. 0.3.30 (serial 156) says a
+## world file's name check refuses the 22 device names and no other ([code]com0[/code], [code]lpt0[/code] and a
+## superscript digit pass), that an id given twice in one type is one element, as it was last given, that an id given
+## under two or more types is written under none of them, and that of three or more still one name once folded the first
+## two by code point are named; the writer already did all four, so it changes no writer's bytes (on Windows Godot's own
+## file access still cannot make some of those names: [method OWWorld.engine_name_fault]). Held to the vendored folder
 ## check's by a test.
-const FORMAT_VERSION := "0.3.29"
+const FORMAT_VERSION := "0.3.30"
 ## The name this addon's releases publish under ([code]onlyworlds-godot-X.Y.Z.zip[/code]): the [code]tool[/code] of
 ## the [code]producer[/code] line.
 const PRODUCER_TOOL := "onlyworlds-godot"
