@@ -106,3 +106,26 @@ func test_an_edited_write_leaves_the_folder_as_it_was(t) -> void:
 	t.eq(FileAccess.get_file_as_bytes(root + "/w/world.json"), before, "world.json as it was")
 	P.remove_tree(root)
 	t.done()
+
+## A folder another engine wrote with an element file Godot on Windows cannot open: read without it, the errors line
+## naming the engine's refusal (before, it read as an empty file that is not JSON). Elsewhere the file is read.
+func test_read_folder_names_the_engine_s_refusal(t) -> void:
+	var root := _root()
+	t.eq(_world(["a1", "b2"]).write_folder(root + "/w"), OK, "the folder first")
+	var dir := root + "/w/elements/character"
+	if DirAccess.rename_absolute(dir + "/b2.json", dir + "/com0.json") != OK:
+		P.remove_tree(root)
+		t.skip("this system would not rename a file to com0.json")
+		return
+	var w := OWWorld.read_folder(root + "/w")
+	var ids := []
+	for e in w.elements:
+		ids.append(e.id)
+	if OS.get_name() == "Windows":
+		t.eq(ids, ["a1"], "read without the file the engine cannot open")
+		t.eq(Array(w.errors), ["elements/character/com0.json: not read: " + OWWorld.engine_name_fault("com0.json")],
+			"the errors line names the engine's refusal")
+	else:
+		t.eq(ids.size(), 2, "both read where the engine can open them")
+	P.remove_tree(root)
+	t.done()

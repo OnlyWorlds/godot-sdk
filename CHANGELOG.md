@@ -26,8 +26,9 @@ build. The entries below are in the detail a maintainer needs; the history befor
   `world.json` and the files before it already on disk. Now `write_folder` checks every file against the engine's rule
   before the first write and returns `ERR_INVALID_DATA`, nothing written, its error naming the file. The rule is
   public as `OWWorld.engine_name_fault` and `OWWorld.ENGINE_REFUSED_ON_WINDOWS` (Godot 4.7's list); a test holds it
-  against the engine's own refusals. On other systems nothing changes. `OWFolderExport.export` already left nothing
-  behind.
+  against the engine's own refusals. `OWWorld.read_folder` on Windows skips such a file with the same reason in
+  `errors` (before, the engine's refusal read as an empty file, and the line said `not JSON`). On other systems
+  nothing changes. `OWFolderExport.export` already left nothing behind.
 - **One id given to a world under two or more types is written under none of them, and the write names it**
   (folder spec §4, ruled for the next serial: those are two elements, since an element does not change its type, and a
   writer cannot pick one). Before, `OWWorld.write_folder` and `pack` wrote one file in each type folder

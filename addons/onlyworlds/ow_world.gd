@@ -78,6 +78,12 @@ static func read_folder(path: String) -> OWWorld:
 				if name.begins_with(".") or not name.to_lower().ends_with(".json"):
 					continue
 				var rel: String = top + "/" + type + "/" + name
+				# Godot on Windows cannot open some names another engine writes: skipped with the engine's reason,
+				# not as an empty file that is not JSON.
+				var cannot := engine_name_fault(rel) if OS.get_name() == "Windows" else ""
+				if cannot != "":
+					w.errors.append("%s: not read: %s" % [rel, cannot])
+					continue
 				w._add_file(rel, type, name, FileAccess.get_file_as_bytes(path + "/" + rel), json)
 	return w
 
@@ -154,19 +160,20 @@ const ENGINE_REFUSED_ON_WINDOWS := ["con", "prn", "aux", "nul",
 	"com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "com¹", "com²", "com³",
 	"lpt0", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9", "lpt¹", "lpt²", "lpt³"]
 
-## Why Godot on Windows could not make the file [param rel] (a path inside the world), by the engine's own rule, or
-## [code]""[/code]: its name ends in a dot or a space, or its stem is one of [constant ENGINE_REFUSED_ON_WINDOWS].
-## Only the file's own name is read, as the engine reads it. [method write_folder] asks it of every file on Windows,
-## before the first write.
+## Why Godot on Windows could not open the file [param rel] (a path inside the world), to read or to write, by the
+## engine's own rule, or [code]""[/code]: its name ends in a dot or a space, or its stem is one of
+## [constant ENGINE_REFUSED_ON_WINDOWS]. Only the file's own name is read, as the engine reads it. On Windows,
+## [method write_folder] asks it of every file before the first write, and [method read_folder] of every element file,
+## naming the cause in [member errors].
 static func engine_name_fault(rel: String) -> String:
 	var file := rel.get_file()
 	var lower := file.to_lower()
 	if lower.ends_with(".") or lower.ends_with(" "):
-		return ("the file \"%s\" cannot be made by Godot on Windows: the engine refuses a file name that ends in a dot "
-			+ "or a space") % file
+		return ("Godot on Windows cannot open the file \"%s\": the engine refuses a file name that ends in a dot or a "
+			+ "space") % file
 	var dot := lower.find(".")
 	if ENGINE_REFUSED_ON_WINDOWS.has(lower if dot == -1 else lower.substr(0, dot)):
-		return ("the file \"%s\" cannot be made by Godot on Windows: the engine keeps its name for a device "
+		return ("Godot on Windows cannot open the file \"%s\": the engine keeps its name for a device "
 			+ "(con, prn, aux, nul, com0 to com9, lpt0 to lpt9, and com and lpt with ¹, ² or ³)") % file
 	return ""
 
