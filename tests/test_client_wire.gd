@@ -211,7 +211,8 @@ func _record() -> Array:
 static func _keel_path(url: String) -> String:
 	return "/api/v2" + url.get_slice("?", 0).trim_prefix(BASE).trim_suffix("/")
 
-## [operation, why]: the operation keel serves for this request, or null and why not.
+## [operation, why, document path]: the operation keel serves for this request, or null and why not; the document's
+## path the request reaches, or "".
 func _find(request) -> Array:
 	var path := _keel_path(request.url)
 	for key: String in _doc()["paths"]:
@@ -219,8 +220,8 @@ func _find(request) -> Array:
 		if re.search(path) == null:
 			continue
 		var op = _doc()["paths"][key].get(request.method)
-		return [op, "" if op != null else "keel serves %s but not %s there" % [key, request.method]]
-	return [null, "keel serves no path matching %s" % path]
+		return [op, "" if op != null else "keel serves %s but not %s there" % [key, request.method], key]
+	return [null, "keel serves no path matching %s" % path, ""]
 
 ## A document path as a pattern: {name} matches one segment, everything else is literal.
 static func _escape(key: String) -> String:
@@ -273,6 +274,37 @@ func test_every_header_is_one_keel_declares(t) -> void:
 			var n := name.to_lower()
 			t.ok(auth.has(n) or declared.has(n) or UNDECLARABLE.any(func(u): return u.to_lower() == n),
 				"%s %s: header '%s' is not one keel declares there" % [call.method, call.url, name])
+	t.done()
+
+## The other way from the check above (the TypeScript SDK's wire check, 058a95a): every request the agent client sends
+## to an operation keel's document declares X-OW-Agent on carries it, read per operation from the document, so a hand
+## list of the writes cannot miss one. Propose, accept and review went without it after keel declared it there
+## (2026-12-05). An operation that declares none must not gain it: the check above holds that. The agent client is the
+## recording's one with the key ow_w_seat.
+func test_an_agent_client_sends_x_ow_agent_wherever_keel_declares_it(t) -> void:
+	var held := {}
+	var missed := {}
+	for call in await _record():
+		if call.headers.get("API-Key") != "ow_w_seat":
+			continue
+		var found := _find(call)
+		if found[0] == null or not found[0]["header"].any(func(h): return h.to_lower() == "x-ow-agent"):
+			continue
+		var operation := "%s %s" % [call.method, found[2]]
+		if call.headers.keys().any(func(h): return h.to_lower() == "x-ow-agent"):
+			held[operation] = true
+		else:
+			missed[operation] = true
+	for operation: String in missed:
+		t.fail("%s: keel declares X-OW-Agent there, and an agent client did not send it" % operation)
+	# The check must have held something: the agent client reached operations keel declares the header on, the three of
+	# them this addon has (it has no hide or unhide) among them.
+	for operation in ["POST /api/v2/{type}/{id}/proposals", "POST /api/v2/{type}/{id}/proposals/{pid}/accept",
+			"POST /api/v2/{type}/{id}/review"]:
+		t.ok(held.has(operation.replace("{type}", "character")), "%s on the agent client is judged" % operation)
+	var names := held.keys()
+	names.sort()
+	t.eq(held.size(), 10, "the operations keel declares X-OW-Agent on that the agent client reaches: %s" % ", ".join(names))
 	t.done()
 
 func test_no_read_sends_a_body_and_every_write_body_is_a_json_object(t) -> void:
