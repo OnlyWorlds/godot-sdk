@@ -278,11 +278,23 @@ func of_type(type: String) -> Array[OWElement]:
 ## §3.2: the slug is [method OWUnicode.file_slug] of its name; a name with no slug gives [code]<full id>.json[/code]), or
 ## with its full id in place of the tail when that path is held by a file of this world or by another new element (see
 ## [method to_files]). An element the world read keeps the file it was read from.
+##
+## An id the world already holds in the same type is one element, and its last body is the one kept (folder spec §4):
+## [param e] takes the held element's place in [member elements], moved to the end, and [method get_element] serves it.
+## So a world handed one id twice writes one file for it, from the last body, and its names are made among the bodies
+## left: a body dropped takes no name. When the element held was read from a file, [param e] keeps that file, as an
+## edit of the element would.
 func add_element(e: OWElement) -> void:
 	e.edited = true
-	elements.append(e)
 	if e.id != "":
+		var held: OWElement = _by_id.get(e.id)
+		if held != null and held.get_type() == e.get_type():
+			if held != e and held.source_path != "":
+				e.source_path = held.source_path
+				e.source_bytes = held.source_bytes
+			elements.erase(held)   # a scan only when the id is held
 		_by_id[e.id] = e
+	elements.append(e)
 
 ## Why [method write_folder] and [method pack] would refuse to write this world, or [code]""[/code] when they would
 ## not: a world.json to be written whose id is no non-empty String, or a new or edited element with no id (a non-empty
