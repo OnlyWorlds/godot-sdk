@@ -435,8 +435,10 @@ func is_pin_required() -> bool:
 	return status == 409 and code == "pin_required"
 
 ## A contributor's key changed an element someone else made (403 [code]not_author[/code]): the file ticket's refusal
-## among others. Retrying will not help; owners and co-builders never see it. Mirrors the TypeScript SDK's
-## [code]isNotAuthor[/code].
+## among others. Retrying will not help: the element is not theirs, unless it is the Character they play and the
+## owner gave them the right to change it ([code]may_change_character[/code] on [method OWClient.me]'s body); that
+## right never covers its delete, which answers this same 403 ("You can change this Character, never delete it.").
+## Owners and co-builders never see it. Mirrors the TypeScript SDK's [code]isNotAuthor[/code].
 func is_not_author() -> bool:
 	return status == 403 and code == "not_author"
 

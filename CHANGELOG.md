@@ -18,6 +18,9 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Changed
 
+- `OWApiError.is_not_author()`'s doc names the one exception onlyworlds.com now makes: a contributor whose owner
+  gave them the right may change the Character they play (`may_change_character` on `OWClient.me()`'s body), never
+  delete it, and that delete answers this same 403. Parity with the TypeScript SDK 4.245.0.
 - **Schema pin to serial 157** (`v0.34.1-dist.157`): prose only. The standard's README now says onlyworlds.com serves
   `left_out_seal`, and its report profile no longer says a keeper may move an element's maker. No schema file moved;
   the generated files changed in their serial stamp only. A body this addon read keeps its seal through a whole write
