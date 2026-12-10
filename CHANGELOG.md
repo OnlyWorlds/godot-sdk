@@ -16,6 +16,13 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **Schema pin to serial 157** (`v0.34.1-dist.157`): prose only. The standard's README now says onlyworlds.com serves
+  `left_out_seal`, and its report profile no longer says a keeper may move an element's maker. No schema file moved;
+  the generated files changed in their serial stamp only. A body this addon read keeps its seal through a whole write
+  (`upsert`), a folder and an export as before; a `patch` you build carries it only if you put it in.
+
 ## [0.22.0] - 2026-12-09
 
 A minor release, for one public call: `OWFolderExport.export_file`, which writes the file an owner downloads from a
