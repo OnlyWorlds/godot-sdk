@@ -33,9 +33,26 @@ func to_dict() -> Dictionary:
 func mark_edited() -> void:
 	edited = true
 
-## A key's raw value, or [param default] when it is absent.
+## A key's raw value, or [param default] when it is absent. An extension key ([code]x_[/code], [code]atlas_[/code],
+## [code]shadow_[/code], matched as written) that holds [code]null[/code] reads as the key left out, so it gives
+## [param default] too (schema-dist's rule [code]extension-null-is-unset[/code]); the element still holds the
+## [code]null[/code], and a write sends it back as read. Only [code]null[/code] reads so: an empty string, list or
+## Dictionary is a value. [method to_dict] is the data as held, the [code]null[/code] in it.
 func get_value(key: String, default: Variant = null) -> Variant:
-	return _data.get(key, default)
+	var v: Variant = _data.get(key, default)
+	if v == null and _data.has(key) and _is_extension_key(key):
+		return default
+	return v
+
+## The prefixes that make a key an extension: OWElement.EXTENSION_PREFIXES, generated from server_fields.json. Typed
+## here, not read from OWElement, for the reason [method carries_proposed_mark] gives; the tests hold the two equal.
+const _EXTENSION_PREFIXES := ["x_", "atlas_", "shadow_"]
+
+static func _is_extension_key(key: String) -> bool:
+	for prefix: String in _EXTENSION_PREFIXES:
+		if key.begins_with(prefix):
+			return true
+	return false
 
 ## True when this element was written as proposed: its [code]x_review_proposed[/code] is an object with a key in it,
 ## not yet settled by a keeper ([method OWLens.carries_proposed_mark], the rule of the review queue and of a reader that

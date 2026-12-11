@@ -16,6 +16,20 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **Schema pin to serial 158** (`v0.34.1-dist.158`) and folder exports stamp `format_version` 0.3.31. The standard
+  now rules that an extension key holding `null` reads as the key left out (a reader reads the two alike; a writer may
+  keep the `null` or leave the key out), and lists `date_labels`, a key the platform's MCP server adds to a body it
+  serves, as derived: not a field of the world, never sent in a write. No schema file moved; the generated files
+  changed in their serial stamp only, and `OWTypes.is_own_field` already left `date_labels` out.
+- **`get_value(key, default)` reads an extension key that holds `null` as the key left out**, so it gives `default`
+  for `"x_mood": null` as it does for no `x_mood`, as the standard's new rule asks. With no default given the answer
+  is `null` either way, as before. The element still holds the key: `to_dict()` is the data as held, and a write (an
+  unedited element's bytes, an edited one's section 5 form, an `upsert`) sends it back as it was read. Only `null`
+  reads so: an extension key holding `""`, `[]` or `{}` gives that value, and a key without an extension prefix gives
+  what it holds. A test replays the standard's cases (`null-extension-key.cases.json`).
+
 ## [0.22.1] - 2026-12-10
 
 A patch release: no call added or changed. `is_not_author()`'s doc names the right onlyworlds.com now gives a
