@@ -16,6 +16,14 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **Schema pin to serial 158** (`v0.34.1-dist.158`) and folder exports stamp `format_version` 0.3.31. The standard
+  now rules that an extension key holding `null` reads as the key left out (a reader reads the two alike; a writer may
+  keep the `null` or leave the key out), and lists `date_labels`, a key the platform's MCP server adds to a body it
+  serves, as derived: not a field of the world, never sent in a write. No schema file moved; the generated files
+  changed in their serial stamp only, and `OWTypes.is_own_field` already left `date_labels` out.
+
 ## [0.22.1] - 2026-12-10
 
 A patch release: no call added or changed. `is_not_author()`'s doc names the right onlyworlds.com now gives a

@@ -50,9 +50,11 @@ extends RefCounted
 ## superscript digit pass), that an id given twice in one type is one element, as it was last given, that an id given
 ## under two or more types is written under none of them, and that of three or more still one name once folded the first
 ## two by code point are named; the writer already did all four, so it changes no writer's bytes (on Windows Godot's own
-## file access still cannot make some of those names: [method OWWorld.engine_name_fault]). Held to the vendored folder
-## check's by a test.
-const FORMAT_VERSION := "0.3.30"
+## file access still cannot make some of those names: [method OWWorld.engine_name_fault]). 0.3.31 (serial 158) says an
+## extension key that holds [code]null[/code] reads as the key left out, and that a file may keep
+## [code]date_labels[/code], a key a door derives, as served; the writer and the export keep both as they keep any key,
+## so it changes no writer's bytes. Held to the vendored folder check's by a test.
+const FORMAT_VERSION := "0.3.31"
 ## The name this addon's releases publish under ([code]onlyworlds-godot-X.Y.Z.zip[/code]): the [code]tool[/code] of
 ## the [code]producer[/code] line.
 const PRODUCER_TOOL := "onlyworlds-godot"
