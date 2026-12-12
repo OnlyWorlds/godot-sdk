@@ -16,6 +16,12 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **Schema pin to serial 159** (`v0.34.1-dist.159`). The standard adds a presentation file, `phrases.json`: a short
+  phrase for each end of a link field, for a tool that draws links as lines. This addon does not read it. No schema
+  file moved; the generated files changed in their serial stamp only.
+
 ## [0.22.2] - 2026-12-11
 
 A patch release: no call added. `get_value` reads an extension key that holds `null` as the key left out, as the
