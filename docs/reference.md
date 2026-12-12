@@ -186,7 +186,9 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   `timeout_sec`, `port`, `open_url`, `transport`, `base_url`; it always signs in on the games' entry. Under it, `OWSignIn.begin(client_id, redirect_uri, {"scope": ...})` (sends nothing) and
   `OWSignIn.complete(begun, url)` (one exchange) take any registered return address; `pkce_challenge` and `base64url`
   are its PKCE. The token's two account routes: `client.list_account_worlds()` (rows as served; a sign-in's token is
-  shown no keys) and `client.revoke_account_token(token_id)` (sign-out). `OWApiError.needs_sign_in()` is a 401
+  shown no keys) and `client.revoke_account_token(token_id)` (sign-out). `client.create_account_world(name, options)`
+  makes a new world on the account (`pin`, `key_name`, `source`, `producer`, each sent only when given) and answers its
+  write key once, in `key`; it takes an account token made on the account page, and a sign-in's token is answered 403. `OWApiError.needs_sign_in()` is a 401
   `key_revoked` or `invalid_credentials`: the token is over, offer the sign-in again. The README's "Sign in with
   OnlyWorlds" says what a game shows and keeps.
 - **Images and files**: an upload is two steps, a short-lived single-use ticket from the API (a write key and its

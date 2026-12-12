@@ -88,6 +88,7 @@ const _GET_KEYS := ["expand", "fields", "view_as"]
 const _BACKLINKS_KEYS := ["source_type", "field", "fields", "limit", "cursor", "view_as"]
 const _CHANGES_KEYS := ["since", "after"]
 const _CREATE_KEYS := ["idempotency_key"]
+const _CREATE_WORLD_KEYS := ["pin", "key_name", "source", "producer"]
 const _IF_MATCH_KEYS := ["if_match"]
 const _EDIT_KEYS := ["add", "remove"]
 const _BULK_KEYS := ["atomic", "idempotency_key", "create_only"]
@@ -569,6 +570,48 @@ func revoke_account_token(token_id: String) -> Reply:
 	if r.ok:
 		r.value = null
 	return r
+
+## [code]POST /account/worlds[/code]: make a new world on the account, with its one write key: a "new campaign" on a
+## player's own account. Answers 201 with the world's row as [method list_account_worlds] lists it (a Dictionary as
+## served: [code]id[/code], [code]name[/code], [code]role[/code] [code]owner[/code], [code]public_read[/code] false,
+## [code]keys[/code] by name and last four) and the full [code]ow_w_[/code] write key in [code]key[/code], shown in this
+## answer only: keep it, it is never shown again. Write to the world with
+## [code]OWClient.new({"api_key": reply.value["key"], "api_pin": pin})[/code].
+## [br][br]
+## [param name] is the world's name, 1 to 255 characters, not blank (the server trims it). [param options], each
+## optional and sent only when given, as given ([code]null[/code] too), in the server's spelling:
+## [code]pin[/code] (the account PIN, 4 digits, a String or an int): an account with no PIN yet must send one
+## (1000-9999), which becomes the account PIN and the write wall on every world of the account, else a 422 whose
+## [member OWApiError.param] is [code]pin[/code] and nothing made; an account with a PIN may send it to have it checked
+## first (a wrong one is a 401 with [code]param[/code] [code]pin[/code], nothing made, counted toward the PIN's lockout),
+## or leave it out. So a game that holds the player's PIN can always send it. [code]key_name[/code] (a String, 1 to 80
+## characters once trimmed: the write key's name in the player's key list on onlyworlds.com; null or left out, no name).
+## [code]source[/code] and [code]producer[/code] (each a Dictionary or null: the folder format's provenance lines, from a
+## tool that makes the world from a folder; kept on the world and served by [method get_world] under
+## [code]origin[/code]). The name and the key's name are the server's to judge: a bad one is its 422 naming it.
+## [br][br]
+## An account token only ([code]ow_a_[/code]) that reaches the whole account: one the player made on their account page
+## on onlyworlds.com. A token from Sign in with OnlyWorlds ([OWSignIn]) reads worlds only, and the server answers it
+## 403 [code]permission_error[/code], nothing made. Sent as its Bearer, never with the PIN header or
+## [code]world=[/code], and without [code]X-OW-Agent[/code], [code]X-OW-Client[/code] or an [code]Idempotency-Key[/code]: if the answer is lost,
+## the world is on [method list_account_worlds] without its key. Refused, nothing sent: any other key, an unknown
+## option, an option of the wrong kind, a [code]source[/code] or [code]producer[/code] JSON cannot carry. Mirrors the
+## TypeScript SDK's [code]createAccountWorld[/code] and the Unity SDK's [code]CreateAccountWorldAsync[/code].
+func create_account_world(name: String, options: Dictionary = {}) -> Reply:
+	var why := _account_only("create_account_world")
+	if why == "":
+		why = _check(options, _CREATE_WORLD_KEYS, "create_account_world")
+	if why != "":
+		return _refused(why)
+	var body := {"name": name}
+	for k: String in _CREATE_WORLD_KEYS:   # the server's order, only the keys given
+		if options.has(k):
+			body[k] = options[k]
+	var faults := []
+	var sent = _copy_body(body, [], "", faults)
+	if not faults.is_empty():
+		return _refused(faults[0] if faults[0] == _BODY_TOO_DEEP else "create_account_world: %s. Nothing was sent." % faults[0])
+	return _object(await _request("POST", "/account/worlds", [], {"body": sent}))
 
 ## "" when this client holds an account token; else the refusal, saying so.
 func _account_only(call: String) -> String:
@@ -2172,6 +2215,14 @@ static func _check(options: Dictionary, keys: Array, call: String) -> String:
 			"atomic", "create_only", "compact", "write", "element_write", "proposable", "world_read", "auth":
 				if not (v is bool):
 					return "%s: %s is a bool; got %s. Nothing was sent." % [call, k, type_string(typeof(v))]
+			"pin":
+				# The account PIN: its digits as a String, or a whole number (as JSON reads one); the server checks the rest.
+				var digits: bool = v is String or v is int or (v is float and v == floorf(v) and absf(v) < 9007199254740992.0)
+				if not digits:
+					return "%s: pin is the account PIN, a String or a whole number; got %s. Nothing was sent." % [call, var_to_str(v)]
+			"source", "producer":
+				if not (v is Dictionary):
+					return "%s: %s is a Dictionary (or null); got %s. Nothing was sent." % [call, k, type_string(typeof(v))]
 			"filter":
 				if not (v is Dictionary):
 					return "%s: filter is a Dictionary of field name to id; got %s. Nothing was sent." % [call, type_string(typeof(v))]

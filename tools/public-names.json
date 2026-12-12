@@ -379,6 +379,7 @@
   "OWClient.changes_head": {},
   "OWClient.client_name": {},
   "OWClient.create": {},
+  "OWClient.create_account_world": {},
   "OWClient.create_file_ticket": {},
   "OWClient.create_media_ticket": {},
   "OWClient.create_removal_ticket": {},

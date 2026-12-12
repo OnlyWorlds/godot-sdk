@@ -29,6 +29,13 @@ build. The entries below are in the detail a maintainer needs; the history befor
   `is_owner_only()` names. The caller's Dictionary is copied, never changed; an account token, a keyless client and
   a body JSON cannot carry are refused, nothing sent. Follows the TypeScript SDK's `patchWorld` and the Unity SDK's
   `PatchWorldAsync`.
+- **A new world on a player's account, `OWClient.create_account_world(name, options)`.** `POST /account/worlds` on an
+  account token, with the name and only the options given (`pin`, `key_name`, `source`, `producer`), answering the
+  world's row and its full write key, shown in this answer only, as a Dictionary. An account with no PIN yet must send
+  one, and is otherwise answered a 422 whose `param` is `pin`, with nothing made. It needs an account token made on the
+  account page: a token from Sign in with OnlyWorlds reads worlds only, and the server answers it 403. Any other key,
+  an unknown option or one of the wrong kind is refused, nothing sent. Follows the TypeScript SDK's
+  `createAccountWorld` and the Unity SDK's `CreateAccountWorldAsync`.
 
 ## [0.24.0] - 2026-12-12
 

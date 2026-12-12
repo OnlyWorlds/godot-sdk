@@ -217,6 +217,9 @@ func _record() -> Array:
 		await _files(c)   # refused, nothing sent: files and images need a world key
 		await c.keep_my_place("c")   # refused, nothing sent: an account token keeps no place, and no key has none
 		await c.patch_world({"name": "W"})   # refused, nothing sent: the world's settings take a world key
+		# A new world on the account, every option given: the account token's; the keyless client's is refused.
+		await c.create_account_world("W", {"pin": "4821", "key_name": "k", "source": {"server": "s", "world": "w0", "at": "t"},
+			"producer": {"tool": "my-game", "version": "1", "input": "folder"}})
 	# Joining is keyless, so it is not on the client; the same transport records it. The redeem passes every option. A
 	# person's join goes on an account token.
 	fake.body = "{}"
@@ -383,17 +386,18 @@ func test_every_body_key_is_one_keel_declares(t) -> void:
 			t.eq(_undeclared(item["element"], _declared_body(create)), [],
 				"%s: a %s item's element, every key one POST /%s/ declares" % [label, item["type"], item["type"]])
 			checked += 1
-	t.eq(checked, 4 * (7 + 2 + 4 + 4 + 1) + 3, ("six bodies and the world's settings, two bulk items, four proposal bodies, "
-		+ "four files and images bodies and the kept place's move on each world key, and the three joins"))
+	t.eq(checked, 4 * (7 + 2 + 4 + 4 + 1) + 4, ("six bodies and the world's settings, two bulk items, four proposal bodies, "
+		+ "four files and images bodies and the kept place's move on each world key, the three joins and a new world on the "
+		+ "account token"))
 	t.done()
 
 func test_the_recording_covers_every_read_and_write(t) -> void:
 	# An empty recording would pass the checks above with nothing checked.
 	var calls := await _record()
-	t.eq(calls.size(), 4 * (16 + 8 + 9 + 10 + 2) + 11 + 7 + 3,
+	t.eq(calls.size(), 4 * (16 + 8 + 9 + 10 + 2) + 12 + 7 + 3,
 		("16 reads (two backlinks, two draughts), 8 writes (the world's settings among them), 9 proposal calls, 10 files "
 		+ "and images requests to keel and the kept place's two (a walk and the move) on each world key "
-		+ "(list_all one page), 11 reads on an account token (the feed's three among them), 7 on no key "
+		+ "(list_all one page), 11 reads on an account token (the feed's three among them) and its new world, 7 on no key "
 		+ "(its roster and feed refused); neither "
 		+ "writes, proposes nor sends a file; the keyless preview and redeem, and a person's join on an account token"))
 	var paths := {}
@@ -409,7 +413,7 @@ func test_the_recording_covers_every_read_and_write(t) -> void:
 			"POST /api/v2/character/c1/review", "GET /api/v2/location/l1/files", "GET /api/v2/world/files",
 			"POST /api/v2/location/l1/files", "GET /api/v2/location/l1/files/f1/download", "DELETE /api/v2/location/l1/files/f1",
 			"POST /api/v2/media/ticket", "POST /api/v2/media/remove-ticket", "GET /api/v2/location/l1/backlinks",
-			"POST /api/v2/me/kept", "GET /api/v2/character/c1/context", "PATCH /api/v2/world"]:
+			"POST /api/v2/me/kept", "GET /api/v2/character/c1/context", "PATCH /api/v2/world", "POST /api/v2/account/worlds"]:
 		t.ok(paths.has(p), "%s is recorded" % p)
 	t.eq(calls.filter(func(c): return c.method == "GET" and c.url.contains("/changes/?since=kept&")).size(), 4,
 		"a walk from the kept place on each world key")
