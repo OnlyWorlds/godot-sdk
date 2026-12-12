@@ -327,6 +327,81 @@ func add_element(e: OWElement) -> void:
 		_by_id[e.id] = e
 	elements.append(e)
 
+## Take the element with this id out of the world held in memory, under every type that holds it: [method get_element]
+## and [method of_type] serve it no more, and [method to_files], [method write_folder] and [method pack] write it no
+## more. True when one was taken out; false for an id the world does not hold, and for [code]""[/code]. Its file on disk
+## stays: [method write_folder] adds and writes, never removes, so a world kept in a folder deletes the file too, with
+## [method delete_element].
+## [codeblock]
+## world.remove_element(wolf_id)                        # the wolf that died, out of the world in memory
+## OWWorld.delete_element(world.root, wolf_id)          # and out of the folder it was read from
+## [/codeblock]
+func remove_element(id: String) -> bool:
+	if id == "":
+		return false
+	var left: Array[OWElement] = []
+	for e in elements:
+		if e.id != id:
+			left.append(e)
+	if left.size() == elements.size():
+		return false
+	elements = left
+	_by_id.erase(id)
+	_where.erase(id)
+	return true
+
+## Remove the element with this id from the world folder at [param path] on disk, wherever in it the element sits: every
+## file holding [param id] as its body's [code]id[/code], compared as written, is removed. Every type folder is
+## searched, because an element's type may have changed since it was written, and a delete that looked only where it
+## expects the file would leave one behind that the reader serves as a live element. Only what [method read_folder]
+## serves from is searched, so nothing else is ever removed: a type folder named by one of the 22 type words in lower
+## case under [code]elements/[/code], one of map, pin, zone and marker under [code]spatial/[/code], and a file in it
+## whose name ends in [code].json[/code] in lower case and does not start with a dot. The file name is not consulted
+## for identity. world.json, [code]media/[/code] and every other file stay.
+## [br][br]
+## [constant OK] when a file was removed; [constant ERR_DOES_NOT_EXIST] when no file holds the id (a second delete of
+## the same element), or there is no folder; [constant ERR_INVALID_PARAMETER] for an empty [param path] or
+## [param id]; [constant ERR_INVALID_DATA], and nothing removed, when the folder holds world.json, elements/ or spatial/
+## in another case and not as written (the error printed names both spellings, [method fixed_name_fault]); a
+## file system error when a file could not be removed. The world in memory is [method remove_element]'s. Mirrors the
+## Unity SDK's [code]OWFolderWriter.DeleteElement[/code].
+static func delete_element(path: String, id: String) -> Error:
+	if path == "" or id == "":
+		return ERR_INVALID_PARAMETER
+	path = path.replace("\\", "/").trim_suffix("/")
+	var why := folder_fault(path)
+	if why != "":
+		push_error("OnlyWorlds: nothing removed from the world folder %s, %s" % [path, why])
+		return ERR_INVALID_DATA
+	var held := PackedStringArray()
+	var json := JSON.new()
+	for top in ELEMENT_FOLDERS:
+		var base: String = path + "/" + top
+		if not DirAccess.dir_exists_absolute(base):
+			continue
+		for type in DirAccess.get_directories_at(base):
+			if type.begins_with(".") or _name_refusal(top, type, "x.json") != "":
+				continue
+			for name in DirAccess.get_files_at(base + "/" + type):
+				if name.begins_with(".") or not name.ends_with(".json"):
+					continue
+				var rel: String = top + "/" + type + "/" + name
+				if OS.get_name() == "Windows" and engine_name_fault(rel) != "":
+					continue   # a file Godot cannot open is one the reader never served
+				var text := FileAccess.get_file_as_bytes(path + "/" + rel).get_string_from_utf8()
+				if OWJson.opens_past(text) or json.parse(text) != OK or not (json.data is Dictionary):
+					continue
+				var held_id = json.data.get("id")
+				if held_id is String and held_id == id:
+					held.append(rel)
+	if held.is_empty():
+		return ERR_DOES_NOT_EXIST
+	for rel in held:
+		var err := DirAccess.remove_absolute(path + "/" + rel)
+		if err != OK:
+			return err
+	return OK
+
 ## Why [method write_folder] and [method pack] would refuse to write this world, or [code]""[/code] when they would
 ## not: a world.json to be written whose id is no non-empty String, or a new or edited element with no id (a non-empty
 ## String). A writer mints no id (folder spec §4.1; §3.4, format 0.3.22: a draft world conforms as any other, its id

@@ -36,6 +36,15 @@ build. The entries below are in the detail a maintainer needs; the history befor
   account page: a token from Sign in with OnlyWorlds reads worlds only, and the server answers it 403. Any other key,
   an unknown option or one of the wrong kind is refused, nothing sent. Follows the TypeScript SDK's
   `createAccountWorld` and the Unity SDK's `CreateAccountWorldAsync`.
+- **An element taken out of a world: `OWWorld.remove_element(id)` in memory, `OWWorld.delete_element(path, id)` on
+  disk.** A world written with `write_folder` gains and changes files but never loses one, so a game keeping its world
+  in a folder could not remove the creature that died. `remove_element` takes the id out of the world held, under
+  every type, so no reader serves it and no write or pack carries it. `delete_element` removes every file in the
+  folder whose body holds the id, in whichever type folder it sits, since an element's type may have changed since
+  it was written; only files the folder reader serves from are searched (a type folder named as the standard spells
+  it, under `elements/` or `spatial/`, and a `.json` name in lower case), so nothing else is ever removed. It answers
+  `OK`, `ERR_DOES_NOT_EXIST` when no file holds the id, and `ERR_INVALID_DATA`, nothing removed, for a folder holding
+  `world.json`, `elements/` or `spatial/` in another case. Follows the Unity SDK's `OWFolderWriter.DeleteElement`.
 
 ## [0.24.0] - 2026-12-12
 
