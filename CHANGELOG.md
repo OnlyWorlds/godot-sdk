@@ -16,6 +16,21 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **An edit session, `OWEdit`: save an element you read without undoing anyone else's work.** A patch replaces every
+  field it sends, so patching back a whole element read earlier overwrites what other writers changed since.
+  `OWEdit.begin(element)` keeps a deep copy of what was read (a typed model or the served Dictionary);
+  `build_patch()`, `has_changes()` and `changed_fields()` say what changed; `commit(client)` patches only that and
+  starts the session again from what was sent, and `rebase()` drops pending changes. A changed or added field goes, a
+  field cleared to `null` goes as an explicit null, and the server's own keys never go; values compare deep, a
+  number read as a float is the same number set as an int, and a text field moving between `null`, `""` and absent
+  is no change. A commit with nothing changed sends nothing. Any patch that sends something carries the read's
+  `left_out_seal` back, unchanged, as the API asks of a write made from a read; it is never counted as a change. A
+  known-of stub is refused at `begin` (its empty fields are not the element's), and a commit without an id is
+  refused, nothing sent. `OWClient.patch` itself is unchanged: it sends what it is given. Follows the Unity SDK's
+  `OWEdit`.
+
 ## [0.23.0] - 2026-12-12
 
 A minor release because it adds public API: the server can keep a key's place in the change feed, read with
