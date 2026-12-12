@@ -46,6 +46,9 @@ static var _placeholder: RegEx
 static var _scheme: RegEx
 ## A web address: its scheme is http or https, in any case. Read from the row's filled href.
 static var _web: RegEx
+## A world's id as keel serves it, in [code]open.worlds[/code]: a UUID in lower case, to the string's very end
+## ([code]\z[/code]: PCRE2's [code]$[/code] also matches before a final newline, the TypeScript pattern's does not).
+static var _world_id: RegEx
 
 ## What [method openers_for] answers. [member ok] true: [member rows]. False: [member reason], the address profile's
 ## refusal (one of [constant OWAddress.REFUSALS]), or "" for a caller's mistake that is no refusal, with
@@ -79,7 +82,9 @@ static func sign_in_first(name: String) -> String:
 ## there. On an element's menu, a row whose [code]open.element_types[/code] is a list that does not hold the address's
 ## type word is not there either, world door or not: the tool opens other kinds of element (read from the address, so
 ## no element body is needed; a world's menu reads no element types). [code]element_types[/code] null or absent (a list
-## older than the key has none): the door opens every type. For the [code]public[/code] audience (the signed-out reader) a row whose [code]open.needs[/code] is
+## older than the key has none): the door opens every type. A row whose [code]open.worlds[/code] is a list that does
+## not hold the address's world (read in lowercase) is not there, on a world's menu or an element's: the tool opens
+## only the worlds it lists (a tool that carries a few worlds of its own); null or absent, it opens any world. For the [code]public[/code] audience (the signed-out reader) a row whose [code]open.needs[/code] is
 ## [code]device[/code] is not there, since a visitor's device holds no world of this one's, and a row whose
 ## [code]needs[/code] is [code]account[/code] is there and says it needs one, unless its [code]open.opens_public[/code]
 ## is true: its links open a public world with nothing signed in, so on a public page it needs nothing and reads as a
@@ -112,8 +117,9 @@ static func sign_in_first(name: String) -> String:
 ## [code]audience[/code], a surface value of the wrong type, an element given for a world's menu or naming another
 ## element than the address, a tools row that is not one (a [code]needs[/code], an [code]element_skips[/code] or an
 ## [code]element_types[/code] word outside the list's format, an empty or repeating [code]element_types[/code], skips
-## or types on a row with no element door, or an [code]opens_public[/code] that is not true or false or is true beside
-## a [code]needs[/code] other than [code]account[/code], included, and an [code]open[/code] template that
+## or types on a row with no element door, an [code]opens_public[/code] that is not true or false or is true beside
+## a [code]needs[/code] other than [code]account[/code], or a [code]worlds[/code] that is not null or a non-empty list
+## of distinct world ids in lower case, included, and an [code]open[/code] template that
 ## does not begin with its scheme or whose scheme opens no app: [code]javascript[/code], [code]data[/code],
 ## [code]vbscript[/code], [code]file[/code], [code]blob[/code] or [code]about[/code], in any case).
 ## An element whose own id is held in upper case (the address's lowercase id otherwise its own) is no refusal: no
@@ -262,8 +268,17 @@ static func openers_for(tools: Variant, kind: Variant, address: Variant, surface
 				return _mistake(out, "tool %s: open.element_types is null or a non-empty list of distinct type words (%s); got %s" % [rid, ", ".join(OWTypes.slugs()), _show(types)])
 		if element_door == null and types != null:
 			return _mistake(out, "tool %s: open.element_types names what an element door opens, and the row has none" % rid)
+		# Absent and null read alike: a list older than the key has none, and the tool opens any world. Checked before
+		# the rung, so a row that is not listed is still refused for a bad one (the TypeScript reader's order).
+		var worlds: Variant = o.get("worlds")
+		if worlds != null and not _are_world_ids(worlds):
+			return _mistake(out, "tool %s: open.worlds is null or a non-empty list of distinct world ids (UUIDs in lower case); got %s" % [rid, _show(worlds)])
 		var rung: Variant = r.get("rung")
 		if not (rung is String and rung == "listed"):
+			continue
+		# A tool that opens only the worlds it lists is no door on another world, nor on an element of one. The
+		# address's world is read in lowercase (above).
+		if worlds != null and not worlds.has(world):
 			continue
 		if audience == PUBLIC and needs == "device":
 			continue
@@ -340,6 +355,19 @@ static func _template_refusal(rid: String, key: String, v: Variant) -> String:
 	if _NO_APP.has(scheme):
 		return "tool %s: open.%s is a %s: link, which opens no app" % [rid, key, scheme]
 	return ""
+
+## A non-empty Array of distinct world ids, each a UUID in lower case (compared as written).
+static func _are_world_ids(worlds: Variant) -> bool:
+	if not worlds is Array or worlds.is_empty():
+		return false
+	if _world_id == null:
+		_world_id = RegEx.create_from_string("\\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\z")
+	var seen := {}
+	for w in worlds:
+		if not w is String or _world_id.search(w) == null or seen.has(w):
+			return false
+		seen[w] = true
+	return true
 
 static func _offline(href: String, online: bool) -> bool:
 	if online:

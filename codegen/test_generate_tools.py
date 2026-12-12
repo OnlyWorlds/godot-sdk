@@ -65,5 +65,28 @@ class CheckTest(unittest.TestCase):
         self.assertIn("DRIFT", run.stderr)
 
 
+class RowTest(unittest.TestCase):
+    """A row's open is baked whole, open.worlds included, so a repinned list that names worlds is not offered on every
+    world (the TypeScript SDK 4.250.0's key)."""
+
+    def bake(self, **open_keys: object) -> str:
+        sys.path.insert(0, str(ROOT / "codegen"))
+        try:
+            import generate_tools
+        finally:
+            sys.path.pop(0)
+        door = {"world": "https://kite.example/{world}", "element": None, "needs": None, **open_keys}
+        return generate_tools.literal({"id": "kite", "name": "Kite", "url": "https://kite.example", "client": None,
+                                       "rung": "listed", "open": door}, 1)
+
+    def test_worlds_is_baked(self) -> None:
+        w = "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f"
+        self.assertIn(f'\t\t\t"worlds": ["{w}"],\n', self.bake(worlds=[w]))
+        self.assertIn('\t\t\t"worlds": null,\n', self.bake(worlds=None))
+
+    def test_a_row_without_worlds_bakes_without_the_key(self) -> None:
+        self.assertNotIn('"worlds"', self.bake())
+
+
 if __name__ == "__main__":
     unittest.main()

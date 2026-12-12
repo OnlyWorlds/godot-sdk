@@ -6,8 +6,8 @@ extends RefCounted
 
 const P = preload("res://tests/paths.gd")
 
-const FIXTURE_SHA256 := "8af6f6daded20444184303a66c73ce72b76a5aa111f639ffc4a9e9072fb07c74"
-const CASES := 111
+const FIXTURE_SHA256 := "df0e062ea79b2039a42116f3694995e9fc47f58fe405fd7844c3bd88f8622ccc"
+const CASES := 125
 
 const WORLD := "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f"
 const ELEMENT := "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e1a"
@@ -436,6 +436,24 @@ func test_element_types_reads_the_addresss_type_and_an_absent_key_opens_every_ty
 	t.eq(r.rows.map(func(x): return x["id"]), ["onlyworlds", "wren"], "a Location's menu: Lark's world door is not offered either")
 	var world := OWOpeners.openers_for(tools, "world", {"form": "human", "world": WORLD}, {"audience": "member"})
 	t.eq(world.rows.map(func(x): return x["id"]), ["onlyworlds", "lark"], "a world's menu reads no element types")
+	t.done()
+
+## A row's open.worlds offers it on a listed world alone, an element's menu and a public page alike, and a world id
+## followed by a newline is no world id: the TypeScript reader's pattern ends at the string's end, as \z does and $
+## does not in Godot's RegEx (PCRE2). Kills: a $-anchored pattern.
+func test_worlds_offers_a_row_on_a_listed_world_only_and_an_id_with_a_trailing_newline_is_refused(t) -> void:
+	var other := "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e3c"
+	var kite := func(worlds: Variant) -> Array:
+		return [{"id": "kite", "name": "Kite", "url": "https://kite.example", "client": null, "rung": "listed",
+			"open": {"world": "https://kite.example/{world}", "element": "https://kite.example/{world}/{id}", "needs": null, "worlds": worlds}}]
+	for audience in ["member", "public"]:
+		var here := OWOpeners.openers_for(kite.call([WORLD]), "element", {"form": "human", "world": WORLD, "type": "character", "id": ELEMENT}, {"audience": audience})
+		t.eq(here.rows.map(func(x): return x["id"]), ["onlyworlds", "kite"], "%s: an element of a listed world" % audience)
+		var there := OWOpeners.openers_for(kite.call([WORLD]), "element", {"form": "human", "world": other, "type": "character", "id": ELEMENT}, {"audience": audience})
+		t.eq(there.rows.map(func(x): return x["id"]), ["onlyworlds"], "%s: an element of another world" % audience)
+	var newline := OWOpeners.openers_for(kite.call([WORLD + "\n"]), "world", {"form": "human", "world": WORLD}, {"audience": "member"})
+	t.ok(not newline.ok and newline.reason == "" and newline.message.contains("tool kite: open.worlds is null or a non-empty list"),
+		"a trailing newline refused: %s" % newline.message)
 	t.done()
 
 func test_options_that_are_not_a_dictionary_are_refused(t) -> void:

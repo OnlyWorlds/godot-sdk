@@ -16,6 +16,17 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **A tools list row may name the only worlds its links open.** The tools list's new optional key `open.worlds` is a
+  non-empty list of distinct world ids in lower case, for a tool that carries a few worlds of its own.
+  `OWOpeners.openers_for` offers such a row only on a listed world and on an element of one, for a member and on a
+  public page alike, and leaves it out elsewhere; the address's world is read in either case. Left out or `null`, a
+  row opens any world, as before. A `worlds` that is not `null` or such a list is refused as a row that is not one.
+  `codegen/generate_tools.py` already bakes a row's `open` whole, so a list that names worlds keeps them in
+  `OWTools.ALL`. Parity with the TypeScript SDK 4.250.0: the shared Open with fixture holds 14 new cases, the same
+  bytes as the TypeScript, Python and Unity packages' copies.
+
 ### Changed
 
 - **Schema pin to serial 159** (`v0.34.1-dist.159`). The standard adds a presentation file, `phrases.json`: a short
