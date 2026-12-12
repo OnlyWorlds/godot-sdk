@@ -74,7 +74,9 @@ elements back. The reads: `health`, `get_world`, `me`, `members`, `list` (one pa
 `get_element`, `backlinks` (a page of what links to an element), `changes` (a page of the change feed) and `changes_head` (its tip, conditional on the last ETag);
 `changes({"since": OWClient.KEPT_PLACE})` walks from the place the server keeps for the key, and `keep_my_place`
 moves that place once a walk is taken in, for a game that keeps no cursor of its own. The
-writes: `create`, `upsert`, `patch`, `delete`, `edit_links` (the one way to change a link array) and `bulk`. The
+writes: `create`, `upsert`, `patch`, `delete`, `edit_links` (the one way to change a link array) and `bulk`; the
+world's own settings: `patch_world` (only the keys sent; a read body handed back leaves out `WORLD_READ_ONLY_FIELDS`,
+and who may change which key is the server's rule). The
 proposed changes: `propose`, `list_proposals`, `world_proposals`, `accept_proposal`, `decline_proposal`,
 `withdraw_proposal` and `review_new_element`. Images: `create_media_ticket`, `upload_image`, `create_removal_ticket`
 and `remove_image`. Files on elements: `list_files`, `world_files`, `create_file_ticket`, `upload_file`,
@@ -184,7 +186,9 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   `timeout_sec`, `port`, `open_url`, `transport`, `base_url`; it always signs in on the games' entry. Under it, `OWSignIn.begin(client_id, redirect_uri, {"scope": ...})` (sends nothing) and
   `OWSignIn.complete(begun, url)` (one exchange) take any registered return address; `pkce_challenge` and `base64url`
   are its PKCE. The token's two account routes: `client.list_account_worlds()` (rows as served; a sign-in's token is
-  shown no keys) and `client.revoke_account_token(token_id)` (sign-out). `OWApiError.needs_sign_in()` is a 401
+  shown no keys) and `client.revoke_account_token(token_id)` (sign-out). `client.create_account_world(name, options)`
+  makes a new world on the account (`pin`, `key_name`, `source`, `producer`, each sent only when given) and answers its
+  write key once, in `key`; it takes an account token made on the account page, and a sign-in's token is answered 403. `OWApiError.needs_sign_in()` is a 401
   `key_revoked` or `invalid_credentials`: the token is over, offer the sign-in again. The README's "Sign in with
   OnlyWorlds" says what a game shows and keeps.
 - **Images and files**: an upload is two steps, a short-lived single-use ticket from the API (a write key and its
@@ -234,7 +238,10 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   number layout and escapes). A read element keeps the file it was read from; a new one is written at section 3.2's
   name, `<slug>--<id tail>.json` (`OWUnicode.file_slug(name)`: NFKD, U+0300 to U+036F dropped, lowercase ASCII kebab,
   at most 40), `<full id>.json` for a name with no slug, the full id in place of the tail when a file of the world or
-  another new element holds that path: the names the TypeScript and Python packages give.
+  another new element holds that path: the names the TypeScript and Python packages give. A write adds and writes,
+  never removes: `remove_element(id)` takes an element out of the world held, and `OWWorld.delete_element(path, id)`
+  removes every file in a folder holding that id, in any type folder the reader serves from (the Unity SDK's
+  `OWFolderWriter.DeleteElement`, with `spatial/`'s four type folders, which this reader serves too).
 - **Reading an archive**: its own central-directory walk, zlib through a gzip frame for the CRC and
   size, a GDScript CRC-32 for stored entries, NFC and CaseFolding 15.1 tables for collisions.
 - **Reading a world export** (`OWWorldExport`, the server's API spec section 8c, the file onlyworlds.com's "Export world"

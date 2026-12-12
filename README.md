@@ -129,6 +129,14 @@ for row in r.value.get("knowledge", []):
 	print(row["element"]["name"])               # a Narrative she knows
 ```
 
+**The world's own settings.** `patch_world` changes only the keys you send, as a simulation moves the world's current
+time or keeps its own state on the world in a key of its own (`x_…`). The owner's key changes any setting; a
+co-builder's every one but the owner's own Character.
+
+```gdscript
+await client.patch_world({"time_range_current": 1204, "x_my_game": {"season": "winter"}})
+```
+
 A route the client has no call for yet is one `request` away, on the same key, PIN and header rules:
 `await client.request("GET", "/world/hidden")` answers the body as served.
 
@@ -143,7 +151,9 @@ on the last two). `await OWFolderExport.export(client, path)` goes the other way
 and writes it as a world folder, an offline copy a game can ship, with where it came from in its `world.json`.
 `OWFolderExport.export_file(download, path)` writes the downloaded file as the same folder, by the same rules, with the
 file's own provenance; neither export fetches a Map's image, which the folder keeps as its `image_url`. A
-world you never edited is written back byte for byte. A pack (`OWWorldArchive.pack`, `OWWorld.pack`) is
+world you never edited is written back byte for byte. `world.remove_element(id)` takes an element out of a world you
+hold, and `OWWorld.delete_element(path, id)` removes its file from the folder, in whichever type folder it sits.
+A pack (`OWWorldArchive.pack`, `OWWorld.pack`) is
 a copy by default: every element file travels whole, hidden ones included, as you would back up or move your own
 world. With `include_hidden` false it is a share, a file to hand to someone else: an element marked `hidden` is left
 out, and so is every file under `elements/` the reader could not read as one element; the result names each, hidden
@@ -256,10 +266,10 @@ takes the port before your game does receives the links meant for it. Treat a li
 
 | Part | Classes | What it does |
 |---|---|---|
-| **Client** | `OWClient`, `OWEdit`, `OWJoin`, `OWSignIn`, `OWProposal` | The API: a player signed in through their browser to read their own worlds, read a world, list and page through its elements, the change feed, writes (create, upsert, patch, delete, link edits, bulk, and an edit session that patches only what changed), proposed changes (propose, the world's queue, accept, decline, withdraw, review a proposed new element), joining by invite link, images (upload one for an element's picture, remove it), files on elements (attach, list, download, remove), what one Character knows (the draught, for a character that speaks only from that), and a raw request for any route the client has no call of its own for. |
+| **Client** | `OWClient`, `OWEdit`, `OWJoin`, `OWSignIn`, `OWProposal` | The API: a player signed in through their browser to read their own worlds, read a world, list and page through its elements, the change feed, writes (create, upsert, patch, delete, link edits, bulk, and an edit session that patches only what changed), the world's own settings (its current time, a game's own keys), a new world on a player's account, proposed changes (propose, the world's queue, accept, decline, withdraw, review a proposed new element), joining by invite link, images (upload one for an element's picture, remove it), files on elements (attach, list, download, remove), what one Character knows (the draught, for a character that speaks only from that), and a raw request for any route the client has no call of its own for. |
 | **Held world** | `OWWorldCache`, `OWSync` | A world held in the game and kept current from the API's change feed: a first walk, then only what changed, with the server's resets, rewinds and deletes applied; kept between launches in one file. |
 | **Models** | `OWCharacter`, `OWLocation`, … (all 22), `OWElement` | One class per element type, generated from the schema; `OWTypes.make(type, body)` builds the right one. |
-| **On disk** | `OWWorld`, `OWWorldArchive`, `OWWorldExport`, `OWFolderExport`, `OWJson` | World folders and `.owworld` files, read and written in the folder format's own bytes; the one-file download from a world's page on onlyworlds.com, read; a world on onlyworlds.com written as a folder. |
+| **On disk** | `OWWorld`, `OWWorldArchive`, `OWWorldExport`, `OWFolderExport`, `OWJson` | World folders and `.owworld` files, read and written in the folder format's own bytes, an element taken out of a world or deleted from its folder; the one-file download from a world's page on onlyworlds.com, read; a world on onlyworlds.com written as a folder. |
 | **Readers** | `OWLens`, `OWGraph`, `OWLanding`, `OWMapSpace`, `OWCharter`, `OWStrand`, `OWRecord`, `OWReport`, `OWMessage`, `OWNames`, `OWViews`, `OWNameFinder` | Answers worked out from elements you already hold, with no request of their own: what one reader may see of a world, the world as nodes and edges, its most-linked Characters and the most linked of each type, its maps as points and outlines and which of their Pins one reader knows, the rules and the story a world shows first, a Character's record of game runs, in-world messages and reports, how an element is shown, which element names a text mentions. |
 | **Helpers** | `OWCalendar`, `OWAddress`, `OWLinkListener`, `OWOpeners`, `OWTools`, `OWId`, `OWUnicode` | A world's own calendar, `ow://` links, and links clicked outside the game reaching it while it runs (with a Windows handler to register), an "Open with" menu of OnlyWorlds tools, ids, name comparison. |
 

@@ -16,6 +16,36 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **The world's own settings, `OWClient.patch_world(partial)`: move a world's current time, or keep a game's own
+  state on the world.** `PATCH /world/` with only the keys given, answering the world as the server holds it after.
+  A body read with `get_world` can be sent back whole: the server's own keys and the world's read-only ones
+  (`OWClient.WORLD_READ_ONLY_FIELDS`: `id`, `slug`, `public_page`, `public_read`, `agent_narrator_rule`,
+  `agent_writes_proposed`, `origin`, `counts`) are left out, and everything else goes as given, `null` included, so
+  an extension key (`x_*`, `atlas_*`, `shadow_*`) is set or removed and `source` and `producer` set or clear the
+  world's origin. Sent with the key and its PIN, without `X-OW-Agent` or `X-OW-Client`. Who may change which key is
+  the server's rule: the owner any, a co-builder every one but `owner_character`, a refusal answered as a 403 that
+  `is_owner_only()` names. The caller's Dictionary is copied, never changed; an account token, a keyless client and
+  a body JSON cannot carry are refused, nothing sent. Follows the TypeScript SDK's `patchWorld` and the Unity SDK's
+  `PatchWorldAsync`.
+- **A new world on a player's account, `OWClient.create_account_world(name, options)`.** `POST /account/worlds` on an
+  account token, with the name and only the options given (`pin`, `key_name`, `source`, `producer`), answering the
+  world's row and its full write key, shown in this answer only, as a Dictionary. An account with no PIN yet must send
+  one, and is otherwise answered a 422 whose `param` is `pin`, with nothing made. It needs an account token made on the
+  account page: a token from Sign in with OnlyWorlds reads worlds only, and the server answers it 403. Any other key,
+  an unknown option or one of the wrong kind is refused, nothing sent. Follows the TypeScript SDK's
+  `createAccountWorld` and the Unity SDK's `CreateAccountWorldAsync`.
+- **An element taken out of a world: `OWWorld.remove_element(id)` in memory, `OWWorld.delete_element(path, id)` on
+  disk.** A world written with `write_folder` gains and changes files but never loses one, so a game keeping its world
+  in a folder could not remove the creature that died. `remove_element` takes the id out of the world held, under
+  every type, so no reader serves it and no write or pack carries it. `delete_element` removes every file in the
+  folder whose body holds the id, in whichever type folder it sits, since an element's type may have changed since
+  it was written; only files the folder reader serves from are searched (a type folder named as the standard spells
+  it, under `elements/` or `spatial/`, and a `.json` name in lower case), so nothing else is ever removed. It answers
+  `OK`, `ERR_DOES_NOT_EXIST` when no file holds the id, and `ERR_INVALID_DATA`, nothing removed, for a folder holding
+  `world.json`, `elements/` or `spatial/` in another case. Follows the Unity SDK's `OWFolderWriter.DeleteElement`.
+
 ## [0.24.0] - 2026-12-12
 
 A minor release because it adds public API: `OWEdit`, an edit session that saves an element you read by patching
