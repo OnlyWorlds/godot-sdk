@@ -169,6 +169,11 @@ func _record() -> Array:
 		await c.changes_head()
 		await c.changes_head()   # sends If-None-Match
 		fake.headers = {}
+		# The kept place: a walk from it, and the move once it is taken in.
+		fake.body = "{\"changes\":[],\"has_more\":false,\"head\":0,\"cursor\":\"t.1\",\"kept\":{\"from\":\"kept\",\"why\":null,\"token\":true}}"
+		await c.changes({"since": OWClient.KEPT_PLACE})
+		fake.body = "{\"moved\":true,\"why\":null,\"kept_cursor\":\"t.1\"}"
+		await c.keep_my_place("c")
 		fake.body = "{}"
 		await _proposals(c)
 		fake.body = TICKETS
@@ -199,6 +204,7 @@ func _record() -> Array:
 		await _writes(c)   # refused, nothing sent: neither writes
 		await _proposals(c)   # refused, nothing sent: neither proposes nor reads the queue
 		await _files(c)   # refused, nothing sent: files and images need a world key
+		await c.keep_my_place("c")   # refused, nothing sent: an account token keeps no place, and no key has none
 	# Joining is keyless, so it is not on the client; the same transport records it. The redeem passes every option. A
 	# person's join goes on an account token.
 	fake.body = "{}"
@@ -354,15 +360,16 @@ func test_every_body_key_is_one_keel_declares(t) -> void:
 			t.eq(_undeclared(item["element"], _declared_body(create)), [],
 				"%s: a %s item's element, every key one POST /%s/ declares" % [label, item["type"], item["type"]])
 			checked += 1
-	t.eq(checked, 4 * (6 + 2 + 4 + 4) + 3, ("six bodies, two bulk items, four proposal bodies and four files and images bodies "
-		+ "on each world key, and the three joins"))
+	t.eq(checked, 4 * (6 + 2 + 4 + 4 + 1) + 3, ("six bodies, two bulk items, four proposal bodies, four files and images bodies "
+		+ "and the kept place's move on each world key, and the three joins"))
 	t.done()
 
 func test_the_recording_covers_every_read_and_write(t) -> void:
 	# An empty recording would pass the checks above with nothing checked.
 	var calls := await _record()
-	t.eq(calls.size(), 4 * (14 + 7 + 9 + 10) + 10 + 6 + 3,
-		("14 reads (two backlinks), 7 writes, 9 proposal calls and 10 files and images requests to keel on each world key "
+	t.eq(calls.size(), 4 * (14 + 7 + 9 + 10 + 2) + 10 + 6 + 3,
+		("14 reads (two backlinks), 7 writes, 9 proposal calls, 10 files and images requests to keel and the kept place's "
+		+ "two (a walk and the move) on each world key "
 		+ "(list_all one page), 10 reads on an account token (the feed's three among them), 6 on no key (its roster and feed "
 		+ "refused); neither "
 		+ "writes, proposes nor sends a file; the keyless preview and redeem, and a person's join on an account token"))
@@ -378,8 +385,11 @@ func test_the_recording_covers_every_read_and_write(t) -> void:
 			"POST /api/v2/character/c1/proposals/p1/decline", "DELETE /api/v2/character/c1/proposals/p1",
 			"POST /api/v2/character/c1/review", "GET /api/v2/location/l1/files", "GET /api/v2/world/files",
 			"POST /api/v2/location/l1/files", "GET /api/v2/location/l1/files/f1/download", "DELETE /api/v2/location/l1/files/f1",
-			"POST /api/v2/media/ticket", "POST /api/v2/media/remove-ticket", "GET /api/v2/location/l1/backlinks"]:
+			"POST /api/v2/media/ticket", "POST /api/v2/media/remove-ticket", "GET /api/v2/location/l1/backlinks",
+			"POST /api/v2/me/kept"]:
 		t.ok(paths.has(p), "%s is recorded" % p)
+	t.eq(calls.filter(func(c): return c.method == "GET" and c.url.contains("/changes/?since=kept&")).size(), 4,
+		"a walk from the kept place on each world key")
 	t.eq(calls.filter(func(c): return c.url.contains("world=")).size(), 14,
 		"the world reads of an account token (its feed's three among them) and of no key")
 	t.eq(calls.filter(func(c): return c.url.contains("/changes/") and c.url.contains("world=w1")).size(), 3,
@@ -497,6 +507,24 @@ func test_the_changes_page_reads_what_keel_serves_and_every_key_of_a_row(t) -> v
 	rows.sort()
 	read.sort()
 	t.eq(read, rows, "OWClient.Change reads every key of a row, and only those")
+	t.done()
+
+## The row above is one-way, so a key keel adds to the kept place would be silent there. The TypeScript SDK's wire gate
+## holds OwKept and OwKeptMove to the document both ways (4.251.0): every key keel serves on a walk's kept and on POST
+## /me/kept's answer is one the models read, and none more.
+func test_the_kept_place_is_read_whole_both_ways(t) -> void:
+	var walk: Array = _doc()["paths"]["/api/v2/changes"]["GET"]["response"]
+	t.ok(walk.has("kept"), "the walk's page serves kept")
+	var served := _below(walk, "kept.")
+	var read: Array = OWClient.Kept.KEYS.duplicate()
+	served.sort()
+	read.sort()
+	t.eq(read, served, "OWClient.Kept reads every key keel serves on a walk's kept, and only those")
+	var move := _top(_doc()["paths"]["/api/v2/me/kept"]["POST"]["response"])
+	read = OWClient.KeptMove.KEYS.duplicate()
+	move.sort()
+	read.sort()
+	t.eq(read, move, "OWClient.KeptMove reads every key keel serves on POST /me/kept, and only those")
 	t.done()
 
 func test_the_bulk_result_reads_what_keel_serves_and_every_key_of_a_slot(t) -> void:
@@ -624,7 +652,7 @@ func test_the_members_and_me_answers_serve_what_their_docs_name(t) -> void:
 		t.ok(members.has(k), "GET /members serves data[].%s" % k)
 	var me: Array = _top(_doc()["paths"]["/api/v2/me"]["GET"]["response"])
 	for k in ["world", "scope", "kind", "role", "membership", "character", "lenses", "reading_aids", "front_door",
-			"ends_at"]:
+			"ends_at", "kept_cursor"]:
 		t.ok(me.has(k), "GET /me serves %s" % k)
 	var door := _below(_doc()["paths"]["/api/v2/me"]["GET"]["response"], "front_door.")
 	for k in ["charter_text", "charter_text_more"]:

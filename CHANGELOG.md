@@ -26,6 +26,17 @@ build. The entries below are in the detail a maintainer needs; the history befor
   `codegen/generate_tools.py` already bakes a row's `open` whole, so a list that names worlds keeps them in
   `OWTools.ALL`. Parity with the TypeScript SDK 4.250.0: the shared Open with fixture holds 14 new cases, the same
   bytes as the TypeScript, Python and Unity packages' copies.
+- **The kept place: the server keeps a key's place in the change feed, for a game that keeps nothing itself.**
+  `changes({"since": OWClient.KEPT_PLACE})` (`since=kept`) reads from that place, and each such page carries
+  `ChangesPage.kept`, an `OWClient.Kept`: `from` (`kept`, `newest` or `walk`), `why` (null, or `nothing_kept`,
+  `past_head`, `role` or `view`) and `token`; any other read leaves it null. Once a walk is taken in,
+  `keep_my_place(cursor)` sends the last page's `cursor` to `POST /me/kept` with the PIN and answers an
+  `OWClient.KeptMove` (`moved`, `why`, `kept_cursor`): `moved` false is an answer with its reason, never an error. An
+  empty cursor, an account token (which keeps no place) and a keyless client are refused before sending; a classic
+  ten-digit key and the practice world's key are refused by the server (422). `me()`'s answer now carries
+  `kept_cursor`, the place as an ordinary cursor. A game that keeps its own copy of a world (`OWSync`) keeps a plain
+  cursor of its own, as before. Parity with the TypeScript SDK 4.251.0, its test vector ported; the wire test holds
+  both answers to the platform's API document both ways.
 
 ### Changed
 

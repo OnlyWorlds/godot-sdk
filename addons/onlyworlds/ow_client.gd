@@ -64,6 +64,11 @@ const KEY_UNKNOWN := "unknown"
 const KEY_NONE := "none"
 ## The server's cap on one page of the change feed; past it the server answers 422, where the element lists clamp.
 const MAX_CHANGES_LIMIT := 1000
+## The kept place, given to [method changes] as its [code]since[/code]: a walk from the place the server keeps for this
+## key, for a session that keeps nothing itself ([code]changes({"since": OWClient.KEPT_PLACE})[/code], sent as
+## [code]since=kept[/code]). Each page of a walk carries [member ChangesPage.kept]; [method keep_my_place] moves the
+## place once a walk is taken in.
+const KEPT_PLACE := "kept"
 
 const _CONFIG_KEYS := ["api_key", "api_pin", "world", "base_url", "page_size", "transport", "agent", "client"]
 const _LIST_KEYS := ["limit", "cursor", "expand", "fields", "ids", "created_by", "name", "name_contains", "supertype",
@@ -230,7 +235,7 @@ class Change:
 ## poll [method OWClient.get_world]'s [code]updated_at[/code] for them.
 class ChangesPage:
 	## The keys this reads from the server's answer.
-	const KEYS := ["cursor", "changes", "has_more", "head", "epoch", "epoch_reason"]
+	const KEYS := ["cursor", "changes", "has_more", "head", "epoch", "epoch_reason", "kept"]
 	## Where the next page starts: pass it back as [code]since[/code]. Opaque: never parse or build one. The server sends a
 	## bare number on a tip read; it is a String here too.
 	var cursor := ""
@@ -243,9 +248,44 @@ class ChangesPage:
 	var epoch: Variant = null
 	## Why [member epoch] last moved ([code]role[/code] or [code]view[/code]), or null.
 	var epoch_reason: Variant = null
+	## Only on a walk (a read from [constant OWClient.KEPT_PLACE], or from one of its tokens): where this page started,
+	## an [OWClient.Kept]. Null on any other read.
+	var kept: Kept = null
 	## On a tip read: the server answered 304 to the tag this client held, so [member head], [member cursor] and
 	## [member epoch] are the last 200's. False on every 200. Never on the wire.
 	var unchanged := false
+
+## Where a walk from the kept place started ([member ChangesPage.kept]; the server's of 2026-12-12).
+class Kept:
+	## The keys this reads from a page's [code]kept[/code].
+	const KEYS := ["from", "why", "token"]
+	## [code]kept[/code], after the kept place; [code]walk[/code], where the token sent as [code]since[/code] left off, or
+	## where its walk started if the view changed since; [code]newest[/code], from the world's newest change, with
+	## [member why] saying why.
+	var from := ""
+	## Said on each page that started at the newest change or found the view changed, null on the others:
+	## [code]nothing_kept[/code] (the key kept no place), [code]past_head[/code] (the place or the token was beyond the
+	## newest change), [code]role[/code] or [code]view[/code] (the key's role or view changed since the place was kept or
+	## the token was made: rows may have come into the view that these pages do not show, and what left it has no row, so
+	## beside these pages read the world as it stands).
+	var why: Variant = null
+	## True when the page's [member ChangesPage.cursor] is a token; false on a read with [code]after[/code], whose cursor
+	## is ordinary and cannot move the place.
+	var token := false
+
+## What [method OWClient.keep_my_place] answers ([code]POST /me/kept[/code]). [member moved] false is an answer with its
+## [member why], never an error.
+class KeptMove:
+	## The keys this reads from the server's answer.
+	const KEYS := ["moved", "why", "kept_cursor"]
+	## True when the kept place moved to the cursor sent.
+	var moved := false
+	## Null when the place moved; else which fact held: [code]nothing_past_kept[/code], [code]overtaken[/code] (since the
+	## walk began the place moved past where it reached), [code]walk_not_from_kept[/code], [code]view_moved[/code] (walk
+	## again), [code]key_revoked[/code], [code]past_head[/code] (walk again).
+	var why: Variant = null
+	## The kept place now as an ordinary cursor (a String), null when none is kept or the view changed since it was.
+	var kept_cursor: Variant = null
 
 ## What [method OWClient.bulk] answers. The server answers 200 even when slots failed: each slot's [member BulkSlot.status]
 ## is where the truth lives, so check [method failed] (or [method all_succeeded]) before trusting the write. After an
@@ -390,8 +430,10 @@ func get_world() -> Reply:
 	return _object(await _request("GET", "/world/", [], {"world_read": true}))
 
 ## [code]GET /me/[/code]: who this world key is, the body as served: [code]{world, scope, kind, role, membership,
-## character, lenses, name?, ends_at?, front_door, reading_aids}[/code]. [code]ends_at[/code], on an AI's seat: when its
-## visit ends (ISO 8601, UTC), after which this key no longer works, or null for a seat that stays.
+## character, lenses, name?, ends_at?, kept_cursor, front_door, reading_aids}[/code]. [code]ends_at[/code], on an AI's
+## seat: when its visit ends (ISO 8601, UTC), after which this key no longer works, or null for a seat that stays.
+## [code]kept_cursor[/code]: this key's kept place as an ordinary cursor ([method keep_my_place]), null when it keeps
+## none or its view changed since the place was kept (a classic ten-digit key keeps none; the server's of 2026-12-12).
 ## [code]front_door.charter_text[/code] is the Charter's own text, its first 20,000 code points, and
 ## [code]front_door.charter_text_more[/code] true when it was cut (both null where [code]charter[/code] is).
 ## [code]OWCharter.served(reply.value)[/code] reads its reading aids (the Charter, the Guide, the Domains, the strand).
@@ -686,6 +728,9 @@ func backlinks(type: String, id: String, options: Dictionary = {}) -> Reply:
 ## as the person's own access there: a guest's or a contributor's slice as for their key, a world they cannot read a
 ## 404; without [member world] it is refused, nothing sent. Keep a cursor and a tip per world and per signed-in person,
 ## never shared. A keyless client is refused: the feed has no public reader.
+## [code]since[/code] [constant KEPT_PLACE] ([code]kept[/code]) reads from the place the server keeps for this key, for
+## a session that keeps nothing itself: each such page carries [member ChangesPage.kept], and [method keep_my_place]
+## moves the place once a walk is taken in (the server's of 2026-12-12).
 ## Mirrors the TypeScript SDK's [code]changes[/code].
 func changes(options: Dictionary = {}) -> Reply:
 	var refused := _check(options, _CHANGES_KEYS, "changes")
@@ -737,6 +782,32 @@ func changes_head() -> Reply:
 		_head_held = keep
 	return r
 
+## [code]POST /me/kept[/code]: move this key's kept place to the cursor of a walk's last page, once its changes are taken
+## in: the next walk from [constant KEPT_PLACE] starts after it. A walk is a read from [constant KEPT_PLACE] (each
+## page's [member ChangesPage.kept] says where it started), passing each page's [member ChangesPage.cursor] back as
+## [code]since[/code] as usual; [param cursor] is the last page's, as it was served. Answers a [KeptMove]: whether the
+## place moved and where it stands; [member KeptMove.moved] false is an answer with its [member KeptMove.why], never an
+## error. A read key is enough; a write key sends its PIN, as on every write. Sent without [code]X-OW-Agent[/code] or
+## [code]X-OW-Client[/code], which the server's document declares on neither. The server answers 422
+## ([code]invalid_request[/code]) for a cursor it cannot read or one made for another key or world, a classic ten-digit
+## key, or the practice world's key: those keep no place. A reader that keeps its own copy of a world keeps a plain
+## cursor of its own instead. Refused, nothing sent: an empty cursor, an account token (which keeps no place) and a
+## keyless client. Mirrors the TypeScript SDK's [code]keepMyPlace[/code] (4.251.0).
+func keep_my_place(cursor: String) -> Reply:
+	if cursor == "":
+		return _refused("keep_my_place: cursor is the cursor of the last page of a walk, not empty. Nothing was sent.")
+	var r := _object(await _request("POST", "/me/kept", [], {"body": {"cursor": cursor}}))
+	if not r.ok:
+		return r
+	var body: Dictionary = r.value
+	var move := KeptMove.new()
+	move.moved = body.get("moved") == true
+	move.why = body.get("why") if body.get("why") is String else null
+	var at = body.get("kept_cursor")
+	move.kept_cursor = null if at == null else _cursor_text(at)
+	r.value = move
+	return r
+
 func _drop_on_resync(r: Reply) -> void:
 	if r.error != null and r.error.is_resync_required():
 		_head_tag = ""
@@ -753,6 +824,12 @@ func _changes_page(r: Reply) -> Reply:
 	var epoch = body.get("epoch")
 	page.epoch = int(epoch) if (epoch is float or epoch is int) else null
 	page.epoch_reason = body.get("epoch_reason") if body.get("epoch_reason") is String else null
+	var kept = body.get("kept")
+	if kept is Dictionary:
+		page.kept = Kept.new()
+		page.kept.from = _text(kept.get("from"))
+		page.kept.why = kept.get("why") if kept.get("why") is String else null
+		page.kept.token = kept.get("token") == true
 	var rows = body.get("changes", [])
 	if not (rows is Array):
 		return _bad(r, "GET /changes/ answered changes that are not a list")
