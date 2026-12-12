@@ -31,6 +31,30 @@ static func _sorted(names: PackedStringArray) -> Array:
 	out.sort()
 	return out
 
+## A transport whose one answer waits until the test calls [method release]: a patch in flight.
+class Held extends OWTransport:
+	signal released
+	var calls: Array = []
+	var body := "{}"
+	func send(request: OWTransport.Request) -> OWTransport.Response:
+		calls.append(request)
+		await released
+		var r := OWTransport.Response.new()
+		r.status = 200
+		r.body = body
+		return r
+	func release() -> void:
+		released.emit()
+
+static func _go(box: Dictionary, work: Callable) -> void:
+	box["value"] = await work.call()
+	box["done"] = true
+
+static func _until(t, box: Dictionary, ms := 5000) -> void:
+	var until := Time.get_ticks_msec() + ms
+	while not box.get("done", false) and Time.get_ticks_msec() < until:
+		await t.tree.process_frame
+
 static func _refused(t, r: OWClient.Reply, fake, words: String, label: String) -> void:
 	t.ok(r.error != null and r.error.kind == OWApiError.REFUSED and r.error.message.contains(words),
 		"%s: refused, '%s' (got %s)" % [label, words, r.error.message if r.error != null else "no error"])
@@ -219,6 +243,36 @@ func test_commit_starts_the_session_again(t) -> void:
 	ana.name = "Second"
 	t.ok(edit.has_changes(), "a later edit is seen")
 	t.eq(_sorted(edit.changed_fields()), ["name"], "and only it")
+	t.done()
+
+## OWEditTests.Commit_KeepsAChangeMadeWhileThePatchIsInFlight. A game can change the element while its patch is in flight
+## (a frame later, another system): the session starts again from the element as it was sent, never as it is when the
+## answer comes, so that change is still to send. The read's seal rode the patch and is kept as it was read.
+func test_a_change_made_while_the_patch_is_in_flight_stays_pending(t) -> void:
+	var held := Held.new()
+	held.body = CHARACTER
+	var sealed := _served()
+	sealed["left_out_seal"] = SEAL
+	var ana := OWTypes.make("character", sealed) as OWCharacter
+	var edit := OWEdit.begin(ana)
+	ana.name = "First"
+	var box := {}
+	_go(box, func(): return await edit.commit(_make(held), "character"))
+	var until := Time.get_ticks_msec() + 5000
+	while held.calls.is_empty() and Time.get_ticks_msec() < until:
+		await t.tree.process_frame
+	t.eq(held.calls.size(), 1, "the patch is in flight")
+	t.ok(not box.get("done", false), "not answered yet")
+	t.eq(_sorted(edit.changed_fields()), ["name"], "pending until the patch lands")
+	ana.height = 190
+	held.release()
+	await _until(t, box)
+	var r: OWClient.Reply = box.get("value")
+	t.ok(r != null and r.ok, "the patch landed")
+	if held.calls.size() == 1:
+		t.eq(_body(held.calls[0]), {"name": "First", "left_out_seal": SEAL}, "what was sent: the name and the seal")
+	t.eq(_sorted(edit.changed_fields()), ["height"], "the name landed; the height, set while it was in flight, is still to send")
+	t.eq(edit.build_patch().get("left_out_seal"), SEAL, "and the read's seal rides that next patch, as it was read")
 	t.done()
 
 ## OWEditTests.Commit_WithoutAnId_Refuses.

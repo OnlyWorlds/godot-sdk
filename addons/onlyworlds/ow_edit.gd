@@ -80,7 +80,10 @@ static func begin(element: Variant) -> OWEdit:
 func build_patch() -> Dictionary:
 	if _error != "":
 		return {}
-	var current := _snapshot([])
+	return _patch_of(_snapshot([]))
+
+## The patch from [param current], a snapshot of the element, against the baseline.
+func _patch_of(current: Dictionary) -> Dictionary:
 	var patch := {}
 	var kinds := _kinds()
 	for key in current:
@@ -111,8 +114,10 @@ func changed_fields() -> PackedStringArray:
 			out.append(str(key))
 	return out
 
-## Patch the changed fields through [param client] ([method OWClient.patch]), then start the session again from the
-## element as it is, so a second commit sends only what changed after this one. Sends nothing when nothing changed (a
+## Patch the changed fields through [param client] ([method OWClient.patch]). Once the patch lands, the session starts
+## again from the element as it was when the patch was built (what was sent, the read's seal as it was read), never as
+## it is when the answer comes: a change made while the patch is in flight is still to send, and a second commit sends
+## only what changed after this one was built. Sends nothing when nothing changed (a
 ## patch that changes nothing still moves [code]updated_at[/code], a false edit in everyone's change feed) and answers
 ## the element as it is. [param type] is the element's type slug; left out, the model's own type, or the served
 ## Dictionary's [code]type[/code]. Answers the client's [OWClient.Reply]: the server's element on success; on a
@@ -129,12 +134,13 @@ func commit(client: OWClient, type: String = "") -> OWClient.Reply:
 		return _refused("OWEdit.commit: needs the element's type: the element names none, so pass it.")
 	if _id == "":
 		return _refused("OWEdit.commit: the element has no id, so there is nothing to patch. Create it first.")
-	var patch := build_patch()
+	var sent := _snapshot([])
+	var patch := _patch_of(sent)
 	if patch.is_empty():
 		return OWClient.Reply.of(_element)
 	var r: OWClient.Reply = await client.patch(type, _id, patch)
 	if r.ok:
-		rebase()
+		_baseline = sent
 	return r
 
 ## Take the element as it is now as the new start, dropping what was pending.

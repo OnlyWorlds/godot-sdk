@@ -46,6 +46,15 @@ build. The entries below are in the detail a maintainer needs; the history befor
   `OK`, `ERR_DOES_NOT_EXIST` when no file holds the id, and `ERR_INVALID_DATA`, nothing removed, for a folder holding
   `world.json`, `elements/` or `spatial/` in another case. Follows the Unity SDK's `OWFolderWriter.DeleteElement`.
 
+### Fixed
+
+- **`OWEdit.commit` no longer loses a change made while its patch is in flight.** A commit awaits the server's
+  answer, and a game can change the element meanwhile (a frame later, another system). The session used to start
+  again from the element as it was when the answer came, so that change counted as already saved and was never sent.
+  It now starts again from the element as it was when the patch was built, what was sent, so the change is still
+  pending and goes in the next commit. The read's `left_out_seal` is kept as it was read. A failed commit still
+  leaves every edit pending.
+
 ## [0.24.0] - 2026-12-12
 
 A minor release because it adds public API: `OWEdit`, an edit session that saves an element you read by patching
