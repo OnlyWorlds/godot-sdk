@@ -405,6 +405,7 @@
   "OWClient.propose": {},
   "OWClient.remove_file": {},
   "OWClient.remove_image": {},
+  "OWClient.request": {},
   "OWClient.review_new_element": {},
   "OWClient.revoke_account_token": {},
   "OWClient.transport": {},

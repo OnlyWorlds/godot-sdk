@@ -8,7 +8,9 @@ extends RefCounted
 ##  - the source scan reads ow_client.gd, finds every request path it builds and fails on a value put in without the
 ##    checking helper _seg (an escape alone no longer passes), and on a path built some way the scan cannot read (a
 ##    concatenation, a variable, an unknown helper); it also asserts it found a plausible number of paths, so a scan
-##    that lost its shape fails instead of passing empty;
+##    that lost its shape fails instead of passing empty. One call is read apart: the raw request's (OWClient.request),
+##    whose path is the caller's own, sent as given as the TypeScript SDK's request sends it; test_request.gd holds
+##    what it refuses (a method not one of the five, a path not starting with / or carrying ? or #);
 ##  - the wire: calls with a value that is not one segment, each refused with nothing sent and the value named, and
 ##    calls with one-segment values that go out as given.
 
@@ -19,16 +21,24 @@ const UUID := "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f"
 const ID := UUID + "/hidden"
 
 ## The scan: each problem as a line, [] when every path is read and every substituted value goes through _seg. [param src] is
-## the client's source; [param stats] (a Dictionary) gets "paths", the request calls read.
+## the client's source; [param stats] (a Dictionary) gets "paths", the request calls read, and "raw", the calls inside
+## the raw request ([code]func request([/code]), which are not judged.
 static func scan(src: String, stats: Dictionary) -> PackedStringArray:
 	var problems := PackedStringArray()
 	var paths := 0
 	var literal_sites := 0
 	var helpers := {}
 	var calls := 0
+	var raw := 0
+	var in_raw_request := false
 	for raw_line in src.split("\n"):
 		var line := raw_line.strip_edges()
+		if raw_line.begins_with("func ") or raw_line.begins_with("static func "):
+			in_raw_request = raw_line.begins_with("func request(")
 		if line.begins_with("#") or line.begins_with("func _request("):
+			continue
+		if in_raw_request:
+			raw += line.count("_request(")
 			continue
 		var from := 0
 		while true:
@@ -68,6 +78,7 @@ static func scan(src: String, stats: Dictionary) -> PackedStringArray:
 		problems.append_array(_judge(arg["literal"], arg["values"], ret))
 	stats["paths"] = paths
 	stats["calls"] = calls
+	stats["raw"] = raw
 	stats["helpers"] = helpers.keys()
 	return problems
 
@@ -142,7 +153,7 @@ static func _judge(literal: String, values: PackedStringArray, where: String) ->
 		problems.append("a path format other than %s: " + where)
 	if slots != values.size():
 		problems.append("a path with %d slots and %d values: %s" % [slots, values.size(), where])
-	# _seg("id", id): the checking helper, named for the value it checks (type, id, field, a proposal's pid, a file's file_id or an account token's token_id).
+	# _seg("id", id): the checking helper, named for the value it checks (type, id, field, a proposal's pid, a file's file_id, or an account token's token_id).
 	var checked := RegEx.create_from_string('^_seg\\("(type|id|field|pid|file_id|token_id)", \\1\\)$')
 	for v in values:
 		if checked.search(v) == null:
@@ -159,6 +170,7 @@ func test_source_every_value_in_a_request_path_goes_through_seg(t) -> void:
 	# The shape guard: a scan that found few paths lost its shape. The client builds 28 call sites and one helper.
 	t.ok(stats["paths"] >= 19, "the scan found %d request paths; it lost its shape" % stats["paths"])
 	t.eq(stats["helpers"], ["_element_path"], "the path helpers the scan reads")
+	t.eq(stats["raw"], 1, "one call read apart: the raw request's own")
 	t.done()
 
 func test_source_no_other_file_makes_a_request(t) -> void:
@@ -212,6 +224,14 @@ func test_the_scan_refuses_what_it_should(t) -> void:
 	t.ok(not scan(helper, {}).is_empty(), "the scan refuses a raw value in the path helper")
 	var escaped_only := 'await _request("PUT", _element_path(type, id), [])\nstatic func _element_path(type: String, id: String) -> String:\n\treturn "/%s/%s/" % [type.uri_encode(), id.uri_encode()]\n'
 	t.ok(not scan(escaped_only, {}).is_empty(), "the scan refuses a helper that only escapes")
+	# Only the raw request's own body is read apart: a variable path in any other function is refused.
+	for head in ["func request_all():", "static func request():", "func f():\n\tvar request := 1"]:
+		var other := scan(head + "\n\tawait _request(\"GET\", path, q)\n", {})
+		t.ok(not other.is_empty(), "the scan refuses a variable path under %s" % JSON.stringify(head))
+	var stats := {}
+	t.eq(scan("func request(m, p):\n\treturn await _request(m, p, [], {})\nfunc g():\n\tawait _request(\"GET\", p, q)\n",
+		stats).size(), 1, "the raw request read apart, the next function judged again")
+	t.eq(stats["raw"], 1, "")
 	t.done()
 
 ## [name, what, call]: each route that takes a caller's string, with a value that is not one segment; what is named.
