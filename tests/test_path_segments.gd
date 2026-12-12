@@ -153,8 +153,8 @@ static func _judge(literal: String, values: PackedStringArray, where: String) ->
 		problems.append("a path format other than %s: " + where)
 	if slots != values.size():
 		problems.append("a path with %d slots and %d values: %s" % [slots, values.size(), where])
-	# _seg("id", id): the checking helper, named for the value it checks (type, id, field, a proposal's pid, a file's file_id, or an account token's token_id).
-	var checked := RegEx.create_from_string('^_seg\\("(type|id|field|pid|file_id|token_id)", \\1\\)$')
+	# _seg("id", id): the checking helper, named for the value it checks (type, id, field, a proposal's pid, a file's file_id, an account token's token_id or the draught's character_id).
+	var checked := RegEx.create_from_string('^_seg\\("(type|id|field|pid|file_id|token_id|character_id)", \\1\\)$')
 	for v in values:
 		if checked.search(v) == null:
 			problems.append("a value not checked by _seg (%s) in a request path: %s" % [v, where])
@@ -262,6 +262,8 @@ func _refused() -> Array:
 		["get_element (a leading dot)", "id", func(c): return await c.get_element("character", ".a")],
 		["get_element (a non-ASCII letter)", "id", func(c): return await c.get_element("character", "caf\u00e9")],
 		["get_element (a type with a trailing newline)", "type", func(c): return await c.get_element("character\n", UUID)],
+		["draught", "character_id", func(c): return await c.draught(ID)],
+		["draught (empty id)", "character_id", func(c): return await c.draught("")],
 	]
 
 func get_cases() -> Array:

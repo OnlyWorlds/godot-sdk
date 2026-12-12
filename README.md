@@ -119,6 +119,16 @@ await edit.commit(client)                     # patches name alone; a field set 
 It works the same on a served Dictionary, compares numbers by value (`3` read as `3.0` is no change), never sends the
 server's own keys, and sends back the read's `left_out_seal` with any change.
 
+**What one Character knows.** `draught(character_id, policy)` reads one Character as the world records her: her own
+element, the Events she was in, the Narratives she knows, what names her and more, for a character in your game
+that speaks only from that. A read key is enough; `compact` leaves out the empty sections.
+
+```gdscript
+var r := await client.draught(npc_id, {"components": ["self", "knowledge", "events"], "compact": true})
+for row in r.value.get("knowledge", []):
+	print(row["element"]["name"])               # a Narrative she knows
+```
+
 A route the client has no call for yet is one `request` away, on the same key, PIN and header rules:
 `await client.request("GET", "/world/hidden")` answers the body as served.
 
@@ -246,7 +256,7 @@ takes the port before your game does receives the links meant for it. Treat a li
 
 | Part | Classes | What it does |
 |---|---|---|
-| **Client** | `OWClient`, `OWEdit`, `OWJoin`, `OWSignIn`, `OWProposal` | The API: a player signed in through their browser to read their own worlds, read a world, list and page through its elements, the change feed, writes (create, upsert, patch, delete, link edits, bulk, and an edit session that patches only what changed), proposed changes (propose, the world's queue, accept, decline, withdraw, review a proposed new element), joining by invite link, images (upload one for an element's picture, remove it), files on elements (attach, list, download, remove), and a raw request for any route the client has no call of its own for. |
+| **Client** | `OWClient`, `OWEdit`, `OWJoin`, `OWSignIn`, `OWProposal` | The API: a player signed in through their browser to read their own worlds, read a world, list and page through its elements, the change feed, writes (create, upsert, patch, delete, link edits, bulk, and an edit session that patches only what changed), proposed changes (propose, the world's queue, accept, decline, withdraw, review a proposed new element), joining by invite link, images (upload one for an element's picture, remove it), files on elements (attach, list, download, remove), what one Character knows (the draught, for a character that speaks only from that), and a raw request for any route the client has no call of its own for. |
 | **Held world** | `OWWorldCache`, `OWSync` | A world held in the game and kept current from the API's change feed: a first walk, then only what changed, with the server's resets, rewinds and deletes applied; kept between launches in one file. |
 | **Models** | `OWCharacter`, `OWLocation`, … (all 22), `OWElement` | One class per element type, generated from the schema; `OWTypes.make(type, body)` builds the right one. |
 | **On disk** | `OWWorld`, `OWWorldArchive`, `OWWorldExport`, `OWFolderExport`, `OWJson` | World folders and `.owworld` files, read and written in the folder format's own bytes; the one-file download from a world's page on onlyworlds.com, read; a world on onlyworlds.com written as a folder. |

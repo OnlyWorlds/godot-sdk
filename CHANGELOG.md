@@ -42,6 +42,18 @@ build. The entries below are in the detail a maintainer needs; the history befor
   empty body. Refused, nothing sent: a method other than GET, POST, PUT, PATCH or DELETE in capitals, a path that
   does not start with `/` or carries `?` or `#`, a body on a GET, an unknown option or a value of the wrong type.
   Follows the TypeScript SDK's `request` and the Unity SDK's `RequestAsync`.
+- **The draught, `OWClient.draught(character_id, policy)`: what one Character knows, for a character in a game that
+  speaks only from that.** `GET /character/{id}/context`, answered as the packet the server serves (a Dictionary):
+  her element, what she holds, the Events she was in, the Narratives she knows, what names her, her sheet, what
+  changed around her, and the world's frame. The policy's keys (`components`, `mode`, `as_of`, `undated`, `since`,
+  `budget`, `depth`, `compact`, `lens`) are sent in the TypeScript SDK's order; `compact` left out is sent as
+  `false`, so the packet keeps its full shape whatever the server's own default, and `compact: true` leaves out the
+  empty sections and empty fields. A read: a world key goes without its PIN (a legacy key's with it); with the
+  config's `world`, an account token or no key reads it as their own access, or the public's, there. Refused,
+  nothing sent: an unknown key, a value of the wrong type (`as_of`, `budget` and `depth` take a whole float as JSON
+  reads one), a component that is empty or holds a comma, an id that is not one path segment. The refusals that
+  name the world reads an account token or no key may make now name the draught too. Follows the TypeScript SDK's
+  `draught` and the Unity SDK's `DraughtAsync`.
 
 ## [0.23.0] - 2026-12-12
 

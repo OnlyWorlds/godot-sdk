@@ -383,6 +383,7 @@
   "OWClient.create_removal_ticket": {},
   "OWClient.decline_proposal": {},
   "OWClient.delete": {},
+  "OWClient.draught": {},
   "OWClient.edit_links": {},
   "OWClient.error": {},
   "OWClient.file_download_link": {},
