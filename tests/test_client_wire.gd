@@ -82,6 +82,11 @@ func _doc() -> Dictionary:
 const BACKLINKS_EVERY_OPTION := {"source_type": "character", "field": "location", "fields": ["name"], "limit": 1,
 	"cursor": "c", "view_as": "public"}
 
+## Every key of the draught's policy at once, so each query parameter is judged (lens beside depth and budget is the
+## server's 422, not the wire's concern).
+const DRAUGHT_EVERY_KEY := {"components": ["self", "events"], "mode": "act", "as_of": 300, "undated": "exclude",
+	"since": "c", "budget": 5, "depth": 0, "compact": true, "lens": "l1"}
+
 ## Every write, every option given, with a body that holds each kind of key a write cleans or keeps.
 static func _writes(c: OWClient) -> void:
 	await c.create("character", {"name": "Ana", "world": "w1", "created_at": "t", "background": null, "x_tool": 1})
@@ -163,6 +168,10 @@ func _record() -> Array:
 		fake.body = "{\"data\":[],\"has_more\":false}"
 		await c.backlinks("location", "l1")
 		await c.backlinks("location", "l1", BACKLINKS_EVERY_OPTION)
+		# What one Character knows, bare and with every policy key, so each query parameter is checked.
+		fake.body = "{}"
+		await c.draught("c1")
+		await c.draught("c1", DRAUGHT_EVERY_KEY)
 		fake.body = "{\"changes\":[],\"has_more\":false,\"head\":0,\"cursor\":\"0\"}"
 		await c.changes({"since": "4:069620b9-0794-708d-8000-42b0ea685f38", "after": "2026-10-22T00:00:00Z"})
 		fake.headers = {"etag": "W/\"0:-\""}
@@ -201,6 +210,7 @@ func _record() -> Array:
 		await c.list("location", {"filter": {"parent_location": "p1"}})
 		await c.backlinks("location", "l1", BACKLINKS_EVERY_OPTION)
 		fake.body = "{}"
+		await c.draught("c1", DRAUGHT_EVERY_KEY)
 		await _writes(c)   # refused, nothing sent: neither writes
 		await _proposals(c)   # refused, nothing sent: neither proposes nor reads the queue
 		await _files(c)   # refused, nothing sent: files and images need a world key
@@ -367,10 +377,10 @@ func test_every_body_key_is_one_keel_declares(t) -> void:
 func test_the_recording_covers_every_read_and_write(t) -> void:
 	# An empty recording would pass the checks above with nothing checked.
 	var calls := await _record()
-	t.eq(calls.size(), 4 * (14 + 7 + 9 + 10 + 2) + 10 + 6 + 3,
-		("14 reads (two backlinks), 7 writes, 9 proposal calls, 10 files and images requests to keel and the kept place's "
-		+ "two (a walk and the move) on each world key "
-		+ "(list_all one page), 10 reads on an account token (the feed's three among them), 6 on no key (its roster and feed "
+	t.eq(calls.size(), 4 * (16 + 7 + 9 + 10 + 2) + 11 + 7 + 3,
+		("16 reads (two backlinks, two draughts), 7 writes, 9 proposal calls, 10 files and images requests to keel and the "
+		+ "kept place's two (a walk and the move) on each world key "
+		+ "(list_all one page), 11 reads on an account token (the feed's three among them), 7 on no key (its roster and feed "
 		+ "refused); neither "
 		+ "writes, proposes nor sends a file; the keyless preview and redeem, and a person's join on an account token"))
 	var paths := {}
@@ -386,11 +396,11 @@ func test_the_recording_covers_every_read_and_write(t) -> void:
 			"POST /api/v2/character/c1/review", "GET /api/v2/location/l1/files", "GET /api/v2/world/files",
 			"POST /api/v2/location/l1/files", "GET /api/v2/location/l1/files/f1/download", "DELETE /api/v2/location/l1/files/f1",
 			"POST /api/v2/media/ticket", "POST /api/v2/media/remove-ticket", "GET /api/v2/location/l1/backlinks",
-			"POST /api/v2/me/kept"]:
+			"POST /api/v2/me/kept", "GET /api/v2/character/c1/context"]:
 		t.ok(paths.has(p), "%s is recorded" % p)
 	t.eq(calls.filter(func(c): return c.method == "GET" and c.url.contains("/changes/?since=kept&")).size(), 4,
 		"a walk from the kept place on each world key")
-	t.eq(calls.filter(func(c): return c.url.contains("world=")).size(), 14,
+	t.eq(calls.filter(func(c): return c.url.contains("world=")).size(), 16,
 		"the world reads of an account token (its feed's three among them) and of no key")
 	t.eq(calls.filter(func(c): return c.url.contains("/changes/") and c.url.contains("world=w1")).size(), 3,
 		"the feed on an account token names its world")
@@ -479,6 +489,28 @@ func test_the_backlinks_options_send_every_query_parameter_keel_declares_world_f
 		var s: Array = sent[i].duplicate()
 		s.sort()
 		t.eq(s, declared, "with a world (%d)" % i)
+	t.done()
+
+func test_the_draught_policy_sends_every_query_parameter_keel_declares_world_from_an_account_token_or_no_key(t) -> void:
+	# The nine policy keys are every key keel's document declares on the draught, but world: an account token's or a
+	# keyless reader's world, sent beside them from those clients with a world, as the TypeScript SDK's draught() sends
+	# it; a world key reads its own world and sends none. A key keel adds there fails here: add it to the policy.
+	var declared: Array = _doc()["paths"]["/api/v2/character/{id}/context"]["GET"]["query"].duplicate()
+	declared.sort()
+	t.ok(declared.has("world"), "keel declares world= on the draught")
+	var fake = Fake.new()
+	for config in [{"api_key": "ow_w_test"}, {"api_key": "ow_a_test", "world": "w1"}, {"world": "w1"}]:
+		config.merge({"base_url": BASE, "transport": fake})
+		await OWClient.new(config).draught("c1", DRAUGHT_EVERY_KEY)
+	var sent: Array = fake.calls.map(func(q): return Array(q.url.get_slice("?", 1).split("&")).map(func(p): return p.get_slice("=", 0)))
+	t.eq(sent.size(), 3, "three requests")
+	if sent.size() == 3:
+		t.eq(sent[0], ["components", "mode", "as_of", "undated", "since", "budget", "depth", "compact", "lens"],
+			"a world key, in the TypeScript SDK's order")
+		for i in [1, 2]:
+			var s: Array = sent[i].duplicate()
+			s.sort()
+			t.eq(s, declared, "with a world (%d)" % i)
 	t.done()
 
 func test_the_backlinks_page_reads_every_key_keel_serves_and_no_other(t) -> void:

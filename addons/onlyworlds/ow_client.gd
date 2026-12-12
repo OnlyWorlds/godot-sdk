@@ -37,7 +37,8 @@ extends RefCounted
 ## Images ([method upload_image], [method remove_image]) and files on elements ([method upload_file],
 ## [method list_files], [method world_files], [method file_download_link], [method remove_file]) go in two steps: a
 ## ticket from the API with the key and PIN, then the bytes to the upload host the ticket names, with the ticket alone.
-## Mirrors the TypeScript SDK's [code]OwV2Client[/code].
+## What one Character knows, for a character that speaks only from that: [method draught]. A route with no call of its
+## own here: [method request], on the same rules. Mirrors the TypeScript SDK's [code]OwV2Client[/code].
 ##
 ## [codeblock]
 ## var writer := OWClient.new({"api_key": "ow_w_...", "api_pin": "your-pin", "client": "my-game"})
@@ -87,7 +88,11 @@ const _UPLOAD_IMAGE_KEYS := ["key", "ticket"]
 const _REMOVE_IMAGE_KEYS := ["ticket"]
 const _FILE_TICKET_KEYS := ["kind", "label"]
 const _UPLOAD_FILE_KEYS := ["name", "kind", "label", "ticket", "on_progress"]
-const _WORLD_READS := "list, list_all, get_element, get_world and backlinks"
+const _DRAUGHT_KEYS := ["components", "mode", "as_of", "undated", "since", "budget", "depth", "compact", "lens"]
+const _REQUEST_KEYS := ["query", "body", "idempotency_key", "if_match", "if_none_match", "write", "element_write",
+	"proposable", "world_read", "account_token", "auth"]
+const _REQUEST_METHODS := ["GET", "POST", "PUT", "PATCH", "DELETE"]
+const _WORLD_READS := "list, list_all, get_element, get_world, draught and backlinks"
 ## Around the refusal [method _seg] puts in a path for a value that is not one segment.
 const _REFUSED_OPEN := "\u0001"
 const _REFUSED_CLOSE := "\u0002"
@@ -715,6 +720,75 @@ func backlinks(type: String, id: String, options: Dictionary = {}) -> Reply:
 	page.total = int(total) if (total is float or total is int) else null
 	r.value = page
 	return r
+
+# -- The draught ----------------------------------------------------------------------------------------------------------
+
+## [code]GET /character/{id}/context[/code], the draught: what one Character knows, as the recorded world holds it, in
+## one read, for an NPC that speaks only from that. The packet as served, a Dictionary: her element, what she holds and
+## sits in, her open work, how she works, the Events she was in, the Narratives she knows, everything else that names
+## her, her sheet, what changed around her ([code]since[/code]) and who plays whom, with the world's name and calendar
+## beside; each row carries the element as this reader is served it in a list, beside [code]via[/code],
+## [code]her_links[/code] and [code]grade[/code]. Nothing is inferred. A [code]cut[/code] that is not empty means the
+## serving is partial.
+## [br][br]
+## [param policy], each key optional: [code]components[/code] (the sections to serve, an Array of Strings joined by
+## commas: [code]self[/code], [code]role[/code], [code]work[/code], [code]style[/code], [code]events[/code],
+## [code]knowledge[/code], [code]names[/code], [code]sheet[/code], [code]recent[/code], [code]messages[/code],
+## [code]room[/code], [code]proposed[/code], [code]roster[/code]; by default every one but [code]messages[/code],
+## [code]room[/code] and [code]proposed[/code], each served only when named), [code]mode[/code] ([code]voice[/code], her
+## slice as she would read it, the default; [code]act[/code], through this reader's own view), [code]as_of[/code] (a
+## horizon in the world's time unit, a filter on the elements' own dates, not time travel), [code]undated[/code]
+## ([code]include[/code] or [code]exclude[/code] the undated Events), [code]since[/code] (for [code]recent[/code]: a
+## change feed cursor or an ISO 8601 time), [code]budget[/code] (items per section, 1 to 1000, default 50),
+## [code]depth[/code] (the sheet's reach, 1 or 0), [code]compact[/code] and [code]lens[/code] (a lens id: the packet adds
+## [code]lenses[/code], one frame with that lens read for this reader's own view; beside [code]depth[/code] or
+## [code]budget[/code] the server answers 422). Sent in that order; an empty value sends nothing. [code]compact[/code]
+## true leaves out every empty section and an empty [code]cut[/code] (the frame and every null stay) and each element
+## body's empty fields ([code]id[/code], [code]type[/code] and [code]name[/code] always stay); left out,
+## [code]compact=false[/code] is sent, so the packet keeps its full shape whatever the server's own default (false until
+## 2027-05-02, when it becomes true). With no policy key but [code]compact[/code], a read of this reader's own Character
+## adds one frame per lens it starts with.
+## [br][br]
+## A read: a world key goes without its PIN (a legacy key's goes with it). The owner's keys, co-builders and
+## contributors read any Character they can see; a player seat or a guest its own Character only (another id is a 404).
+## On a client with [member world] set, an account token reads the draught as the account's own access there, and no
+## key reads it as the public reads the world. Refused, nothing sent: an unknown key, a value of the wrong type
+## ([code]as_of[/code], [code]budget[/code] and [code]depth[/code] are whole numbers, a whole float as JSON reads one
+## included), a component that is empty or holds a comma, an id that is not one path segment. Mirrors the TypeScript
+## SDK's [code]draught[/code] and the Unity SDK's [code]DraughtAsync[/code].
+## [codeblock]
+## var r := await client.draught(npc_id, {"components": ["self", "knowledge", "events"], "compact": true})
+## if r.ok:
+##     for row in r.value.get("knowledge", []):
+##         print(row["element"]["name"])                                  # a Narrative she knows
+## [/codeblock]
+func draught(character_id: String, policy: Dictionary = {}) -> Reply:
+	var refused := _check(policy, _DRAUGHT_KEYS, "draught")
+	if refused != "":
+		return _refused(refused)
+	var components := _names(policy, "components")
+	for c in components:
+		if c == "" or c.contains(","):
+			return _refused(("draught: each component is one section's name, not empty and without a comma; got %s. "
+				+ "Nothing was sent.") % JSON.stringify(c))
+	var query := [
+		["components", ",".join(components)],
+		["mode", _opt(policy, "mode")],
+		["as_of", _whole_text(policy.get("as_of"))],
+		["undated", _opt(policy, "undated")],
+		["since", _opt(policy, "since")],
+		["budget", _whole_text(policy.get("budget"))],
+		["depth", _whole_text(policy.get("depth"))],
+		# Left out, false is sent: the full packet whatever the server's own default, which turns true on 2027-05-02.
+		["compact", "true" if policy.get("compact") == true else "false"],
+		["lens", _opt(policy, "lens")],
+	].filter(func(p): return p[1] != "")
+	return _object(await _request("GET", "/character/%s/context" % _seg("character_id", character_id), query,
+		{"world_read": true}))
+
+## A whole number as the query sends it ([code]300[/code], a float as JSON reads one included), or "" for null.
+static func _whole_text(v: Variant) -> String:
+	return "" if v == null else str(int(v))
 
 # -- The change feed ----------------------------------------------------------------------------------------------------
 
@@ -1761,6 +1835,74 @@ func _element(type: String, r: Reply) -> Reply:
 		r.value = OWTypes.make(type, r.value)
 	return r
 
+# -- The raw request ------------------------------------------------------------------------------------------------------
+
+## Any route of the server's, on this client's own rules: the way to a route no typed call here makes yet. Answers the
+## body as served (any JSON value, as Godot's JSON reads it: every number a float, a time the string it was), or null
+## for an empty body (a 204). [param method] is [code]GET[/code], [code]POST[/code], [code]PUT[/code], [code]PATCH[/code]
+## or [code]DELETE[/code], in capitals; [param path] the route under [member base_url], starting with [code]/[/code]
+## ([code]/world/files[/code]), its query in [code]query[/code].
+## [br][br]
+## [param options], each optional: [code]query[/code] (a String without its [code]?[/code], sent as given: escape its
+## values yourself), [code]body[/code] (any JSON value, sent as compact JSON with [code]Content-Type[/code]; never on a
+## GET), [code]idempotency_key[/code], [code]if_match[/code] (a [code]change_seq[/code], sent quoted as
+## [code]If-Match[/code]), [code]if_none_match[/code] (a tag, sent as given; a 304 then answers null, with the status
+## and the headers on [member Reply.response]), [code]write[/code] (a write the server reads [code]X-OW-Agent[/code] on:
+## an agent client sends it), [code]element_write[/code] (a write the server reads [code]X-OW-Client[/code] on: the
+## client's name goes), [code]proposable[/code] (a write the server may answer 202 with a proposal: the 202 is then an
+## error carrying [member OWApiError.proposal], never a body that is not the element), [code]world_read[/code] (a GET
+## the server serves an account token or no key with [code]world=[/code]: on a client with [member world] set,
+## [code]world=<id>[/code] goes after the query), [code]account_token[/code] ([code]"path"[/code] or
+## [code]"world"[/code]: a route the server declares the account token on beside the world key; with
+## [code]"world"[/code] its world is named with [code]world=[/code], with [code]"path"[/code] the path names it) and
+## [code]auth[/code] (false for a route served with no credential, the health pulse: no key, PIN or Bearer, no
+## [code]world=[/code]).
+## [br][br]
+## What it adds is what every typed call adds: the key as [code]API-Key[/code] or an account token as its Bearer, the
+## PIN only where the server checks it (any method but GET, [code]GET /me[/code], and every request of a legacy key),
+## and the write headers asked for. An account token and a keyless client are refused here exactly where the typed calls
+## refuse them. What it never does: clean the body. The typed writes leave the server's own keys out and refuse a
+## known-of stub; this sends the body as given, so the caller owns its shape: prefer the typed calls for elements.
+## Refused, nothing sent: another method, a path that is empty, does not start with [code]/[/code] or carries a
+## [code]?[/code] or a [code]#[/code], a body on a GET, an unknown option or a value of the wrong type, a body JSON
+## cannot carry (a NaN, an infinity, nested past 256). Mirrors the TypeScript SDK's [code]request[/code] and the Unity
+## SDK's [code]RequestAsync[/code].
+## [codeblock]
+## var r := await client.request("GET", "/world/hidden")
+## if r.ok:
+##     print(r.value)                                               # the body as served
+## [/codeblock]
+func request(method: String, path: String, options: Dictionary = {}) -> Reply:
+	if not _REQUEST_METHODS.has(method):
+		return _refused("request: the method is one of %s, in capitals. Nothing was sent." % ", ".join(_REQUEST_METHODS))
+	if path == "" or not path.begins_with("/") or path.contains("?") or path.contains("#"):
+		return _refused(("request: the path is the route under base_url, starting with '/'; its query goes in the "
+			+ "query option. Nothing was sent."))
+	var refused := _check(options, _REQUEST_KEYS, "request")
+	if refused != "":
+		return _refused(refused)
+	if options.get("body") != null and method == "GET":
+		return _refused("request: a GET carries no body. Nothing was sent.")
+	var write: bool = options.get("write") == true
+	var named: bool = options.get("element_write") == true
+	var tag := _opt(options, "if_none_match")
+	return await _request(method, path, [], {
+		"raw_query": _opt(options, "query"),
+		"body": options.get("body"),
+		"idempotency_key": _opt(options, "idempotency_key"),
+		"if_match": options.get("if_match"),
+		"if_none_match": tag,
+		"not_modified": tag != "",
+		"write": write and named,
+		"agent": write and not named,
+		"named": named and not write,
+		"proposable": options.get("proposable") == true,
+		"world_read": options.get("world_read") == true,
+		"account_token": _opt(options, "account_token"),
+		"auth": options.get("auth") != false,
+		"allow_empty": true,
+	})
+
 # -- The one request path -----------------------------------------------------------------------------------------------
 
 ## Every call's request: the credential rules, then the send, then the server's envelope on a non-2xx. [param query] is
@@ -1773,6 +1915,8 @@ func _element(type: String, r: Reply) -> Reply:
 ## element write, propose, accept or review: [code]X-OW-Client[/code], and [code]X-OW-Agent[/code] on an agent client, the
 ## operations the server's document declares both on), [code]agent[/code] ([code]X-OW-Agent[/code] alone on an
 ## agent client, never [code]X-OW-Client[/code]: the file ticket, the one files route the API document lists it on),
+## [code]named[/code] ([code]X-OW-Client[/code] alone, never [code]X-OW-Agent[/code]: a raw request's
+## [code]element_write[/code]), [code]raw_query[/code] (a query sent as given, before [param query]'s pairs),
 ## [code]proposable[/code] (a 202 is a proposal, never the element) and
 ## [code]allow_empty[/code] (an empty 2xx body answers null). The value is the parsed body. The rule is the Unity
 ## SDK's [code]RequestWithResponseAsync[/code] and the TypeScript SDK's [code]request()[/code].
@@ -1801,9 +1945,15 @@ func _request(method: String, path: String, query: Array, how: Dictionary = {}) 
 	var pairs := query.duplicate()
 	if (reads or token_route == "world") and world != "":
 		pairs.append(["world", world])
+	var parts := PackedStringArray()
+	var raw: String = how.get("raw_query", "")
+	if raw != "":
+		parts.append(raw)   # the raw request's query, sent as given
+	for p in pairs:
+		parts.append(p[0] + "=" + str(p[1]).uri_encode())
 	var url := base_url + path
-	if not pairs.is_empty():
-		url += "?" + "&".join(pairs.map(func(p): return p[0] + "=" + str(p[1]).uri_encode()))
+	if not parts.is_empty():
+		url += "?" + "&".join(parts)
 	var headers := {}
 	if not auth or keyless:
 		pass   # the health pulse, or a keyless reader's world read: no credential at all
@@ -1829,7 +1979,7 @@ func _request(method: String, path: String, query: Array, how: Dictionary = {}) 
 	var write: bool = how.get("write", false)
 	if agent and (write or how.get("agent", false)):
 		headers["X-OW-Agent"] = "1"
-	if write:
+	if write or how.get("named", false):
 		headers["X-OW-Client"] = client_name
 	var tag: String = how.get("if_none_match", "")
 	if tag != "":
@@ -1944,7 +2094,7 @@ static func _check(options: Dictionary, keys: Array, call: String) -> String:
 			"limit":
 				if not (v is int):
 					return "%s: limit is an int; got %s. Nothing was sent." % [call, type_string(typeof(v))]
-			"expand", "fields", "ids", "add", "remove":
+			"expand", "fields", "ids", "add", "remove", "components":
 				var names_ok: bool = v is PackedStringArray or (v is Array and v.all(func(x): return x is String))
 				if not names_ok:
 					return "%s: %s is an Array of Strings; got %s. Nothing was sent." % [call, k, var_to_str(v)]
@@ -1954,6 +2104,15 @@ static func _check(options: Dictionary, keys: Array, call: String) -> String:
 				if not whole:
 					return ("%s: if_match is a whole number (an element's change_seq, as read); got %s. Nothing was "
 						+ "sent.") % [call, var_to_str(v)]
+			"as_of", "budget", "depth":
+				var whole_number: bool = v is int or (v is float and v == floorf(v) and absf(v) < 9007199254740992.0)
+				if not whole_number:
+					return "%s: %s is a whole number; got %s. Nothing was sent." % [call, k, var_to_str(v)]
+			"account_token":
+				if not (v is String and (v == "path" or v == "world")):
+					return "%s: account_token is \"path\" or \"world\"; got %s. Nothing was sent." % [call, var_to_str(v)]
+			"body":
+				pass   # any JSON value; what JSON cannot carry is refused when it is sent
 			"if_none_match":
 				if not (v is String and v != ""):
 					return ("%s: if_none_match is the etag of an earlier read, a non-empty string; got %s. Nothing was "
@@ -1965,7 +2124,7 @@ static func _check(options: Dictionary, keys: Array, call: String) -> String:
 			"on_progress":
 				if not (v is Callable):
 					return "%s: on_progress is a Callable; got %s. Nothing was sent." % [call, type_string(typeof(v))]
-			"atomic", "create_only":
+			"atomic", "create_only", "compact", "write", "element_write", "proposable", "world_read", "auth":
 				if not (v is bool):
 					return "%s: %s is a bool; got %s. Nothing was sent." % [call, k, type_string(typeof(v))]
 			"filter":
