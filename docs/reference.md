@@ -74,7 +74,9 @@ elements back. The reads: `health`, `get_world`, `me`, `members`, `list` (one pa
 `get_element`, `backlinks` (a page of what links to an element), `changes` (a page of the change feed) and `changes_head` (its tip, conditional on the last ETag);
 `changes({"since": OWClient.KEPT_PLACE})` walks from the place the server keeps for the key, and `keep_my_place`
 moves that place once a walk is taken in, for a game that keeps no cursor of its own. The
-writes: `create`, `upsert`, `patch`, `delete`, `edit_links` (the one way to change a link array) and `bulk`. The
+writes: `create`, `upsert`, `patch`, `delete`, `edit_links` (the one way to change a link array) and `bulk`; the
+world's own settings: `patch_world` (only the keys sent; a read body handed back leaves out `WORLD_READ_ONLY_FIELDS`,
+and who may change which key is the server's rule). The
 proposed changes: `propose`, `list_proposals`, `world_proposals`, `accept_proposal`, `decline_proposal`,
 `withdraw_proposal` and `review_new_element`. Images: `create_media_ticket`, `upload_image`, `create_removal_ticket`
 and `remove_image`. Files on elements: `list_files`, `world_files`, `create_file_ticket`, `upload_file`,

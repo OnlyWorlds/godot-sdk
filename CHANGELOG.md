@@ -16,6 +16,20 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **The world's own settings, `OWClient.patch_world(partial)`: move a world's current time, or keep a game's own
+  state on the world.** `PATCH /world/` with only the keys given, answering the world as the server holds it after.
+  A body read with `get_world` can be sent back whole: the server's own keys and the world's read-only ones
+  (`OWClient.WORLD_READ_ONLY_FIELDS`: `id`, `slug`, `public_page`, `public_read`, `agent_narrator_rule`,
+  `agent_writes_proposed`, `origin`, `counts`) are left out, and everything else goes as given, `null` included, so
+  an extension key (`x_*`, `atlas_*`, `shadow_*`) is set or removed and `source` and `producer` set or clear the
+  world's origin. Sent with the key and its PIN, without `X-OW-Agent` or `X-OW-Client`. Who may change which key is
+  the server's rule: the owner any, a co-builder every one but `owner_character`, a refusal answered as a 403 that
+  `is_owner_only()` names. The caller's Dictionary is copied, never changed; an account token, a keyless client and
+  a body JSON cannot carry are refused, nothing sent. Follows the TypeScript SDK's `patchWorld` and the Unity SDK's
+  `PatchWorldAsync`.
+
 ## [0.24.0] - 2026-12-12
 
 A minor release because it adds public API: `OWEdit`, an edit session that saves an element you read by patching

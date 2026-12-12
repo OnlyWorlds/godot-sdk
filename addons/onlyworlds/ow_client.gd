@@ -30,7 +30,8 @@ extends RefCounted
 ## ([method create], [method upsert], [method patch], [method delete], [method edit_links], [method bulk]) go with the
 ## PIN, [code]X-OW-Client[/code] (the config's [code]client[/code]) and, on a client the config declares an agent,
 ## [code]X-OW-Agent[/code], as do [method propose], [method accept_proposal] and [method review_new_element]; an
-## account token and a keyless client write nothing. A proposed change waits beside an element for a keeper:
+## account token and a keyless client write nothing. The world's own settings ([method patch_world]) go with the PIN
+## alone. A proposed change waits beside an element for a keeper:
 ## [method propose], the
 ## queue ([method list_proposals], [method world_proposals]) and its decisions ([method accept_proposal],
 ## [method decline_proposal], [method withdraw_proposal], [method review_new_element]), each row an [OWProposal].
@@ -56,6 +57,15 @@ const DEFAULT_CLIENT_NAME := "godot-sdk"
 ## blacklist that must never become a whitelist: extension keys ([code]x_*[/code]) pass through every write untouched.
 ## The Unity SDK's [code]OWPayload.ReadOnlyFields[/code], the TypeScript SDK's [code]READ_ONLY_FIELDS[/code].
 const READ_ONLY_FIELDS := ["world", "type", "created_at", "updated_at", "change_seq", "known_of"]
+## Keys a world read carries that [method patch_world] leaves out on top of [constant READ_ONLY_FIELDS], so a
+## [method get_world] body can be sent back: [code]id[/code], the public page's two ([code]slug[/code],
+## [code]public_page[/code]) and the owner's switches ([code]public_read[/code], [code]agent_narrator_rule[/code],
+## [code]agent_writes_proposed[/code]), each set on the world's page on onlyworlds.com, never by this route;
+## [code]origin[/code] (served, and written as [code]source[/code] and [code]producer[/code]); [code]counts[/code] (on a
+## world read only). Each would be a 422 or a 403. [code]owner_character[/code] is taken and stays in. The TypeScript
+## SDK's [code]WORLD_READ_ONLY_FIELDS[/code], the Unity SDK's [code]OWPayload.WorldReadOnlyFields[/code].
+const WORLD_READ_ONLY_FIELDS := ["id", "slug", "public_page", "public_read", "agent_narrator_rule", "agent_writes_proposed",
+	"origin", "counts"]
 ## The key kinds, as [method key_kind_of] reads them.
 const KEY_WRITE := "write"
 const KEY_READ := "read"
@@ -433,6 +443,41 @@ func health() -> Reply:
 ## [code]getWorld[/code].
 func get_world() -> Reply:
 	return _object(await _request("GET", "/world/", [], {"world_read": true}))
+
+## [code]PATCH /world/[/code]: change the world's own settings, only the keys sent, and answer the world as the server holds
+## it after, the body as served. A simulation moves the world's now ([code]time_range_current[/code], in
+## [code]time_basic_unit[/code]) or keeps its own settings on the world as extension keys ([code]x_*[/code],
+## [code]atlas_*[/code], [code]shadow_*[/code]: kept as given at the top level of the world's body, at most 64 KB in all;
+## [code]null[/code] removes one). The world's origin is written as the plain keys [code]source[/code] and
+## [code]producer[/code] (each a Dictionary, or null to clear it; the folder format's provenance lines) and served back
+## under [code]origin[/code].
+## [br][br]
+## [param partial] is copied, never changed; a [method get_world] body can be sent back whole: the server-managed keys
+## ([constant READ_ONLY_FIELDS]) and the world's own read-only ones ([constant WORLD_READ_ONLY_FIELDS]) are left out,
+## and everything else is sent as given, [code]null[/code] included. Sent with the key and its PIN, as every write is,
+## and without [code]X-OW-Agent[/code] or [code]X-OW-Client[/code], which the server reads on element writes only. A
+## world-settings edit is not in the change feed: compare [method get_world]'s [code]updated_at[/code].
+## [br][br]
+## Who may change what is the server's rule, and the client sends what it is given: the owner's key any key PATCH takes;
+## a co-builder's every one of them but [code]owner_character[/code], plus [code]source[/code], [code]producer[/code]
+## and extension keys; any other member's key nothing. A key sent beyond that is a 403
+## ([method OWApiError.is_owner_only]); a key PATCH does not take, or a bad value, a 422 naming it in
+## [member OWApiError.param]. Refused, nothing sent: an account token and a keyless client (a world key's call), a body
+## JSON cannot carry (a NaN, an infinity, one that holds itself, nested past 256). Mirrors the TypeScript SDK's
+## [code]patchWorld[/code] and the Unity SDK's [code]PatchWorldAsync[/code].
+## [codeblock]
+## var r := await client.patch_world({"time_range_current": 1204, "x_my_game": {"season": "winter"}})
+## if r.ok:
+##     print(r.value["time_range_current"])                         # the world's now, as kept
+## [/codeblock]
+func patch_world(partial: Dictionary) -> Reply:
+	var why := []
+	var body = _copy_body(partial, [], "", why)
+	if not why.is_empty():
+		return _refused(why[0] if why[0] == _BODY_TOO_DEEP else "patch_world: %s. Nothing was sent." % why[0])
+	for f in READ_ONLY_FIELDS + WORLD_READ_ONLY_FIELDS:
+		body.erase(f)
+	return _object(await _request("PATCH", "/world/", [], {"body": body}))
 
 ## [code]GET /me/[/code]: who this world key is, the body as served: [code]{world, scope, kind, role, membership,
 ## character, lenses, name?, ends_at?, kept_cursor, front_door, reading_aids}[/code]. [code]ends_at[/code], on an AI's
