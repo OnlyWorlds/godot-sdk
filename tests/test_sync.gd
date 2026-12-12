@@ -419,3 +419,119 @@ func test_incremental_a_bodiless_upsert_whose_get_fails_answers_that_error_and_l
 	t.eq(cache.cursor_token, "100:x", "")
 	t.ok(not cache.has(ID_A), "")
 	t.done()
+
+# -- One sync at a time on a cache --------------------------------------------------------------------------------------
+
+## A transport that answers from a script, and holds one request (by its index) until the test calls [method release]:
+## a walk in flight that another sync can meet.
+class Paused extends OWTransport:
+	signal released
+	var calls: Array = []
+	## [status, body] pairs, given in order; after them 200 and an empty object.
+	var answers: Array = []
+	var hold_at := -1
+	func send(request: OWTransport.Request) -> OWTransport.Response:
+		calls.append(request)
+		var a: Array = answers.pop_front() if not answers.is_empty() else [200, "{}"]
+		if calls.size() - 1 == hold_at:
+			await released
+		var r := OWTransport.Response.new()
+		r.status = a[0]
+		r.body = a[1]
+		return r
+	func release() -> void:
+		released.emit()
+
+static func _go(box: Dictionary, work: Callable) -> void:
+	box["value"] = await work.call()
+	box["done"] = true
+
+static func _until(t, done: Callable, ms := 5000) -> void:
+	var until := Time.get_ticks_msec() + ms
+	while not done.call() and Time.get_ticks_msec() < until:
+		await t.tree.process_frame
+
+## A baseline whose last list request is held, then answers 500: a first sync that fails after a second has answered.
+static func _held_baseline() -> Paused:
+	var p := Paused.new()
+	p.answers.append([200, _head(9)])
+	for i in OWTypes.slugs().size() - 1:
+		p.answers.append([200, EMPTY_PAGE])
+	p.answers.append([500, "{}"])
+	p.hold_at = OWTypes.slugs().size()
+	return p
+
+static func _cache_at_five() -> OWWorldCache:
+	var cache := _cache()
+	cache.upsert(OWTypes.make("character", {"id": ID_A, "name": "Held"}))
+	cache.set_cursor(5, "5", null, "2026-12-12T00:00:00Z")
+	return cache
+
+## The shape a game meets when a scene starts a sync and the next scene starts another on the same cache: the second
+## is refused with nothing sent, and the first answers its own failure and puts the cache back. Without the refusal,
+## the second walked beside the first, answered ok at cursor 9, and the first's put-back then rolled the cache back to
+## cursor 5 under a sync that had reported success.
+func test_a_second_sync_while_one_is_in_flight_is_refused(t) -> void:
+	var cache := _cache_at_five()
+	var first := _held_baseline()
+	var box := {}
+	_go(box, func(): return await OWSync.baseline(_client(first), cache))
+	await _until(t, func(): return first.calls.size() > first.hold_at)
+	t.eq(first.calls.size(), first.hold_at + 1, "the first sync's last list request is in flight")
+	t.ok(cache.syncing, "the cache says a sync is in flight")
+	var second = Fake.new()
+	second.then(200, _head(9))
+	for type in OWTypes.slugs():
+		second.then(200, "{\"data\":[{\"id\":\"%s\",\"name\":\"New\"}],\"has_more\":false,\"next_cursor\":null}" % ID_B
+			if type == "character" else EMPTY_PAGE)
+	var r: OWClient.Reply = await OWSync.incremental(_client(second), cache)
+	t.ok(r.error != null and r.error.kind == OWApiError.REFUSED and r.error.message.contains("already in flight"),
+		"the second sync is refused (got %s)" % [r.error.message if r.error != null else "ok"])
+	t.ok(r.error != null and r.error.message.ends_with("Nothing was sent."), "the refusal says so")
+	t.eq(second.calls.size(), 0, "the second sync sent nothing")
+	var third = Fake.new()
+	var b: OWClient.Reply = await OWSync.baseline(_client(third), cache)
+	t.ok(b.error != null and b.error.kind == OWApiError.REFUSED, "a baseline is refused too: a refusal leaves the first's mark")
+	t.eq(third.calls.size(), 0, "")
+	first.release()
+	await _until(t, func(): return box.get("done", false))
+	var a: OWClient.Reply = box.get("value")
+	t.ok(a != null and a.error != null and a.error.status == 500, "the first sync answers its own failure")
+	if r.ok:
+		t.eq(cache.cursor, (r.value as OWSync.Result).cursor, "a sync that answered ok is not rolled back under it")
+	t.eq(cache.count(), 1, "the first's failure puts the cache back as it was")
+	t.eq(cache.cursor, 5, "")
+	t.eq(cache.cursor_token, "5", "")
+	t.ok(not cache.syncing, "and no sync is in flight any more")
+	t.done()
+
+## The mark is cleared on every way out: after a walk that failed and after a tip read that failed, the next sync is
+## accepted.
+func test_a_sync_after_one_that_failed_is_accepted(t) -> void:
+	var cache := _cache_at_five()
+	var first := _held_baseline()
+	var box := {}
+	_go(box, func(): return await OWSync.baseline(_client(first), cache))
+	await _until(t, func(): return first.calls.size() > first.hold_at)
+	first.release()
+	await _until(t, func(): return box.get("done", false))
+	t.ok(box.get("value") != null and not (box.get("value") as OWClient.Reply).ok, "the first sync failed")
+	t.ok(not cache.syncing, "a failed walk clears the mark")
+	var fake = Fake.new()
+	fake.then(200, _head(9))
+	fake.then(200, "{\"cursor\":\"9:x\",\"has_more\":false,\"head\":9,\"epoch\":null,\"changes\":[%s]}" % _upsert(ID_B, 9, "New"))
+	var r: OWClient.Reply = await OWSync.incremental(_client(fake), cache)
+	t.ok(r.ok, "a sync after a failed one is accepted (got %s)" % [r.error.message if r.error != null else "ok"])
+	t.eq(fake.calls.size(), 2, "the tip, then the feed")
+	t.eq(cache.cursor, 9, "")
+	t.ok(cache.has(ID_B), "")
+	var tip_failed = Fake.new()
+	tip_failed.then(503, "{}")
+	t.ok(not (await OWSync.incremental(_client(tip_failed), cache)).ok, "a sync whose tip read fails")
+	var after = Fake.new()
+	after.then(200, _head(10))
+	after.then(200, "{\"cursor\":\"10:x\",\"has_more\":false,\"head\":10,\"epoch\":null,\"changes\":[]}")
+	t.ok((await OWSync.incremental(_client(after), cache)).ok, "the next is accepted: the failed tip read cleared the mark")
+	t.eq(after.calls.size(), 2, "")
+	t.ok(not cache.syncing, "a success clears it too")
+	t.done()

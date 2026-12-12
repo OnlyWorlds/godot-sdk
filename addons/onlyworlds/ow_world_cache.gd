@@ -39,7 +39,12 @@ var epoch: Variant:
 ## When the last sync stopped (ISO 8601, UTC), [code]""[/code] before any.
 var synced_at: String:
 	get: return _synced_at
+## True while an [OWSync] sync is in flight on this cache, from before its first request to its answer: a second sync
+## asked meanwhile is refused, nothing sent. Not written to the file.
+var syncing: bool:
+	get: return _syncing
 
+var _syncing := false
 var _cursor := 0
 var _cursor_token := ""
 var _epoch: Variant = null

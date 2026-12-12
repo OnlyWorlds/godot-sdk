@@ -233,7 +233,8 @@ for c: OWCharacter in world.of_type("character"): print(c.name)
 ```
 
 `await OWSync.has_changes(client, world)` asks with one cheap request whether a sync would do anything, so a game can
-poll it on a timer.
+poll it on a timer. One sync at a time on a cache: a sync asked while another is in flight on it (`world.syncing`) is
+refused, nothing sent.
 
 **Links clicked outside the game** (Windows). With `OWLinkListener`, an `ow://` link clicked in a browser or a notes
 app can reach your game while it runs:

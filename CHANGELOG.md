@@ -16,6 +16,21 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **`OWWorldCache.syncing`**: true while an `OWSync` sync is in flight on the cache, from before its first request to
+  its answer. Not written to the cache's file.
+
+### Fixed
+
+- **A second sync on a cache already syncing is refused, nothing sent.** `OWSync.baseline` and `OWSync.incremental`
+  let two syncs run on one cache at once (a scene starts a sync, the next scene starts another before the first has
+  answered). The two walks interleaved on one copy, and when the first failed after the second had answered ok, the
+  first put the cache back as it had held it: the game read an older world after a sync that reported success, until
+  the next sync. A sync asked while another is in flight now answers `REFUSED` ("a sync is already in flight on the
+  cache ... Nothing was sent.") and leaves the first to finish. The mark is cleared on every answer, a failure
+  included, so the next sync is accepted. The Unreal SDK's core refuses the same way.
+
 ## [0.25.0] - 2026-12-12
 
 A minor release because it adds public API: `OWClient.patch_world`, which changes a world's own settings (its current

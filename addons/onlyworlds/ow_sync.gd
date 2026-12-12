@@ -13,8 +13,9 @@ extends RefCounted
 ##
 ## Every call answers an [OWClient.Reply], never a throw: [member OWClient.Reply.value] a [OWSync.Result] (a bool for
 ## [method has_changes]), else [member OWClient.Reply.error], the failing request's own. A read-only cache
-## ([member OWWorldCache.read_only]) is refused, nothing sent. World-settings edits are not in the feed: poll
-## [method OWClient.get_world] for them.
+## ([member OWWorldCache.read_only]) is refused, nothing sent, and so is a cache with a sync already in flight
+## ([member OWWorldCache.syncing]): two walks on one copy would interleave, and the one that failed last would put back
+## what the other had written. World-settings edits are not in the feed: poll [method OWClient.get_world] for them.
 
 ## What a sync did.
 class Result:
@@ -43,11 +44,18 @@ class Result:
 ## tip is read first, and its head, cursor and epoch are what the cache records, so a change landing during the walk is
 ## above the recorded cursor and the next sync applies it. [param on_type], when valid, is called after each type with
 ## the type and how many elements it held. A walk that fails leaves the cache as it was, its elements and its cursor,
-## and answers that failure: a baseline never empties a copy on its own.
+## and answers that failure: a baseline never empties a copy on its own. A cache with a sync already in flight
+## ([member OWWorldCache.syncing]) is refused, nothing sent.
 static func baseline(client: OWClient, cache: OWWorldCache, on_type := Callable()) -> OWClient.Reply:
 	var refused := _refusal(client, cache)
 	if refused != null:
 		return refused
+	cache._syncing = true
+	var r := await _baseline(client, cache, on_type)
+	cache._syncing = false
+	return r
+
+static func _baseline(client: OWClient, cache: OWWorldCache, on_type := Callable()) -> OWClient.Reply:
 	var tip_r := await client.changes_head()
 	if not tip_r.ok:
 		return tip_r
@@ -85,13 +93,20 @@ static func baseline(client: OWClient, cache: OWWorldCache, on_type := Callable(
 ## carries its element; one that does not is read by id. Deletes remove the element whatever their reason
 ## ([code]hidden[/code] too). The seq is claimed only when a page said there is no more: a feed that says more but
 ## gives no cursor leaves the seq where it was and the token at the last cursor given. A request that fails mid-walk
-## answers its error with the cursor unmoved, so the next sync replays from where this one began.
+## answers its error with the cursor unmoved, so the next sync replays from where this one began. A cache with a sync
+## already in flight ([member OWWorldCache.syncing]) is refused, nothing sent.
 static func incremental(client: OWClient, cache: OWWorldCache) -> OWClient.Reply:
 	var refused := _refusal(client, cache)
 	if refused != null:
 		return refused
+	cache._syncing = true
+	var r := await _incremental(client, cache)
+	cache._syncing = false
+	return r
+
+static func _incremental(client: OWClient, cache: OWWorldCache) -> OWClient.Reply:
 	if cache.cursor <= 0 and cache.cursor_token == "":
-		return await baseline(client, cache)
+		return await _baseline(client, cache)
 	var tip_r := await client.changes_head()
 	if not tip_r.ok:
 		return tip_r
@@ -197,7 +212,7 @@ static func _reset(client: OWClient, cache: OWWorldCache, reason: Variant) -> OW
 ## A baseline that puts back, when [param keep], every element the cache held that the new walk does not name.
 static func _rewalk(client: OWClient, cache: OWWorldCache, keep: bool) -> OWClient.Reply:
 	var held := _Held.of(cache)
-	var walked := await baseline(client, cache)   # one that fails has put the cache back itself
+	var walked := await _baseline(client, cache)   # one that fails has put the cache back itself
 	if walked.ok and keep:
 		var result: Result = walked.value
 		for e: OWElement in held.elements:
@@ -236,6 +251,10 @@ static func _refusal(client: OWClient, cache: OWWorldCache) -> OWClient.Reply:
 	if cache.read_only:
 		return _refused(("OWSync: the cache '%s' is read-only (a frozen snapshot). Syncing would overwrite the capture "
 			+ "it exists to preserve. Nothing was sent.") % cache.world_id)
+	# Two walks on one copy interleave, and the one that fails last puts back what the other had written.
+	if cache.syncing:
+		return _refused(("OWSync: a sync is already in flight on the cache '%s'; two walks would interleave on one "
+			+ "copy. Nothing was sent.") % cache.world_id)
 	return null
 
 static func _refused(why: String) -> OWClient.Reply:

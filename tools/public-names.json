@@ -1617,6 +1617,7 @@
   "OWWorldCache.resolve": {},
   "OWWorldCache.set_cursor": {},
   "OWWorldCache.synced_at": {},
+  "OWWorldCache.syncing": {},
   "OWWorldCache.upsert": {},
   "OWWorldCache.world_id": {},
   "OWWorldCache.world_name": {},
