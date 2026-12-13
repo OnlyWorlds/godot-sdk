@@ -16,6 +16,10 @@ extends RefCounted
 ## ([member OWWorldCache.read_only]) is refused, nothing sent, and so is a cache with a sync already in flight
 ## ([member OWWorldCache.syncing]): two walks on one copy would interleave, and the one that failed last would put back
 ## what the other had written. World-settings edits are not in the feed: poll [method OWClient.get_world] for them.
+##
+## [method OWClient.stop] on the client ends a sync in flight: it answers kind [constant OWApiError.STOPPED], sends
+## nothing more, and leaves the cache as a failed sync does (a baseline puts it back whole; an incremental keeps the
+## pages it applied, with its cursor where the sync began, so the next sync replays from there), and lets go of it.
 
 ## What a sync did.
 class Result:
@@ -51,11 +55,11 @@ static func baseline(client: OWClient, cache: OWWorldCache, on_type := Callable(
 	if refused != null:
 		return refused
 	cache._syncing = true
-	var r := await _baseline(client, cache, on_type)
+	var r := await _baseline(client, cache, on_type, client._mark())
 	cache._syncing = false
 	return r
 
-static func _baseline(client: OWClient, cache: OWWorldCache, on_type := Callable()) -> OWClient.Reply:
+static func _baseline(client: OWClient, cache: OWWorldCache, on_type: Callable, mark: int) -> OWClient.Reply:
 	var tip_r := await client.changes_head()
 	if not tip_r.ok:
 		return tip_r
@@ -64,6 +68,9 @@ static func _baseline(client: OWClient, cache: OWWorldCache, on_type := Callable
 	cache.clear()
 	var fetched := 0
 	for type in OWTypes.slugs():
+		if client._stopped_since(mark):
+			held.put_back(cache)
+			return _stopped()
 		var r := await client.list_all(type)
 		if not r.ok:
 			held.put_back(cache)
@@ -100,13 +107,13 @@ static func incremental(client: OWClient, cache: OWWorldCache) -> OWClient.Reply
 	if refused != null:
 		return refused
 	cache._syncing = true
-	var r := await _incremental(client, cache)
+	var r := await _incremental(client, cache, client._mark())
 	cache._syncing = false
 	return r
 
-static func _incremental(client: OWClient, cache: OWWorldCache) -> OWClient.Reply:
+static func _incremental(client: OWClient, cache: OWWorldCache, mark: int) -> OWClient.Reply:
 	if cache.cursor <= 0 and cache.cursor_token == "":
-		return await _baseline(client, cache)
+		return await _baseline(client, cache, Callable(), mark)
 	var tip_r := await client.changes_head()
 	if not tip_r.ok:
 		return tip_r
@@ -114,7 +121,7 @@ static func _incremental(client: OWClient, cache: OWWorldCache) -> OWClient.Repl
 	if cache.cursor > tip.head:
 		# Captured before the walk, which moves the cache's cursor to the new tip.
 		var stale := cache.cursor
-		var walked := await _rewalk(client, cache, true)
+		var walked := await _rewalk(client, cache, true, mark)
 		if walked.ok:
 			var result: Result = walked.value
 			result.rebaseline_reason = ("Cursor %d was ahead of server head %d -- the server was likely restored from a "
@@ -134,10 +141,12 @@ static func _incremental(client: OWClient, cache: OWWorldCache) -> OWClient.Repl
 	var to_the_end := false
 	var last: OWClient.Reply = tip_r
 	while true:
+		if client._stopped_since(mark):
+			return _stopped()
 		var page_r := await client.changes({"since": since})
 		if not page_r.ok:
 			if page_r.error.is_resync_required():
-				return await _reset(client, cache, page_r.error.resync_reason())
+				return await _reset(client, cache, page_r.error.resync_reason(), mark)
 			return page_r
 		last = page_r
 		var page: OWClient.ChangesPage = page_r.value
@@ -155,6 +164,8 @@ static func _incremental(client: OWClient, cache: OWWorldCache) -> OWClient.Repl
 				continue
 			var e: OWElement = c.element
 			if e == null:
+				if client._stopped_since(mark):
+					return _stopped()
 				var got := await client.get_element(c.type, c.id)
 				if not got.ok:
 					return got
@@ -192,9 +203,9 @@ static func has_changes(client: OWClient, cache: OWWorldCache) -> OWClient.Reply
 
 ## The answer to a 409 [code]resync_required[/code]: walk again from the start, then settle what the cache held that
 ## the new walk does not name by the server's reason (the server's changes page, "What a reset keeps").
-static func _reset(client: OWClient, cache: OWWorldCache, reason: Variant) -> OWClient.Reply:
+static func _reset(client: OWClient, cache: OWWorldCache, reason: Variant, mark: int) -> OWClient.Reply:
 	var keep: bool = reason != "view"
-	var walked := await _rewalk(client, cache, keep)
+	var walked := await _rewalk(client, cache, keep, mark)
 	if not walked.ok:
 		return walked
 	var result: Result = walked.value
@@ -210,9 +221,9 @@ static func _reset(client: OWClient, cache: OWWorldCache, reason: Variant) -> OW
 	return walked
 
 ## A baseline that puts back, when [param keep], every element the cache held that the new walk does not name.
-static func _rewalk(client: OWClient, cache: OWWorldCache, keep: bool) -> OWClient.Reply:
+static func _rewalk(client: OWClient, cache: OWWorldCache, keep: bool, mark: int) -> OWClient.Reply:
 	var held := _Held.of(cache)
-	var walked := await _baseline(client, cache)   # one that fails has put the cache back itself
+	var walked := await _baseline(client, cache, Callable(), mark)   # one that fails has put the cache back itself
 	if walked.ok and keep:
 		var result: Result = walked.value
 		for e: OWElement in held.elements:
@@ -259,6 +270,9 @@ static func _refusal(client: OWClient, cache: OWWorldCache) -> OWClient.Reply:
 
 static func _refused(why: String) -> OWClient.Reply:
 	return OWClient.Reply.failed(OWApiError.of(OWApiError.REFUSED, why))
+
+static func _stopped() -> OWClient.Reply:
+	return OWClient._stopped("OWSync: ended by OWClient.stop before its next request. Nothing more was sent.")
 
 ## [code]delete[/code], and [code]remove[/code] as the Unity SDK reads it (the server sends only [code]delete[/code]).
 static func _is_delete(op: String) -> bool:

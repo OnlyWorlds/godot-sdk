@@ -16,6 +16,21 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **`OWClient.stop()`** ends every call the client has in flight, for a Cancel button or a scene that is leaving.
+  Each call answers at once, before `stop()` returns, with an `OWApiError` of the new kind **`OWApiError.STOPPED`**
+  (`"stopped"`), and a late answer is dropped. A call of many steps sends nothing more: `list_all` asks for no next
+  page, an upload whose ticket was out never sends its bytes, `OWSync.baseline` and `OWSync.incremental` leave the
+  cache as a failed sync does and clear `syncing`, so the next sync is accepted, and `OWFolderExport.export` writes
+  nothing. A stop is no rollback: a write whose request had gone out may still land, and its message says so. The
+  client stays usable: a call made after the stop is sent as usual, and a stop with nothing in flight does nothing.
+- **The config key `owner`**: `OWClient.new({..., "owner": self})` calls `stop()` when that node leaves the tree, as
+  at a scene change. A value that is not a Node is refused, as any wrong config is.
+- **`OWTransport.Request.stopped`**: set on each request in flight at a stop. `OWHttpTransport` reads it and closes its
+  connection at its next poll, a frame later, rather than holding it to the answer or the 30-second timeout. A
+  transport of your own may read it too; one that does not stays correct.
+
 ## [0.26.0] - 2026-12-13
 
 A minor release because it adds one public name, `OWWorldCache.syncing`, true while a sync is in flight on the

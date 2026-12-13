@@ -81,7 +81,7 @@ const MAX_CHANGES_LIMIT := 1000
 ## place once a walk is taken in.
 const KEPT_PLACE := "kept"
 
-const _CONFIG_KEYS := ["api_key", "api_pin", "world", "base_url", "page_size", "transport", "agent", "client"]
+const _CONFIG_KEYS := ["api_key", "api_pin", "world", "base_url", "page_size", "transport", "agent", "client", "owner"]
 const _LIST_KEYS := ["limit", "cursor", "expand", "fields", "ids", "created_by", "name", "name_contains", "supertype",
 	"subtype", "filter", "view_as"]
 const _GET_KEYS := ["expand", "fields", "view_as"]
@@ -103,6 +103,7 @@ const _DRAUGHT_KEYS := ["components", "mode", "as_of", "undated", "since", "budg
 const _REQUEST_KEYS := ["query", "body", "idempotency_key", "if_match", "if_none_match", "write", "element_write",
 	"proposable", "world_read", "account_token", "auth"]
 const _REQUEST_METHODS := ["GET", "POST", "PUT", "PATCH", "DELETE"]
+const _BYTES_STOPPED := "%s: ended by OWClient.stop once the ticket came, before the upload host was sent anything. Nothing more was sent."
 const _WORLD_READS := "list, list_all, get_element, get_world, draught and backlinks"
 ## Around the refusal [method _seg] puts in a path for a value that is not one segment.
 const _REFUSED_OPEN := "\u0001"
@@ -137,6 +138,11 @@ var _api_pin := ""
 ## The last tip read's ETag ("" when it sent none) and the tip its 200 answered, which a 304 hands back.
 var _head_tag := ""
 var _head_held: ChangesPage = null
+## The requests in flight, in the order sent.
+var _flights: Array[_Flight] = []
+## How many times [method stop] has run: a call of many steps notes it when it starts ([method _mark]) and sends no
+## next step once it has moved ([method _stopped_since]).
+var _stops := 0
 
 ## What a call answers: [member value] when it succeeded, else [member error] says why. [member response] is the
 ## transport's response when one came (an error's status and headers beside it), null when nothing was sent.
@@ -359,9 +365,10 @@ class BulkSlot:
 ## [code]transport[/code] (an [OWTransport]; an [OWHttpTransport] when absent), [code]client[/code] (the name sent as
 ## [code]X-OW-Client[/code], the server's rule [code][a-z0-9-]{1,32}[/code] and no version: [code]atlas[/code], not
 ## [code]atlas-1.76[/code]; [constant DEFAULT_CLIENT_NAME] when absent) and [code]agent[/code] (a bool: declare this
-## client an AI agent). A config it refuses (an unknown key, a value of the wrong type, a client name outside the server's
-## rule, nothing trimmed; a [code]world[/code] beside a world key or empty, no key and no world) leaves [member error]
-## saying why. Mirrors the TypeScript SDK's [code]new OwV2Client[/code].
+## client an AI agent) and [code]owner[/code] (a [Node]: when it leaves the tree, [method stop] ends what this client
+## has in flight; a node moved with [method Node.reparent] leaves the tree too). A config it refuses (an unknown key, a
+## value of the wrong type, a client name outside the server's rule, nothing trimmed; a [code]world[/code] beside a world
+## key or empty, no key and no world) leaves [member error] saying why. Mirrors the TypeScript SDK's [code]new OwV2Client[/code].
 func _init(config: Dictionary = {}) -> void:
 	error = _configure(config)
 	if transport == null:
@@ -412,6 +419,12 @@ func _configure(config: Dictionary) -> String:
 	var size = config.get("page_size")
 	page_size = size if size != null and size > 0 else 100
 	transport = config.get("transport")
+	var owner = config.get("owner")
+	if owner != null:
+		if typeof(owner) != TYPE_OBJECT or not is_instance_valid(owner) or not (owner is Node):
+			return ("OWClient: owner is a Node, whose leaving the tree stops this client's calls; got %s."
+				% (type_string(typeof(owner)) if typeof(owner) != TYPE_OBJECT else str(owner)))
+		(owner as Node).tree_exiting.connect(stop)
 	return ""
 
 ## A key's kind: [constant KEY_WRITE] ([code]ow_w_[/code]), [constant KEY_READ] ([code]ow_r_[/code]),
@@ -429,6 +442,75 @@ static func key_kind_of(key: String) -> String:
 	if key.length() == 10 and key.is_valid_int() and not key.begins_with("-") and not key.begins_with("+"):
 		return KEY_LEGACY
 	return KEY_UNKNOWN
+
+## End everything this client has in flight, as a Cancel button or a scene that is leaving wants. Each call waiting on
+## an answer answers at once, before [method stop] returns, with an [OWApiError] of kind [constant OWApiError.STOPPED]
+## and no [member Reply.response], and a late answer from the transport is dropped. A call of many steps sends nothing
+## more: [method list_all] asks for no next page, an upload whose ticket was out never sends its bytes,
+## [method OWSync.baseline] and [method OWSync.incremental] leave their cache as a failed sync does and let go of it,
+## [method OWFolderExport.export] writes nothing. The transport is told on each request
+## ([member OWTransport.Request.stopped]): [OWHttpTransport] closes the connection at its next poll, a frame later.
+##
+## A stop is no rollback: a write whose request had gone out may still land, and its answer says so. The client stays
+## usable: a call made after the stop is sent as usual, one started from inside a stopped answer too, and a stop with
+## nothing in flight does nothing. It ends every call of this client: to end one and keep another, give each its own
+## client. The config's [code]owner[/code] calls it when that node leaves the tree. The Unity SDK takes a
+## [code]CancellationToken[/code] on each call; the Unreal SDK's [code]OWClient::Stop[/code] is this, for C++.
+func stop() -> void:
+	_stops += 1
+	for f: _Flight in _flights.duplicate():
+		f.request.stopped = true
+		f.land(null, true)
+
+## One request out: answered once, by the transport or by [method stop], whichever comes first.
+class _Flight:
+	signal landed
+	var request: OWTransport.Request
+	var response: OWTransport.Response = null
+	var stopped := false
+	var done := false
+
+	func land(r: OWTransport.Response, by_stop := false) -> void:
+		if done:
+			return
+		done = true
+		response = r
+		stopped = by_stop
+		landed.emit()
+
+## Send [param request] through the transport and wait for whichever comes first, its answer or [method stop].
+func _fly(request: OWTransport.Request) -> _Flight:
+	var f := _Flight.new()
+	f.request = request
+	_flights.append(f)
+	_carry(transport, f)
+	if not f.done:
+		await f.landed
+	_flights.erase(f)
+	return f
+
+## The transport's half of a flight, not awaited by [method _fly]: its answer lands unless a stop landed first.
+static func _carry(through: OWTransport, f: _Flight) -> void:
+	f.land(await through.send(f.request))
+
+## Where a call of many steps starts: the stop count it checks before each next step.
+func _mark() -> int:
+	return _stops
+
+## True when [method stop] has run since [param mark]: the next step is not sent.
+func _stopped_since(mark: int) -> bool:
+	return _stops != mark
+
+## A call's answer when [method stop] ended it: kind [constant OWApiError.STOPPED], no response.
+static func _stopped(text: String) -> Reply:
+	return Reply.failed(OWApiError.of(OWApiError.STOPPED, text))
+
+## A request's answer when [method stop] ended it while it was out. Anything but a GET had been sent, so it may land.
+static func _stopped_out(what: String, method: String, target: String) -> Reply:
+	var text := "%s: %s %s: ended by OWClient.stop before the answer came." % [what, method, target]
+	if method != "GET":
+		text += " The request had been sent, so it may still have landed."
+	return _stopped(text + " Nothing more was sent.")
 
 # -- Health and the world -------------------------------------------------------------------------------------------
 
@@ -690,13 +772,17 @@ func list(type: String, options: Dictionary = {}) -> Reply:
 ## short page is no end). Starts at [code]options.cursor[/code] when given, else the first page. Stops, answering no
 ## half list: at a page's error; at [code]has_more[/code] true with no cursor (an end, rather than a loop); at a page
 ## that hands back the cursor it was sent (an [OWApiError] of kind [constant OWApiError.ANSWER], rather than reading
-## it forever). [param on_page], when valid, is called after each page with the page's number and the count so far.
-## Mirrors the TypeScript SDK's [code]listAll[/code].
+## it forever); at [method stop], the page in flight answering [constant OWApiError.STOPPED] or, from inside
+## [param on_page], no next page asked for. [param on_page], when valid, is called after each page with the page's
+## number and the count so far. Mirrors the TypeScript SDK's [code]listAll[/code].
 func list_all(type: String, options: Dictionary = {}, on_page: Callable = Callable()) -> Reply:
 	var all: Array[OWElement] = []
 	var cursor = options.get("cursor") if options.get("cursor") != null else ""
 	var pages := 0
+	var mark := _mark()
 	while true:
+		if _stopped_since(mark):
+			return _stopped("list_all: GET /%s/: ended by OWClient.stop after page %d. Nothing more was sent." % [type, pages])
 		var page_options := options.duplicate()
 		page_options["cursor"] = cursor
 		var r := await list(type, page_options)
@@ -1453,9 +1539,12 @@ func upload_image(image: PackedByteArray, options: Dictionary = {}) -> Reply:
 	var refused := _check(options, _UPLOAD_IMAGE_KEYS, "upload_image")
 	if refused != "":
 		return _refused(refused)
+	var mark := _mark()
 	var got := await _ticket(options, "upload_image", "upload_url", func(): return await create_media_ticket())
 	if not got.ok:
 		return got
+	if _stopped_since(mark):
+		return _stopped(_BYTES_STOPPED % "upload_image")
 	var over := _over_max("Image", image.size(), got.value["max_bytes"])
 	if over != null:
 		return Reply.failed(over)
@@ -1492,9 +1581,12 @@ func remove_image(key_or_url: String, options: Dictionary = {}) -> Reply:
 	var refused := _check(options, _REMOVE_IMAGE_KEYS, "remove_image")
 	if refused != "":
 		return _refused(refused)
+	var mark := _mark()
 	var got := await _ticket(options, "remove_image", "remove_url", func(): return await create_removal_ticket(key_or_url))
 	if not got.ok:
 		return got
+	if _stopped_since(mark):
+		return _stopped(_BYTES_STOPPED % "remove_image")
 	return await _send_to_host("image removal", got.value["remove_url"], got.value["ticket"], null, {})
 
 # -- Files on elements ----------------------------------------------------------------------------------------------------
@@ -1616,9 +1708,12 @@ func upload_file(type: String, id: String, file: PackedByteArray, options: Dicti
 		if options.has(k):
 			more[k] = options[k]
 	var ask := func(): return await create_file_ticket(type, id, _opt(options, "name"), file.size(), more)
+	var mark := _mark()
 	var got := await _ticket(options, "upload_file", "upload_url", ask)
 	if not got.ok:
 		return got
+	if _stopped_since(mark):
+		return _stopped(_BYTES_STOPPED % "upload_file")
 	var over := _over_max("File", file.size(), got.value["max_bytes"])
 	if over != null:
 		return Reply.failed(over)
@@ -1719,7 +1814,10 @@ func _send_to_host(what: String, url: String, ticket: String, bytes: Variant, he
 	if error != "":
 		return _refused("OWClient was not built: %s Nothing was sent." % error)
 	headers["Authorization"] = "Bearer " + ticket
-	var response: OWTransport.Response = await transport.send(OWTransport.Request.make("POST", url, headers, bytes))
+	var flight := await _fly(OWTransport.Request.make("POST", url, headers, bytes))
+	if flight.stopped:
+		return _stopped_out("OnlyWorlds %s stopped" % what, "POST", url)
+	var response: OWTransport.Response = flight.response
 	if response == null or response.failure != "":
 		var why := "no response" if response == null else response.failure
 		return Reply.failed(OWApiError.of(OWApiError.TRANSPORT, "OnlyWorlds %s failed: POST %s: %s" % [what, url, why]), response)
@@ -2079,8 +2177,10 @@ func _request(method: String, path: String, query: Array, how: Dictionary = {}) 
 		var refused_body := _body_why(body)
 		if refused_body != "":
 			return _refused(refused_body)
-	var response: OWTransport.Response = await transport.send(
-		OWTransport.Request.make(method, url, headers, _compact(body) if body != null else null))
+	var flight := await _fly(OWTransport.Request.make(method, url, headers, _compact(body) if body != null else null))
+	if flight.stopped:
+		return _stopped_out("OnlyWorlds request stopped", method, path)
+	var response: OWTransport.Response = flight.response
 	if response == null or response.failure != "":
 		var why := "no response" if response == null else response.failure
 		return Reply.failed(OWApiError.of(OWApiError.TRANSPORT, "OnlyWorlds request failed: %s %s: %s" % [method, path, why]),

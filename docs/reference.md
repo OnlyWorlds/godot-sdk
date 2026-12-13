@@ -81,7 +81,8 @@ proposed changes: `propose`, `list_proposals`, `world_proposals`, `accept_propos
 `withdraw_proposal` and `review_new_element`. Images: `create_media_ticket`, `upload_image`, `create_removal_ticket`
 and `remove_image`. Files on elements: `list_files`, `world_files`, `create_file_ticket`, `upload_file`,
 `file_download_link` and `remove_file`. Each
-returns through `await` and answers an `OWClient.Reply`: `value` on success, else `error`.
+returns through `await` and answers an `OWClient.Reply`: `value` on success, else `error`. `stop()` ends every call
+the client has in flight (below); the config's `owner`, a Node, calls it when that node leaves the tree.
 
 ```gdscript
 var client := OWClient.new({"api_key": "ow_w_...", "api_pin": "your-pin"})   # a world key; its PIN goes on GET /me only
@@ -126,7 +127,8 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
 - **Errors**: one type, `OWApiError`, with a `kind`: `api` (the server's envelope: `status`, `code`, `message`, `param`,
   `doc_url`, `retry_after`), `transport` (no answer, or one cut off while its body was read), `refused` (a caller's
   mistake, nothing sent: an unknown option, a value of the wrong type, `world` beside a world key) and `answer` (a 2xx
-  that is not what the route answers; a body cut off is `transport`, a whole one that is not JSON is `answer`). A write
+  that is not what the route answers; a body cut off is `transport`, a whole one that is not JSON is `answer`) and
+  `stopped` (`stop()` ended the call). A write
   that became a proposal is kind `api` with `status` 202 and `error.proposal` the row (`is_proposed()`), as the Unity
   SDK's `OWProposedError` is: the element did not change. A read whose `fields` list names fields its type does not
   have is refused whole in one 422 on `fields`; `error.fields_refusal()` reads every unknown name, the types that have
@@ -142,6 +144,16 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   body's top as sent, the envelope of a bulk or a proposal included (where onlyworlds.com stops reading a body). An
   element 200 deep, the most onlyworlds.com stores, counted from the element, is sent in a bulk too; past that it is
   the server's 422 that names the key.
+- **Stopping**: `client.stop()` answers each call in flight at once, before it returns, with kind `stopped`, and a
+  late answer from the transport is dropped. A call of many steps sends nothing more: `list_all` asks for no next
+  page (also when `on_page` calls `stop()`), an upload whose ticket was out never sends its bytes, `OWSync` leaves its
+  cache as a failed sync does (a baseline puts it back whole; an incremental keeps the pages it applied, its cursor
+  where it began) and clears `syncing`, `OWFolderExport.export` writes nothing. `OWHttpTransport` closes the connection
+  at its next poll (`OWTransport.Request.stopped`; a transport of your own may read it). A stop is no rollback: a
+  write that had gone out may still land, and its message says so. The client stays usable: a call made after the
+  stop is sent, one started from inside a stopped answer too; a stop with nothing in flight does nothing. To end one
+  call and keep another, give each its own client. `OWClient.new({..., "owner": self})` stops the client when the
+  node leaves the tree (a `reparent` leaves it too). `OWSignIn.Session.stop()` stays the sign-in's own.
 - **Proposed changes**: a proposal waits beside an element for a keeper (the owner or a co-builder); the element does
   not change until one accepts it. `propose(type, id, fields, evidence, {"expires": ..., "idempotency_key": ...})`
   makes one with any member key that reads the element, a read key included; `list_proposals(type, id, options)` and
