@@ -236,6 +236,17 @@ for c: OWCharacter in world.of_type("character"): print(c.name)
 poll it on a timer. One sync at a time on a cache: a sync asked while another is in flight on it (`world.syncing`) is
 refused, nothing sent.
 
+**Stopping calls in flight.** `client.stop()` ends everything the client has in flight, for a Cancel button: each call
+answers at once with an error of kind `stopped`, a walk or a sync sends nothing more and leaves the cache as a failed
+sync does, and the connection is closed. Give the client an owner and it stops when that node leaves the tree, as at
+a scene change:
+
+```gdscript
+var client := OWClient.new({"api_key": "ow_r_...", "owner": self})   # stops when this node leaves the tree
+```
+
+A write that had already gone out may still land. The client stays usable after a stop.
+
 **Links clicked outside the game** (Windows). With `OWLinkListener`, an `ow://` link clicked in a browser or a notes
 app can reach your game while it runs:
 

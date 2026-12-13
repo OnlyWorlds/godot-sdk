@@ -24,6 +24,11 @@ class Request:
 	## [PackedByteArray], [method OWClient.upload_image] and [method OWClient.upload_file]); or null for a bodiless
 	## request (every read). A transport of your own sends a [PackedByteArray] as it is, with no media type.
 	var body: Variant = null
+	## Set by [method OWClient.stop] while the request is out: the client has already answered the call and drops
+	## whatever [method OWTransport.send] answers, so a transport may end the request at once ([OWHttpTransport] closes
+	## its connection at its next poll). A transport that never reads it is still correct; it only holds its
+	## connection until the answer or its own timeout.
+	var stopped := false
 
 	static func make(m: String, u: String, h: Dictionary, b: Variant = null) -> Request:
 		var r := Request.new()

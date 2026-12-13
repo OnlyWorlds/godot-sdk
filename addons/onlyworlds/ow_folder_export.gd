@@ -215,6 +215,7 @@ static func export(client: OWClient, folder: String, options: Dictionary = {}) -
 	# -- Read everything first ----------------------------------------------------------------------------------------
 	var clock: Callable = options.get("clock", Callable())
 	var at := _iso(clock.call() if clock.is_valid() else Time.get_unix_time_from_system())
+	var mark := client._mark()
 	var r := await client.get_world()
 	if not r.ok:
 		return _failed(report, r.error)
@@ -222,6 +223,8 @@ static func export(client: OWClient, folder: String, options: Dictionary = {}) -
 		return _refuse(report, "GET /world/ answered no world object.")
 	var world: Dictionary = (r.value as Dictionary).duplicate(true)
 	var slice: Variant = await _exported_as_of(client)
+	if client._stopped_since(mark):
+		return _failed(report, _stopped_error())
 
 	# The provenance lines after the wire's keys. An export is a folder's birth, so source and producer are this
 	# export's own: a body that already carries either names the maker of another folder, and its line is replaced where
@@ -235,6 +238,8 @@ static func export(client: OWClient, folder: String, options: Dictionary = {}) -
 	var by_type := {}
 	var on_progress: Callable = options.get("on_progress", Callable())
 	for i in types.size():
+		if client._stopped_since(mark):
+			return _failed(report, _stopped_error())
 		var listed := await client.list_all(types[i])
 		if not listed.ok:
 			return _failed(report, listed.error)
@@ -246,6 +251,8 @@ static func export(client: OWClient, folder: String, options: Dictionary = {}) -
 		if on_progress.is_valid():
 			on_progress.call(types[i], i + 1, types.size())
 
+	if client._stopped_since(mark):
+		return _failed(report, _stopped_error())
 	return _write(report, world, by_type, root)
 
 ## The onlyworlds.com download ([OWWorldExport], the one file the [b]Export world[/b] button on a world's page gives)
@@ -445,6 +452,10 @@ static func _refuse(report: Report, message: String) -> Report:
 	report.message = message
 	report.counts = {}
 	return report
+
+## What an export ended by [method OWClient.stop] between two steps answers.
+static func _stopped_error() -> OWApiError:
+	return OWApiError.of(OWApiError.STOPPED, "OWFolderExport.export: ended by OWClient.stop. Nothing more was sent, and nothing was written.")
 
 static func _failed(report: Report, error: OWApiError) -> Report:
 	_refuse(report, str(error))

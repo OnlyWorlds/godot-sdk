@@ -71,7 +71,9 @@ static func split_url(url: String) -> Array:
 ## for byte through [method HTTPClient.request_raw]; neither adds a [code]Content-Type[/code] of its own. A POST, PUT
 ## or PATCH with no body sends [code]Content-Length: 0[/code], as fetch does. The whole request, an upload's bytes
 ## included, must be done within [member timeout_sec]: raise it for a large upload on a slow connection. Mirrors the
-## TypeScript SDK's [code]fetch[/code] call in [code]request()[/code].
+## TypeScript SDK's [code]fetch[/code] call in [code]request()[/code]. A request [method OWClient.stop] marks
+## ([member OWTransport.Request.stopped]) is closed at the next poll, a frame later, and answers no answer; one marked
+## before its connection is made sends nothing.
 func send(request: OWTransport.Request) -> OWTransport.Response:
 	var out := OWTransport.Response.new()
 	var parts := split_url(request.url)
@@ -91,6 +93,8 @@ func send(request: OWTransport.Request) -> OWTransport.Response:
 		out.failure = "could not start a connection to %s:%d (%s)" % [parts[1], parts[2], error_string(err)]
 		return out
 	while c.get_status() == HTTPClient.STATUS_RESOLVING or c.get_status() == HTTPClient.STATUS_CONNECTING:
+		if request.stopped:
+			return _stopped(c, out)
 		c.poll()
 		if _late(started):
 			return _gave_up(c, out, "connecting to %s" % parts[1])
@@ -99,6 +103,8 @@ func send(request: OWTransport.Request) -> OWTransport.Response:
 		out.failure = "could not connect to %s:%d (%s)" % [parts[1], parts[2], _status_word(c.get_status())]
 		c.close()
 		return out
+	if request.stopped:
+		return _stopped(c, out)   # connected, and nothing of the request sent
 	var lines := PackedStringArray()
 	var has_length := false
 	for name: String in request.headers:
@@ -117,6 +123,8 @@ func send(request: OWTransport.Request) -> OWTransport.Response:
 		c.close()
 		return out
 	while c.get_status() == HTTPClient.STATUS_REQUESTING:
+		if request.stopped:
+			return _stopped(c, out)
 		c.poll()
 		if _late(started):
 			return _gave_up(c, out, "waiting for %s's answer" % parts[1])
@@ -131,6 +139,8 @@ func send(request: OWTransport.Request) -> OWTransport.Response:
 	var chunked := c.is_response_chunked()
 	var body := PackedByteArray()
 	while c.get_status() == HTTPClient.STATUS_BODY:
+		if request.stopped:
+			return _stopped(c, out)
 		c.poll()
 		if c.get_status() != HTTPClient.STATUS_BODY:
 			break   # the connection ended or failed: a read now gives nothing and makes the engine print an error
@@ -170,6 +180,11 @@ static func _cut(code: int, end: int, length: int, chunked: bool, got: int, host
 
 func _late(started: int) -> bool:
 	return Time.get_ticks_msec() - started > int(timeout_sec * 1000.0)
+
+func _stopped(c: HTTPClient, out: OWTransport.Response) -> OWTransport.Response:
+	c.close()
+	out.failure = "stopped by OWClient.stop"
+	return out
 
 func _gave_up(c: HTTPClient, out: OWTransport.Response, doing: String) -> OWTransport.Response:
 	c.close()

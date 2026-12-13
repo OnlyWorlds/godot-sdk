@@ -4,10 +4,11 @@ extends RefCounted
 ## nothing was sent. GDScript has no exceptions, so a call answers an [OWClient.Reply] whose [member OWClient.Reply.error]
 ## is one of these, or null.
 ##
-## [member kind] says which of four it is, since each has another remedy: [constant API] (the server answered and said no:
+## [member kind] says which of five it is, since each has another remedy: [constant API] (the server answered and said no:
 ## branch on [member code], point a person at [member doc_url]), [constant TRANSPORT] (no answer came: offline, a
 ## timeout), [constant REFUSED] (the client refused the call before sending anything: a caller's mistake, the message
-## names it) and [constant ANSWER] (a 2xx whose body is not the answer the route documents). A write that became a
+## names it), [constant ANSWER] (a 2xx whose body is not the answer the route documents) and [constant STOPPED] (the
+## game ended the call with [method OWClient.stop]). A write that became a
 ## proposal is kind [constant API] with [member status] 202 and [member proposal] the row a person decides
 ## ([method is_proposed]): nothing was written. The server's envelope is
 ## [code]{"error": {type, code, message, param, doc_url}}[/code]; a body without the wrapper is read as the envelope
@@ -23,6 +24,9 @@ const TRANSPORT := "transport"
 const REFUSED := "refused"
 ## A 2xx whose body is not what the route answers (not JSON, or not the documented shape).
 const ANSWER := "answer"
+## [method OWClient.stop] ended the call: [member status] is 0. A request that had gone out may still have landed (the
+## message says so for anything but a read); nothing more was sent.
+const STOPPED := "stopped"
 
 var kind := API
 ## The HTTP status; 0 when no answer came or nothing was sent.
@@ -74,7 +78,8 @@ static func from_response(answer_status: int, body: String, headers: Dictionary)
 	e.doc_url = _text(error.get("doc_url"))
 	return e
 
-## The client's own error: [param what] is [constant TRANSPORT], [constant REFUSED] or [constant ANSWER], or
+## The client's own error: [param what] is [constant TRANSPORT], [constant REFUSED], [constant ANSWER] or
+## [constant STOPPED], or
 ## [constant API] for a 202 proposal (the server's answer, but a row and no envelope: the caller sets [member proposal]).
 ## Mirrors the TypeScript SDK's [code]OwNetworkError[/code] (no answer) and the [code]TypeError[/code] it throws
 ## before sending.
