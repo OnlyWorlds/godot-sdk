@@ -4,7 +4,7 @@ Notable changes to the OnlyWorlds SDK for Godot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Where it stands.** 0.27.0 is the latest release. `onlyworlds-godot-0.27.0.zip`, on the repository's Releases page,
+**Where it stands.** 0.27.1 is the latest release. `onlyworlds-godot-0.27.1.zip`, on the repository's Releases page,
 holds the addon folder to copy into a game, and a zip of a commit holds that folder alone; the [README](README.md) has the install and a first run. What a game can
 do with it: read and write an OnlyWorlds world over the onlyworlds.com API and on disk (world folders, `.owworld`
 files and the one-file download from onlyworlds.com), as typed elements of all 22 types, saving an edit by sending only what changed, and taking an element out of a world folder; let a player sign in with
@@ -15,6 +15,21 @@ same answers as the other OnlyWorlds SDKs on a shared set of test cases. Built a
 build. The entries below are in the detail a maintainer needs; the history before this file is in the git log.
 
 ## [Unreleased]
+
+## [0.27.1] - 2026-12-14
+
+A patch release that fixes a crash. In 0.27.0, a game that quit while a call was still waiting for its answer could
+crash Godot at exit (an access violation, in about half the runs on Windows). Upgrade from 0.27.0. It also moves the
+schema pin to serial 160, which changes nothing this addon reads.
+
+### Fixed
+
+- **Quitting with a call in flight no longer crashes Godot at exit.** In 0.27.0 the coroutine that waits on the
+  transport was static, and one still waiting when the game quit crashed the engine at exit, about half the time on
+  Windows (with a call in flight, an `OWSync.baseline` in flight, or `stop()` and a quit in the same frame; 0.26.0 never
+  crashed in the same runs). It is now a method of the client, so a client keeps itself alive until its transport
+  answers: about a frame after `stop()` with `OWHttpTransport`, or until the game ends with a transport of your own
+  that never answers, which shows as leak lines at exit, not a crash.
 
 ### Changed
 
