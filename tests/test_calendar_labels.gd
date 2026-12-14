@@ -299,6 +299,26 @@ func test_validate_reads_a_calendar_read_config_takes(t) -> void:
 	t.eq(OWCalendar.validate_config(OWCalendar.read_config(raw).raw), OWCalendar.validate_config(raw), "the read calendar's raw value")
 	t.done()
 
+func test_validate_an_open_era_ends_at_the_next_era_that_is_not_down(t) -> void:
+	# Serial 164 (calendar.md): a direction is down only when it is the string "down"; any other value reads as absent,
+	# so the era counts up and ends an open era before it (the fixture's
+	# era-direction-{sideways,a-number,an-object}-ends-an-open-era-before-it), in the overlap check as in the reading.
+	var months := {"months": {"names": ["Frost", "Thaw"], "lengths": [10, 10]}}
+	for dir in ["sideways", 1, {}]:
+		var raw := {"version": 1, "grain": "day", "bundles": months,
+			"eras": [{"name": "Old", "start": 0}, {"name": "New", "start": 100, "end": 200, "direction": dir}]}
+		t.eq(OWCalendar.validate_config(raw), PackedStringArray(), "direction %s: no overlap" % JSON.stringify(dir))
+	# Down eras are still passed over: Old runs past Ebb and Undertow to New, so it overlaps both down eras. An open
+	# end at the next era of any direction would stop at Ebb and miss Undertow; the next exactly-"up" era would miss
+	# New and add Old with New.
+	var skip := {"version": 1, "grain": "day", "bundles": months, "eras": [
+		{"name": "Old", "start": 0},
+		{"name": "Ebb", "start": 60, "end": 50, "direction": "down"},
+		{"name": "Undertow", "start": 80, "end": 70, "direction": "down"},
+		{"name": "New", "start": 100, "end": 200, "direction": "sideways"}]}
+	t.eq(OWCalendar.validate_config(skip), PackedStringArray(["Eras \"Old\" and \"Ebb\" overlap", "Eras \"Old\" and \"Undertow\" overlap"]), "down eras between")
+	t.done()
+
 func test_validate_names_the_size_bound_past_its_line_and_not_at_it(t) -> void:
 	# As npm 4.212.0's validateCalendarConfig: 256 eras and a year of 2^53 - 1 steps are inside the profile's bounds
 	# (serial 149), 257 eras and a year one step longer are past them.

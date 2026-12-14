@@ -1316,8 +1316,9 @@ static func _direction_is(direction: Variant, word: String) -> bool:
 	return direction is String and direction == word
 
 ## npm's resolveEraDomains over raw eras, as [code][era, lo, hi][/code]: sorted by V8's sort with
-## [code](a, b) => a.start - b.start[/code], an up era's open end the next up era's start, a down era's open end
-## -Infinity; the values as given, so the overlap check compares them as JavaScript does.
+## [code](a, b) => a.start - b.start[/code], an up era's open end the start of the next era that is not down (serial
+## 164: down only when exactly [code]"down"[/code]), a down era's open end -Infinity; the values as given, so the
+## overlap check compares them as JavaScript does.
 static func _raw_era_domains(eras: Array) -> Array:
 	var sorted := _v8_sort(eras, func(a, b) -> float: return _js_number(_js_get(a, "start")) - _js_number(_js_get(b, "start")))
 	var out := []
@@ -1332,7 +1333,7 @@ static func _raw_era_domains(eras: Array) -> Array:
 		if _nullish(hi):
 			hi = INF
 			for j in range(i + 1, sorted.size()):
-				if _direction_is(_js_get(sorted[j], "direction"), "up"):
+				if not _direction_is(_js_get(sorted[j], "direction"), "down"):   # not down: any other value, absent included
 					var next_start: Variant = _js_get(sorted[j], "start")
 					hi = INF if _nullish(next_start) else next_start
 					break
