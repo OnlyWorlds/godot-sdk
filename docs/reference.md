@@ -111,8 +111,10 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   on an account token, the roster or the feed with no key, a world read, the roster or the feed on an account token
   without `world`) is refused before sending, and nothing is sent.
 - **Writes**: an element is an `OWElement` (its data is sent) or a Dictionary, and is never changed: the body is a
-  copy cleaned as the Unity SDK cleans it (`world`, `type`, `created_at`, `updated_at`, `change_seq` and `known_of`
-  left out; a null string field sent as `""`, the wire's one unset; `x_*` keys untouched), compact, its numbers as
+  copy cleaned as the Unity SDK cleans it (`world`, `type`, `created_at`, `updated_at`, `change_seq` and the
+  platform's marks `known_of`, `hidden` and `x_served_trimmed` left out, `hidden` kept on a create, an upsert and a
+  bulk item, where `hidden: true` makes the element hidden; a null string field sent as `""`, the wire's one unset;
+  every other `x_*` key untouched, the fields a mark names and `left_out_seal` as given), compact, its numbers as
   JavaScript writes them (Godot reads every JSON number as a float; `3.0` goes as `3`). A create or a bulk item
   without an id gets a UUIDv7 (`OWId`), or under an `idempotency_key` the id derived from the key and the position
   (the id the Unity, TypeScript and Python clients derive), so a retry replays. Every write sends the PIN and
@@ -138,7 +140,9 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   `is_extensions_too_large()`, on a bulk slot's `error` too; until the server sends the key, `limit()` is null. A link
   refused as `invalid_link` (400) names its element: `error.link_target()` is a `LinkTarget` (`type`, `id`), on a bulk
   slot's `error` too, null on any other error; the server answers alike for an element the world does not hold and
-  one the caller may not link to, so it never says which. A write body
+  one the caller may not link to, so it never says which. A write carrying the server's `x_served_trimmed` mark is a
+  422 `served_trimmed_not_writable`, read by `is_served_trimmed_not_writable()`; the typed writes leave the mark out,
+  so only a hand-made `request` meets it. A write body
   that holds itself is refused, nothing sent, and so is one holding a NaN or an infinity (named with its place, as
   `a request body holds NaN at items[1].element.x_weight, ...`) or one nested more than 256 deep, counted from the
   body's top as sent, the envelope of a bulk or a proposal included (where onlyworlds.com stops reading a body). An

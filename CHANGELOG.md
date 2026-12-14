@@ -26,15 +26,31 @@ build. The entries below are in the detail a maintainer needs; the history befor
   is mended (`X?from={from}&a=1` opens `X?a=1`). Any other use of `{from}` refuses the row, its message naming it.
   Parity with the TypeScript SDK 4.253.0: the shared Open with fixture holds 15 new cases, the same bytes as the
   TypeScript and Python packages' copies.
+- **`OWApiError.is_served_trimmed_not_writable()`**: keel refuses a write that carries its `x_served_trimmed` mark
+  with a 422 `served_trimmed_not_writable`, naming the key, and nothing is written. The typed element writes leave the
+  mark out, so a hand-made `OWClient.request` is where this is met: drop the mark and send again. Parity with the
+  TypeScript SDK's `isServedTrimmedNotWritable` and the Unity SDK's `IsServedTrimmedNotWritable`.
 
 ### Changed
 
-- **Schema pin to serial 161** (`v0.34.1-dist.161`) and folder exports stamp `format_version` 0.3.32. The standard
-  now rules that a multi-link's order is part of its value: the same ids in another order are another value, and a
-  tool that decides whether a list has changed compares it place by place. `OWEdit` already did, so a reorder alone
-  is sent; a test now holds it to the standard's cases. The address profile gains eight cases (`ow://Event` refuses
-  as `bad_world`; a read at or past the end of a text finds nothing), which `OWAddress` already answered. Nothing
-  changes in a reader; the generated files changed in their serial stamp only.
+- **An element write leaves the platform's marks out.** The marks are `hidden`, `known_of` and `x_served_trimmed`
+  (schema-dist's `server_fields.json`, list `marks`): each is the platform's word about a copy it served, never a value
+  a person wrote, so `create`, `upsert`, `patch`, `bulk` and `propose` no longer send `x_served_trimmed`, as they
+  already left out `known_of`; `OWClient.READ_ONLY_FIELDS` now lists both, and an `OWEdit` never sends them. A mark is
+  not an extension whatever its prefix: every other `x_*` key still goes as given. `hidden` goes only on a create
+  (`create`, `upsert`, `bulk`), where `hidden: true` makes the element hidden; `patch` and `propose` now leave it out,
+  since an update ignores it. Nothing is lost: the fields a mark names (`characters`, `narrator`) stay in the body, so
+  a trimmed list sent back keeps what the writer cannot see, and `left_out_seal` goes back as served. A whole body read
+  and sent back no longer meets the server's 422 naming `x_served_trimmed`; a hand-made `request` still sends what it
+  is given. Parity with the TypeScript SDK 4.255.0, its test vector ported.
+- **Schema pin to serial 162** (`v0.34.1-dist.162`; serial 161 before it) and folder exports stamp `format_version`
+  0.3.32. Serial 161: the standard now rules that a multi-link's order is part of its value: the same ids in another
+  order are another value, and a tool that decides whether a list has changed compares it place by place. `OWEdit`
+  already did, so a reorder alone is sent; a test now holds it to the standard's cases. The address profile gains
+  eight cases (`ow://Event` refuses as `bad_world`; a read at or past the end of a text finds nothing), which
+  `OWAddress` already answered. Serial 162 moves the README's and the message page's wording and the Markdown
+  profile, which this addon does not read. Nothing changes in a reader; the generated files changed in their serial
+  stamp only.
 - `OWTools` repinned at the tools list's `626e166` (tools.json sha256 `eb1b0ce5…`), the list the TypeScript SDK
   4.253.0 bakes: Windrose's row now opens a world (`?world={world}`) and an element (`&element={id}`), needs nothing,
   skips rooms, hidden and proposed elements, and lists the two worlds it carries in `open.worlds`, so

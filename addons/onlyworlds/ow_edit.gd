@@ -9,9 +9,10 @@ extends RefCounted
 ## on a typed model ([OWCharacter], ...) and on the served Dictionary, and needs nothing from either.
 ##
 ## What goes: a key whose value changed, a key added, and a key cleared to [code]null[/code] (sent as an explicit null:
-## left out, the clear would be lost). What never goes: the server's own keys ([constant OWClient.READ_ONLY_FIELDS]);
-## a key taken out of the element (a change to its shape, never a clear the caller asked for); a text field moving
-## between [code]null[/code], [code]""[/code] and absent (one unset state, schema-dist's
+## left out, the clear would be lost). What never goes: the server's own keys and the platform's marks
+## ([constant OWClient.READ_ONLY_FIELDS]); a key taken out of the element (a change to its shape, never a clear the
+## caller asked for); a text field moving between [code]null[/code], [code]""[/code] and absent (one unset state,
+## schema-dist's
 ## [code]string-empty-is-unset[/code]). Values compare by value, deep, and a number read as a float is the same number
 ## set as an int ([code]3[/code] against [code]3.0[/code]: JSON numbers arrive in Godot as floats). A patch that sends
 ## anything also carries the read's [code]left_out_seal[/code], unchanged, as the API document asks of a write made from

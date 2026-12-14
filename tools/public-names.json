@@ -106,6 +106,7 @@
   "OWApiError.is_retryable": {},
   "OWApiError.is_review_by_another": {},
   "OWApiError.is_review_mark_empty": {},
+  "OWApiError.is_served_trimmed_not_writable": {},
   "OWApiError.is_stale_proposal": {},
   "OWApiError.is_too_many_open": {},
   "OWApiError.is_validation_error": {},
