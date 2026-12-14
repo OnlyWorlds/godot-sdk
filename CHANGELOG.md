@@ -33,6 +33,15 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Changed
 
+- **`OWOpeners.openers_for` leaves out a tools row it cannot read, and answers the rest of the menu.** A row that is
+  not a Dictionary, has no String `id` or `name`, or carries an `open` value outside the tools list's format (a link
+  template that is refused, a `needs`, `element_skips`, `element_types`, `opens_public` or `worlds` it does not allow)
+  no longer makes the whole call a mistake with no rows: that row is left out, and the menu is answered as if it were
+  not in the list. A row left out is never silent: the options take a new `on_skip`, a Callable called once for each,
+  in the list's order, with a Dictionary `{id, index, reason}` (the row's id when it is a String, else null, its place
+  in the list, and what is wrong with it); with no `on_skip`, the call names every row left out in one `push_warning`
+  line. A caller's own mistakes (the address, the kind, the surface, the options, a `tools` that is not an Array, an
+  `on_skip` that is not a Callable) are still refused. Parity with the TypeScript SDK 4.256.0, its test vector ported.
 - **An element write leaves the platform's marks out.** The marks are `hidden`, `known_of` and `x_served_trimmed`
   (schema-dist's `server_fields.json`, list `marks`): each is the platform's word about a copy it served, never a value
   a person wrote, so `create`, `upsert`, `patch`, `bulk` and `propose` no longer send `x_served_trimmed`, as they

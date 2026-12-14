@@ -1,13 +1,13 @@
 extends RefCounted
 ## OWOpeners.openers_for on every case of the npm SDK's and the Python package's shared fixture
-## (tests/data/openers.fixture.json, the same bytes, held by its sha256): each expected row compared whole, each
-## refusal by the address refusal's reason or by the key its message names and its kind (an unknown key, worded
+## (tests/data/openers.fixture.json, the same bytes, held by its sha256): each expected row compared whole, each row
+## left out by its id, its place and the words its reason must hold, each refusal by the address refusal's reason or by the key its message names and its kind (an unknown key, worded
 ## "unknown key 'k'", or a refused value). Then OWTools.ALL, the baked tools list, through the same function.
 
 const P = preload("res://tests/paths.gd")
 
-const FIXTURE_SHA256 := "d210a3c0f716355972a0071cfb4ff8d775a4ac4dc2cffd3e4cd1ee0c587c797f"
-const CASES := 140
+const FIXTURE_SHA256 := "097c2aa3535cc283b97b6648d8fe7e0ec2b91f614999da7313c3881495cd740a"
+const CASES := 144
 
 const WORLD := "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e0f"
 const ELEMENT := "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e1a"
@@ -31,15 +31,27 @@ func _case(t, c: Dictionary) -> void:   # bound arguments come after the call's
 	t.done()
 
 func _want(c: Dictionary) -> Dictionary:
-	return {"refuse": c["refuse"]} if c.has("refuse") else {"expect": c["expect"]}
+	if c.has("refuse"):
+		return {"refuse": c["refuse"]}
+	# JSON reads every number as a float; a skip's place is an int here, as the function hands it.
+	return {"expect": c["expect"], "skips": c.get("skips", []).map(func(w): return {"id": w["id"], "index": int(w["index"]), "names": w["names"]})}
 
-## One case's answer in the fixture's own shape: {expect} or {refuse}.
+## A skip in the fixture's shape: its reason as names when it holds the case's words for that row, else as given.
+func _skip_as_wanted(s: Dictionary, want: Array) -> Dictionary:
+	for w in want:
+		if w["index"] == s["index"] and s["reason"].contains(w["names"]):
+			return {"id": s["id"], "index": s["index"], "names": w["names"]}
+	return s
+
+## One case's answer in the fixture's own shape: {expect, skips} or {refuse}. Every skip is collected through on_skip.
 func _answer(c: Dictionary) -> Dictionary:
-	# The fixture's options, when present, are the fifth argument as written ({element}).
-	var r := OWOpeners.openers_for(_fixture()["lists"][c["tools"]], c["kind"], c["address"], c["surface"], c["options"]) if c.has("options") \
-		else OWOpeners.openers_for(_fixture()["lists"][c["tools"]], c["kind"], c["address"], c["surface"])
+	# The fixture's options, when present, are the fifth argument as written ({element}); the handler rides beside.
+	var skips := []
+	var options: Dictionary = c.get("options", {}).duplicate()
+	options["on_skip"] = func(s: Dictionary) -> void: skips.append(s)
+	var r := OWOpeners.openers_for(_fixture()["lists"][c["tools"]], c["kind"], c["address"], c["surface"], options)
 	if r.ok:
-		return {"expect": r.rows}
+		return {"expect": r.rows, "skips": skips.map(func(s): return _skip_as_wanted(s, c.get("skips", [])))}
 	if r.reason != "":
 		return {"refuse": {"error": "address", "reason": r.reason}}
 	var refuse: Variant = c.get("refuse")
@@ -388,24 +400,33 @@ func test_offline_the_scheme_is_read_in_any_case_and_a_link_with_no_scheme_is_no
 	t.eq(r.rows.map(func(x): return x["state"]), [c, c, c, null], "the site, HTTPS:, Http: say it; app:// does not")
 	t.done()
 
-func test_every_scheme_that_opens_no_app_is_refused_in_either_door_and_any_case(t) -> void:
+## The one row a call leaves out, heard through on_skip; the menu holds the site's row alone.
+func _left_out(t, tools: Array, kind: String, address: Dictionary) -> Dictionary:
+	var heard := []
+	var r := OWOpeners.openers_for(tools, kind, address, {"audience": "member"}, {"on_skip": func(s): heard.append(s)})
+	t.ok(r.ok, "no refusal: " + r.message)
+	t.eq(r.rows.map(func(x): return x["id"]), ["onlyworlds"], "the site's row alone")
+	t.eq(heard.size(), 1, "one row left out")
+	return heard[0] if heard.size() == 1 else {"id": null, "index": -1, "reason": ""}
+
+func test_every_scheme_that_opens_no_app_is_left_out_in_either_door_and_any_case(t) -> void:
 	for scheme in ["javascript", "data", "vbscript", "file", "blob", "about"]:
 		for spelled in [scheme, scheme.to_upper(), scheme.capitalize()]:
 			for key in ["world", "element"]:
 				var open := {"world": "https://skiff.example/{world}", "element": null, "needs": null}
 				open[key] = "%s:x/{world}" % spelled
 				var tools := [{"id": "skiff", "name": "Skiff", "url": "https://skiff.example", "client": "skiff", "rung": "listed", "open": open}]
-				var r := OWOpeners.openers_for(tools, "world", {"form": "human", "world": WORLD}, {"audience": "member"})
-				t.ok(not r.ok and r.reason == "", "refused as a mistake: %s open.%s" % [spelled, key])
-				t.ok(r.message.contains("tool skiff: open.%s is a %s: link, which opens no app" % [key, scheme]), "named: " + r.message)
+				var skip := _left_out(t, tools, "world", {"form": "human", "world": WORLD})
+				t.eq([skip["id"], skip["index"]], ["skiff", 0], "left out: %s open.%s" % [spelled, key])
+				t.eq(skip["reason"], "tool skiff: open.%s is a %s: link, which opens no app" % [key, scheme], "named")
 	t.done()
 
 func test_a_template_must_begin_with_its_scheme_and_a_null_one_is_still_null(t) -> void:
 	for bad in ["", "//bare.example/{world}", " https://skiff.example/{world}", "1app://x", "{world}"]:
 		var open := {"world": bad, "element": null, "needs": null}
 		var tools := [{"id": "skiff", "name": "Skiff", "url": "https://skiff.example", "client": "skiff", "rung": "listed", "open": open}]
-		var r := OWOpeners.openers_for(tools, "world", {"form": "human", "world": WORLD}, {"audience": "member"})
-		t.ok(not r.ok and r.reason == "" and r.message.contains("tool skiff: open.world begins with its scheme"), "refused: '%s' gave %s" % [bad, r.message])
+		var skip := _left_out(t, tools, "world", {"form": "human", "world": WORLD})
+		t.eq(skip["reason"], "tool skiff: open.world begins with its scheme", "left out: '%s'" % bad)
 	var none := [{"id": "skiff", "name": "Skiff", "url": "https://skiff.example", "client": "skiff", "rung": "listed",
 		"open": {"world": "https://skiff.example/{world}", "element": null, "needs": null}}]
 	var ok := OWOpeners.openers_for(none, "world", {"form": "human", "world": WORLD}, {"audience": "member"})
@@ -427,25 +448,26 @@ func test_the_baked_list_little_lens_skips_four_marks_atlas_and_lantern_none(t) 
 	t.eq(r.rows.map(func(x): return x["id"]), ["onlyworlds", "atlas", "lantern", "parlor"], "a Pin's menu leaves Little Lens out (the Parlor skips nothing)")
 	t.done()
 
-func test_a_skip_outside_the_words_is_refused_even_without_an_element(t) -> void:
+func test_a_skip_outside_the_words_is_left_out_even_without_an_element(t) -> void:
 	for skips in [["private"], "hidden", [7]]:
 		var tools := [{"id": "thorn", "name": "Thorn", "url": "https://thorn.example", "client": null, "rung": "listed",
 			"open": {"world": "https://thorn.example/{world}", "element": "https://thorn.example/{world}/{id}", "needs": null, "element_skips": skips}}]
-		var r := OWOpeners.openers_for(tools, "world", {"form": "human", "world": WORLD}, {"audience": "member"})
-		t.ok(not r.ok and r.reason == "" and r.message.contains("tool thorn: open.element_skips"), "refused: %s gave %s" % [var_to_str(skips), r.message])
+		var skip := _left_out(t, tools, "world", {"form": "human", "world": WORLD})
+		t.ok(skip["reason"].contains("tool thorn: open.element_skips"), "left out: %s gave %s" % [var_to_str(skips), skip["reason"]])
 	t.done()
 
 # -- element_types beside the fixture ------------------------------------------------------------------
 
-## The fixture refuses an unknown word and an empty list; the reader also refuses a repeat, a word in another case, a
-## word that is no string and a list that is no list, each by the key's name, as the npm SDK and the Python package do.
-func test_element_types_outside_the_lists_format_is_refused_by_name_even_on_a_world(t) -> void:
+## The fixture leaves out a row with an unknown word or an empty list; the reader also leaves out a repeat, a word in
+## another case, a word that is no string and a list that is no list, each by the key's name, as the npm SDK and the
+## Python package do.
+func test_element_types_outside_the_lists_format_is_left_out_by_name_even_on_a_world(t) -> void:
 	for types in [["character", "character"], ["Character"], [7], "character", {"character": true}, []]:
 		var tools := [{"id": "lark", "name": "Lark", "url": "https://lark.example", "client": null, "rung": "listed",
 			"open": {"world": "https://lark.example/{world}", "element": "https://lark.example/{world}/{id}", "needs": null, "element_types": types}}]
-		var r := OWOpeners.openers_for(tools, "world", {"form": "human", "world": WORLD}, {"audience": "member"})
-		t.ok(not r.ok and r.reason == "" and r.message.contains("tool lark: open.element_types is null or a non-empty list"),
-			"refused: %s gave %s" % [var_to_str(types), r.message])
+		var skip := _left_out(t, tools, "world", {"form": "human", "world": WORLD})
+		t.ok(skip["reason"].contains("tool lark: open.element_types is null or a non-empty list"),
+			"left out: %s gave %s" % [var_to_str(types), skip["reason"]])
 	t.done()
 
 ## The type is read from the address, not from an element given in the options, and a key the row lacks reads as null.
@@ -466,9 +488,9 @@ func test_element_types_reads_the_addresss_type_and_an_absent_key_opens_every_ty
 	t.done()
 
 ## A row's open.worlds offers it on a listed world alone, an element's menu and a public page alike, and a world id
-## followed by a newline is no world id: the TypeScript reader's pattern ends at the string's end, as \z does and $
-## does not in Godot's RegEx (PCRE2). Kills: a $-anchored pattern.
-func test_worlds_offers_a_row_on_a_listed_world_only_and_an_id_with_a_trailing_newline_is_refused(t) -> void:
+## followed by a newline is no world id, its row left out: the TypeScript reader's pattern ends at the string's end, as
+## \z does and $ does not in Godot's RegEx (PCRE2). Kills: a $-anchored pattern.
+func test_worlds_offers_a_row_on_a_listed_world_only_and_an_id_with_a_trailing_newline_is_left_out(t) -> void:
 	var other := "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e3c"
 	var kite := func(worlds: Variant) -> Array:
 		return [{"id": "kite", "name": "Kite", "url": "https://kite.example", "client": null, "rung": "listed",
@@ -478,9 +500,8 @@ func test_worlds_offers_a_row_on_a_listed_world_only_and_an_id_with_a_trailing_n
 		t.eq(here.rows.map(func(x): return x["id"]), ["onlyworlds", "kite"], "%s: an element of a listed world" % audience)
 		var there := OWOpeners.openers_for(kite.call([WORLD]), "element", {"form": "human", "world": other, "type": "character", "id": ELEMENT}, {"audience": audience})
 		t.eq(there.rows.map(func(x): return x["id"]), ["onlyworlds"], "%s: an element of another world" % audience)
-	var newline := OWOpeners.openers_for(kite.call([WORLD + "\n"]), "world", {"form": "human", "world": WORLD}, {"audience": "member"})
-	t.ok(not newline.ok and newline.reason == "" and newline.message.contains("tool kite: open.worlds is null or a non-empty list"),
-		"a trailing newline refused: %s" % newline.message)
+	var newline := _left_out(t, kite.call([WORLD + "\n"]), "world", {"form": "human", "world": WORLD})
+	t.ok(newline["reason"].contains("tool kite: open.worlds is null or a non-empty list"), "a trailing newline left out: %s" % newline["reason"])
 	t.done()
 
 func test_options_that_are_not_a_dictionary_are_refused(t) -> void:
@@ -562,8 +583,8 @@ func test_the_elements_own_id_is_read_as_written_the_addresss_in_either_case(t) 
 	t.done()
 
 ## An element whose id differs from the address's by more than case is still refused; one held in upper case answers no
-## rows only after every other check has run, so a mistake later in the call (a tools row that is not one, a template
-## that opens no app) is still refused beside it. Kills: the empty answer returned at the element's check.
+## rows only after every row has been read, so a tools row that is not one (a template that opens no app included) is
+## still left out and heard beside it. Kills: the empty answer returned at the element's check.
 func test_an_element_held_in_upper_case_answers_no_rows_only_after_every_check(t) -> void:
 	var address := {"form": "human", "world": WORLD, "type": "character", "id": ELEMENT}
 	var other := "0199c3a1-7b2e-7c3d-8e4f-5a6b7c8d9e1b"
@@ -582,8 +603,93 @@ func test_an_element_held_in_upper_case_answers_no_rows_only_after_every_check(t
 	for bad in bad_rows:
 		var tools: Array = OWTools.ALL.duplicate()
 		tools.append(bad[0])
-		var r := OWOpeners.openers_for(tools, "element", address, {"audience": "member"}, upper)
-		t.ok(not r.ok and r.message.contains(bad[1]), "held upper beside a bad row: refused naming %s (got ok %s, %s)" % [bad[1], r.ok, r.message])
+		var heard := []
+		var options := {"element": upper["element"], "on_skip": func(s): heard.append(s)}
+		var r := OWOpeners.openers_for(tools, "element", address, {"audience": "member"}, options)
+		t.ok(r.ok and r.rows.is_empty(), "held upper beside a bad row: no rows, no refusal (got ok %s, %s)" % [r.ok, r.message])
+		t.eq(heard.size(), 1, "held upper: the bad row heard")
+		if heard.size() == 1:
+			t.eq([heard[0]["id"], heard[0]["index"]], ["thorn", OWTools.ALL.size()], "held upper: the row's id and place")
+			t.ok(heard[0]["reason"].contains(bad[1]), "held upper: named %s (got %s)" % [bad[1], heard[0]["reason"]])
 	var fine := OWOpeners.openers_for(OWTools.ALL, "element", address, {"audience": "member"}, upper)
 	t.ok(fine.ok and fine.rows.is_empty(), "held upper, nothing else wrong: no rows")
+	t.done()
+
+# -- a row left out, beside the fixture --------------------------------------------------------------
+
+## The warnings pushed while a call runs (push_warning reaches a Logger as its code, with the warning's type).
+class Warnings extends Logger:
+	var got: Array[String] = []
+	func _log_error(_function: String, _file: String, _line: int, code: String, _rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtrace: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			got.append(code)
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
+
+const _HERON := {"id": "heron", "name": "Heron", "url": "https://heron.example", "client": null, "rung": "listed",
+	"open": {"world": "https://heron.example/{world}", "element": null, "needs": null}}
+
+## With no on_skip, a call that leaves rows out says it once, one line naming each (its id, or #index) and why; a call
+## that leaves nothing out says nothing; with on_skip the log hears nothing and the handler hears each row once, in the
+## list's order, before the call returns. Kills: a line per row; a line on a clean call; a line beside the handler.
+func test_a_bad_row_with_no_handler_is_one_warning_per_call_naming_every_row_left_out(t) -> void:
+	var skiff := {"id": "skiff", "name": "Skiff", "rung": "listed", "open": {"world": "javascript:x//{world}", "element": null, "needs": null}}
+	var tools := [null, _HERON, skiff]
+	var at := {"form": "human", "world": WORLD}
+	var warnings := Warnings.new()
+	OS.add_logger(warnings)
+	var r := OWOpeners.openers_for(tools, "world", at, {"audience": "member"})
+	var first := warnings.got.duplicate()
+	OWOpeners.openers_for(tools, "world", at, {"audience": "member"})
+	var second := warnings.got.size()
+	OWOpeners.openers_for([_HERON], "world", at, {"audience": "member"})
+	var clean := warnings.got.size()
+	var heard := []
+	var handled := OWOpeners.openers_for(tools, "world", at, {"audience": "member"}, {"on_skip": func(s): heard.append(s)})
+	var beside := warnings.got.size()
+	OS.remove_logger(warnings)
+	t.eq(r.rows.map(func(x): return x["id"]), ["onlyworlds", "heron"], "the rest of the menu")
+	t.eq(first, ["openers_for: left out tools rows (on_skip takes them): "
+		+ "#0 (each tools row is a Dictionary with an id and a name); skiff (tool skiff: open.world is a javascript: link, which opens no app)"],
+		"one line naming both")
+	t.eq(second, 2, "one line per call")
+	t.eq(clean, 2, "no line for a call that leaves nothing out")
+	t.eq(beside, 2, "no line beside a handler")
+	t.eq(handled.rows.map(func(x): return x["id"]), ["onlyworlds", "heron"], "the rest of the menu, with a handler")
+	t.eq(heard.map(func(s): return [s["id"], s["index"]]), [[null, 0], ["skiff", 2]], "each row once, in order")
+	t.done()
+
+## An on_skip that is not a Callable is refused by name; null is no handler.
+func test_an_on_skip_that_is_not_a_callable_is_refused_by_name(t) -> void:
+	for v in ["warn", 1, true, {}, []]:
+		var r := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": WORLD}, {"audience": "member"}, {"on_skip": v})
+		t.ok(not r.ok and r.reason == "" and r.message.contains("options on_skip is a Callable or null"), "refused: %s gave %s" % [var_to_str(v), r.message])
+	var warnings := Warnings.new()
+	OS.add_logger(warnings)
+	var none := OWOpeners.openers_for([null], "world", {"form": "human", "world": WORLD}, {"audience": "member"}, {"on_skip": null})
+	OS.remove_logger(warnings)
+	t.ok(none.ok, "null is no handler: " + none.message)
+	t.eq(warnings.got.size(), 1, "null: the one line")
+	t.done()
+
+## A tools that is not an Array is still the caller's mistake, refused by name: no menu, no skip.
+func test_a_tools_that_is_not_an_array_is_still_refused(t) -> void:
+	var heard := []
+	for v in [{"tools": []}, null, "tools"]:
+		var r := OWOpeners.openers_for(v, "world", {"form": "human", "world": WORLD}, {"audience": "member"}, {"on_skip": func(s): heard.append(s)})
+		t.ok(not r.ok and r.message.contains("tools is the tools list's rows"), "refused: %s gave %s" % [var_to_str(v), r.message])
+	t.eq(heard, [], "no skip")
+	t.done()
+
+## The baked list leaves out no row: on a world, its public page and an element of three kinds.
+func test_the_baked_list_leaves_out_no_row(t) -> void:
+	var heard := []
+	var options := {"on_skip": func(s): heard.append(s)}
+	var at := {"form": "human", "world": WORLD}
+	OWOpeners.openers_for(OWTools.ALL, "world", at, {"audience": "member", "signed_in": true}, options)
+	OWOpeners.openers_for(OWTools.ALL, "world", at, {"audience": "public"}, options)
+	for type in ["character", "location", "map"]:
+		OWOpeners.openers_for(OWTools.ALL, "element", {"form": "human", "world": WORLD, "type": type, "id": ELEMENT}, {"audience": "member"}, options)
+	t.eq(heard, [], "no row left out")
 	t.done()

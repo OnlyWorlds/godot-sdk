@@ -490,9 +490,11 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   tool whose element link cannot open it (a room element, a hidden or proposed one, a Map, Pin or Marker, a reading
   aid: the tools list's `element_skips`) is left out, each mark read as `OWGraph` reads it. A tool that opens only
   some kinds of element (the list's `element_types`, read from the address's type) is not on another kind's menu at
-  all, its world door included. A refused address answers
-  `reason` as the address profile names it; any other mistake answers `reason` "" and a `message` naming the key.
-  Every case of the packages' shared fixture (100).
+  all, its world door included. A tools row that cannot be read (a value outside the list's format) is left out and the
+  rest of the menu answered: `{"on_skip": callable}` in the options hears each as `{id, index, reason}`, and with none
+  the call says it in one `push_warning` line. A refused address answers `reason` as the address profile names it; any
+  other mistake of the caller's answers `reason` "" and a `message` naming the key. Every case of the packages' shared
+  fixture (144).
 - **Names** (the names profile, `x_names`, serial 92): `OWNames.type_word(world, type, supertype, many)` is the
   world's own word for a type (Character shown as *Employee*), or null for the standard's name, as the npm SDK's
   `typeWord` and the Python package's `type_word` read it: the supertype's entry, trimmed and folded as the room
