@@ -32,7 +32,7 @@ const OPENS_THE_WORLD := "Opens the world"
 const SURFACE_KEYS := ["tool", "audience", "signed_in", "browser", "phone", "online"]
 const _NEEDS := ["account", "device"]
 ## The keys of the options, the fifth argument.
-const OPTION_KEYS := ["element"]
+const OPTION_KEYS := ["element", "on_skip"]
 ## What an element door may skip ([code]open.element_skips[/code]), the lens profile's graph section's words for what a
 ## lore view leaves an element out by, in its order: room, hidden, proposed, map space (a Map, Pin or Marker; a Zone is
 ## content) and a reading aid.
@@ -123,19 +123,28 @@ static func sign_in_first(name: String) -> String:
 ## form (the site's when it has none): a form, type, id, pairing, moment or lens ([code]bad_moment[/code],
 ## [code]bad_lens[/code]), and a slug or anything else for the world's id ([code]bad_world[/code]); and an address
 ## without a world ([code]no_world[/code]), the text form inside a world included.
-## [member Result.message] names the rest: a [param kind] that is neither, an element's openers asked of an address
-## with no element, an unknown key on the address, the surface or the options, a missing or unknown
-## [code]audience[/code], a surface value of the wrong type, an element given for a world's menu or naming another
-## element than the address, a tools row that is not one (a [code]needs[/code], an [code]element_skips[/code] or an
-## [code]element_types[/code] word outside the list's format, an empty or repeating [code]element_types[/code], skips
-## or types on a row with no element door, an [code]opens_public[/code] that is not true or false or is true beside
-## a [code]needs[/code] other than [code]account[/code], or a [code]worlds[/code] that is not null or a non-empty list
-## of distinct world ids in lower case, included, and an [code]open[/code] template that
-## does not begin with its scheme or whose scheme opens no app: [code]javascript[/code], [code]data[/code],
-## [code]vbscript[/code], [code]file[/code], [code]blob[/code] or [code]about[/code], in any case, or that holds
-## [code]{from}[/code] in any other form or more than once).
+## [member Result.message] names the rest: a [param tools] that is not an Array, a [param kind] that is neither, an
+## element's openers asked of an address with no element, an unknown key on the address, the surface or the options,
+## a missing or unknown [code]audience[/code], a surface value of the wrong type, an element given for a world's menu
+## or naming another element than the address, and an [code]on_skip[/code] that is not a Callable.
 ## An element whose own id is held in upper case (the address's lowercase id otherwise its own) is no refusal: no
-## address can name it, so the answer is ok with no rows, given only after every other check has run.
+## address can name it, so the answer is ok with no rows, given only after every row has been read.
+##
+## A tools row that is not one is left out, and the rest of the menu answered as if it were not in the list: a row
+## that is not a Dictionary or has no String [code]id[/code] or [code]name[/code], an [code]open[/code] that is not a
+## Dictionary, a template that is not a String, does not begin with its scheme, uses one that opens no app
+## ([code]javascript[/code], [code]data[/code], [code]vbscript[/code], [code]file[/code], [code]blob[/code] or
+## [code]about[/code], in any case) or holds [code]{from}[/code] in any other form or more than once, a
+## [code]needs[/code], an [code]element_skips[/code] or an [code]element_types[/code] word outside the list's format,
+## an empty or repeating [code]element_types[/code], skips or types on a row with no element door, an
+## [code]opens_public[/code] that is not true or false or is true beside a [code]needs[/code] other than
+## [code]account[/code], or a [code]worlds[/code] that is not null or a non-empty list of distinct world ids in lower
+## case; on any row, listed or not. Each row left out is handed to [param options]' [code]on_skip[/code] (a Callable
+## taking one Dictionary [code]{id, index, reason}[/code]: the row's [code]id[/code] when it is a String, else null,
+## its place in the list from 0, and what is wrong with it), once per row, in the list's order, before the function
+## returns. With no [code]on_skip[/code] (absent or null), the call says it once with [method @GlobalScope.push_warning],
+## one line naming every row left out (its id, or [code]#index[/code]) and why. The site's own row is the function's,
+## never read from the list.
 static func openers_for(tools: Variant, kind: Variant, address: Variant, surface: Variant, options: Variant = {}) -> Result:
 	var out := Result.new()
 	if not tools is Array:
@@ -206,6 +215,9 @@ static func openers_for(tools: Variant, kind: Variant, address: Variant, surface
 	for key in options:
 		if not (key is String or key is StringName) or not OPTION_KEYS.has(String(key)):
 			return _mistake(out, "unknown key '%s' in the options. The keys are %s." % [key, ", ".join(OPTION_KEYS)])
+	var on_skip: Variant = options.get("on_skip")
+	if on_skip != null and not on_skip is Callable:
+		return _mistake(out, "options on_skip is a Callable or null")
 	var element: Variant = options.get("element")
 	var marks := []
 	var unnamed := false
@@ -227,64 +239,29 @@ static func openers_for(tools: Variant, kind: Variant, address: Variant, surface
 	var site: String = page.address if kind == ELEMENT else OWAddress.element_address(OWAddress.HUMAN, world).address
 	var site_state: Variant = YOU_ARE_HERE if tool == SITE_ID else (NEEDS_A_CONNECTION if _offline(site, online) else null)
 	out.rows.append({"id": SITE_ID, "name": SITE_NAME, "href": site, "state": site_state})
-	for r in tools:
-		if not r is Dictionary or not r.get("id") is String or not r.get("name") is String:
-			return _mistake(out, "each tools row is a Dictionary with an id and a name")
+	var skipped := []
+	for index in tools.size():
+		var r: Variant = tools[index]
+		# A row's own fault leaves out that row only; the rest of the menu is answered.
+		var fault := _row_fault(r)
+		if fault != "":
+			var rid_or_null: Variant = r.get("id") if r is Dictionary and r.get("id") is String else null
+			skipped.append({"id": rid_or_null, "index": index, "reason": fault})
+			continue
 		var rid: String = r["id"]
 		var name: String = r["name"]
 		var o: Variant = r.get("open")
 		if o == null:
 			continue
-		if not o is Dictionary:
-			return _mistake(out, "tool %s: open is a Dictionary or null" % rid)
 		var world_door: Variant = o.get("world")
 		var element_door: Variant = o.get("element")
-		var refused := _template_refusal(rid, "world", world_door)
-		if refused == "":
-			refused = _template_refusal(rid, "element", element_door)
-		if refused != "":
-			return _mistake(out, refused)
 		var needs: Variant = o.get("needs")
-		if needs != null and not (needs is String and _NEEDS.has(needs)):
-			return _mistake(out, "tool %s: open.needs is 'account', 'device' or null; got %s" % [rid, _show(needs)])
-		# Absent reads as false; null, like any value but true or false, is refused (the TypeScript reader's rule).
 		var opens_public: Variant = o.get("opens_public") if o.has("opens_public") else false
-		if not (opens_public is bool):
-			return _mistake(out, "tool %s: open.opens_public is true or false; got %s" % [rid, _show(opens_public)])
-		if opens_public and needs != "account":
-			return _mistake(out, "tool %s: open.opens_public is true only beside needs 'account'; got needs %s" % [rid, _show(needs)])
 		var skips: Variant = o.get("element_skips")
 		if skips == null:
 			skips = []
-		var words_ok: bool = skips is Array
-		if words_ok:
-			for s in skips:
-				if not (s is String and ELEMENT_MARKS.has(s)):
-					words_ok = false
-		if not words_ok:
-			return _mistake(out, "tool %s: open.element_skips is a list of %s; got %s" % [rid, ", ".join(ELEMENT_MARKS), _show(o.get("element_skips"))])
-		if element_door == null and not skips.is_empty():
-			return _mistake(out, "tool %s: open.element_skips names what an element door leaves out, and the row has none" % rid)
-		# Absent and null read alike: a list older than the key has none, and its door opens every type.
 		var types: Variant = o.get("element_types")
-		if types != null:
-			var types_ok: bool = types is Array and not types.is_empty()
-			if types_ok:
-				var seen := {}
-				for ty in types:
-					if not (ty is String and OWTypes.SCRIPTS.has(ty)) or seen.has(ty):
-						types_ok = false
-						break
-					seen[ty] = true
-			if not types_ok:
-				return _mistake(out, "tool %s: open.element_types is null or a non-empty list of distinct type words (%s); got %s" % [rid, ", ".join(OWTypes.slugs()), _show(types)])
-		if element_door == null and types != null:
-			return _mistake(out, "tool %s: open.element_types names what an element door opens, and the row has none" % rid)
-		# Absent and null read alike: a list older than the key has none, and the tool opens any world. Checked before
-		# the rung, so a row that is not listed is still refused for a bad one (the TypeScript reader's order).
 		var worlds: Variant = o.get("worlds")
-		if worlds != null and not _are_world_ids(worlds):
-			return _mistake(out, "tool %s: open.worlds is null or a non-empty list of distinct world ids (UUIDs in lower case); got %s" % [rid, _show(worlds)])
 		var rung: Variant = r.get("rung")
 		if not (rung is String and rung == "listed"):
 			continue
@@ -297,7 +274,7 @@ static func openers_for(tools: Variant, kind: Variant, address: Variant, surface
 		var template: Variant = world_door if kind == WORLD or element_door == null else element_door
 		if template == null:
 			continue
-		# An element door that cannot open this element is no door (a row with skips has one: refused above).
+		# An element door that cannot open this element is no door (a row with skips has one: left out above).
 		if kind == ELEMENT and marks.any(func(m): return skips.has(m)):
 			continue
 		# A tool that opens other kinds of element is no door for this one, and offers no world fallback either.
@@ -328,10 +305,79 @@ static func openers_for(tools: Variant, kind: Variant, address: Variant, surface
 		elif kind == ELEMENT and element_door == null:
 			state = OPENS_THE_WORLD
 		out.rows.append({"id": rid, "name": name, "href": href, "state": state})
+	# Never silent: each row left out goes to the caller's handler, or, with none, one line where a developer looks.
+	if on_skip != null:
+		for skip in skipped:
+			on_skip.call(skip)
+	elif not skipped.is_empty():
+		var named := PackedStringArray()
+		for skip in skipped:
+			named.append("%s (%s)" % [skip["id"] if skip["id"] != null else "#%d" % skip["index"], skip["reason"]])
+		push_warning("openers_for: left out tools rows (on_skip takes them): " + "; ".join(named))
 	if unnamed:
 		out.rows = []
 	out.ok = true
 	return out
+
+## What is wrong with one tools row, or "" when it can be read: the TypeScript reader's checks, in its order. Every
+## row is read whole, a row that is not listed included, before the menu decides whether it offers it.
+static func _row_fault(r: Variant) -> String:
+	if not r is Dictionary or not r.get("id") is String or not r.get("name") is String:
+		return "each tools row is a Dictionary with an id and a name"
+	var rid: String = r["id"]
+	var o: Variant = r.get("open")
+	if o == null:
+		return ""
+	if not o is Dictionary:
+		return "tool %s: open is a Dictionary or null" % rid
+	var world_door: Variant = o.get("world")
+	var element_door: Variant = o.get("element")
+	var refused := _template_refusal(rid, "world", world_door)
+	if refused == "":
+		refused = _template_refusal(rid, "element", element_door)
+	if refused != "":
+		return refused
+	var needs: Variant = o.get("needs")
+	if needs != null and not (needs is String and _NEEDS.has(needs)):
+		return "tool %s: open.needs is 'account', 'device' or null; got %s" % [rid, _show(needs)]
+	# Absent reads as false; null, like any value but true or false, is a fault (the TypeScript reader's rule).
+	var opens_public: Variant = o.get("opens_public") if o.has("opens_public") else false
+	if not (opens_public is bool):
+		return "tool %s: open.opens_public is true or false; got %s" % [rid, _show(opens_public)]
+	if opens_public and needs != "account":
+		return "tool %s: open.opens_public is true only beside needs 'account'; got needs %s" % [rid, _show(needs)]
+	var skips: Variant = o.get("element_skips")
+	if skips == null:
+		skips = []
+	var words_ok: bool = skips is Array
+	if words_ok:
+		for s in skips:
+			if not (s is String and ELEMENT_MARKS.has(s)):
+				words_ok = false
+	if not words_ok:
+		return "tool %s: open.element_skips is a list of %s; got %s" % [rid, ", ".join(ELEMENT_MARKS), _show(o.get("element_skips"))]
+	if element_door == null and not skips.is_empty():
+		return "tool %s: open.element_skips names what an element door leaves out, and the row has none" % rid
+	# Absent and null read alike: a list older than the key has none, and its door opens every type.
+	var types: Variant = o.get("element_types")
+	if types != null:
+		var types_ok: bool = types is Array and not types.is_empty()
+		if types_ok:
+			var seen := {}
+			for ty in types:
+				if not (ty is String and OWTypes.SCRIPTS.has(ty)) or seen.has(ty):
+					types_ok = false
+					break
+				seen[ty] = true
+		if not types_ok:
+			return "tool %s: open.element_types is null or a non-empty list of distinct type words (%s); got %s" % [rid, ", ".join(OWTypes.slugs()), _show(types)]
+	if element_door == null and types != null:
+		return "tool %s: open.element_types names what an element door opens, and the row has none" % rid
+	# Absent and null read alike: a list older than the key has none, and the tool opens any world.
+	var worlds: Variant = o.get("worlds")
+	if worlds != null and not _are_world_ids(worlds):
+		return "tool %s: open.worlds is null or a non-empty list of distinct world ids (UUIDs in lower case); got %s" % [rid, _show(worlds)]
+	return ""
 
 ## The marks [param element] carries, in [constant ELEMENT_MARKS]' order, each read by the reader
 ## [method OWGraph.world_graph] uses: [method OWLens._is_room_element], [method OWLens.is_hidden],
