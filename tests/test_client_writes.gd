@@ -304,6 +304,59 @@ func test_a_model_is_written_as_its_data(t) -> void:
 	t.eq(fake.last().body, "{\"name\":\"Bo\"}", "a model as a partial")
 	t.done()
 
+## The platform's marks (schema-dist server_fields.json, list marks; serial 162's README: a mark is not an extension, and
+## no write carries x_served_trimmed). The TypeScript SDK 4.255.0's vector: every element write leaves x_served_trimmed
+## out, sends hidden only on a create, and keeps what the mark names; as a Dictionary and as a model read from it.
+const SERVED_MESSAGE := "{\"id\":\"0eac22e7-f8d1-40d4-b550-18c164c38678\",\"type\":\"narrative\",\"name\":\"M\"," \
+	+ "\"supertype\":\"Message\",\"characters\":[\"ec5f6f30-70ba-4210-b11f-85456fc0a25c\"],\"narrator\":null," \
+	+ "\"x_served_trimmed\":[\"characters\",\"narrator\"],\"left_out_seal\":\"seal-1\",\"x_tool_note\":\"kept\",\"hidden\":true}"
+
+func test_every_element_write_leaves_the_mark_out_sends_hidden_only_on_a_create_and_keeps_what_it_names(t) -> void:
+	var id := "0eac22e7-f8d1-40d4-b550-18c164c38678"
+	for form in ["a served body", "a model read from it"]:
+		var served := func() -> Variant:
+			var d: Dictionary = JSON.parse_string(SERVED_MESSAGE)
+			return d if form == "a served body" else OWTypes.make("narrative", d)
+		var fake = Fake.new()
+		fake.body = "{\"id\":\"%s\",\"name\":\"M\"}" % id
+		var c := _make(fake)
+		await c.create("narrative", served.call())
+		await c.upsert("narrative", id, served.call())
+		fake.then(200, "{\"errors\":false,\"items\":[{\"status\":200,\"id\":\"%s\"}]}" % id)
+		await c.bulk([{"type": "narrative", "element": served.call()}])
+		await c.patch("narrative", id, served.call())
+		await c.propose("narrative", id, served.call(), "e")
+		t.eq(fake.calls.size(), 5, "%s: five writes sent" % form)
+		if fake.calls.size() != 5:
+			continue
+		var bodies := []
+		for q in fake.calls:
+			bodies.append(_body(q))
+		var sent := [bodies[0], bodies[1], bodies[2]["items"][0]["element"], bodies[3], bodies[4]["fields"]]
+		var hidden := []
+		for body in sent:
+			t.ok(not body.has("x_served_trimmed"), "%s: the mark is left out (%s)" % [form, body])
+			t.eq(body.get("characters"), ["ec5f6f30-70ba-4210-b11f-85456fc0a25c"], "%s: what the mark names stays" % form)
+			t.ok(body.has("narrator") and body["narrator"] == null, "%s: narrator null stays" % form)
+			t.eq(body.get("left_out_seal"), "seal-1", "%s: the seal goes back as served" % form)
+			t.eq(body.get("x_tool_note"), "kept", "%s: an x_ extension still passes" % form)
+			hidden.append(str(body["hidden"]) if body.has("hidden") else "absent")
+		t.eq(hidden, ["true", "true", "true", "absent", "absent"], "%s: hidden on create, upsert and bulk only" % form)
+	t.done()
+
+## A hand-made request carries what it is given, and keel names the mark (is_served_trimmed_not_writable comes with the
+## 422 check's own commit); the typed patch sends the list without the mark.
+func test_a_raw_write_carries_the_mark_and_the_typed_patch_leaves_it_out(t) -> void:
+	var fake = Fake.new()
+	fake.status = 422
+	fake.body = "{\"error\":{\"code\":\"served_trimmed_not_writable\",\"param\":\"x_served_trimmed\"}}"
+	var c := _make(fake)
+	await c.request("PATCH", "/narrative/m/", {"body": {"characters": [], "x_served_trimmed": ["characters"]}, "write": true})
+	t.eq(fake.last().body, "{\"characters\":[],\"x_served_trimmed\":[\"characters\"]}", "a raw request sends the body as given")
+	await c.patch("narrative", "m", {"characters": [], "x_served_trimmed": ["characters"]})
+	t.eq(fake.last().body, "{\"characters\":[]}", "the mark goes, the list it names stays")
+	t.done()
+
 # -- Refusals before sending -----------------------------------------------------------------------------------------
 
 func test_refusals_send_nothing(t) -> void:

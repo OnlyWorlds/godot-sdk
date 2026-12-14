@@ -53,10 +53,20 @@ extends RefCounted
 const DEFAULT_BASE_URL := "https://www.onlyworlds.com/api/v2"
 ## The name sent as [code]X-OW-Client[/code] on element writes when the config gives none.
 const DEFAULT_CLIENT_NAME := "godot-sdk"
-## Keys a write never sends: the server refuses them (a 422) or names them itself ([code]world[/code] from the key). A
-## blacklist that must never become a whitelist: extension keys ([code]x_*[/code]) pass through every write untouched.
-## The Unity SDK's [code]OWPayload.ReadOnlyFields[/code], the TypeScript SDK's [code]READ_ONLY_FIELDS[/code].
-const READ_ONLY_FIELDS := ["world", "type", "created_at", "updated_at", "change_seq", "known_of"]
+## Keys an element write leaves out: the server's own (it refuses them, a 422, or names them itself: [code]world[/code]
+## from the key) and the platform's three marks ([code]known_of[/code], [code]hidden[/code],
+## [code]x_served_trimmed[/code]; schema-dist's [code]server_fields.json[/code], list [code]marks[/code]): a mark is the
+## platform's word about a copy it served, never a person's value, and the server answers a write that carries
+## [code]x_served_trimmed[/code] 422, naming the key. [code]hidden[/code] is the one a create takes
+## ([method create], [method upsert], [method bulk] keep it). A blacklist that must never become a whitelist:
+## extension keys ([code]x_*[/code]) pass through every write untouched, and a mark is not an extension whatever its
+## prefix. The field a mark names ([code]characters[/code], [code]narrator[/code]) stays, and [code]left_out_seal[/code]
+## goes back as served. The Unity SDK's [code]OWPayload.ReadOnlyFields[/code], the TypeScript SDK's
+## [code]READ_ONLY_FIELDS[/code] (4.255.0).
+const READ_ONLY_FIELDS := ["world", "type", "created_at", "updated_at", "change_seq", "known_of", "hidden", "x_served_trimmed"]
+# The one key of READ_ONLY_FIELDS a create keeps (create, upsert, bulk): hidden: true makes the element hidden from its
+# first moment, and an update ignores it, so patch and propose leave it out. The TypeScript SDK's CREATE_FIELDS.
+const _CREATE_FIELDS := ["hidden"]
 ## Keys a world read carries that [method patch_world] leaves out on top of [constant READ_ONLY_FIELDS], so a
 ## [method get_world] body can be sent back: [code]id[/code], the public page's two ([code]slug[/code],
 ## [code]public_page[/code]) and the owner's switches ([code]public_read[/code], [code]agent_narrator_rule[/code],
@@ -1104,8 +1114,9 @@ func _changes_page(r: Reply) -> Reply:
 # -- Element writes -----------------------------------------------------------------------------------------------------
 #
 # Each takes an element as an OWElement (its data is sent) or a Dictionary, never changed here: the body is a copy,
-# cleaned as the Unity SDK's Sanitize cleans it (READ_ONLY_FIELDS left out, a null scalar string sent as "", the one
-# unset the wire carries; a single link's null, an x_* value and an absent key left as they are), written as
+# cleaned as the Unity SDK's Sanitize cleans it (READ_ONLY_FIELDS left out, the server's keys and the platform's marks,
+# but hidden on a create, upsert or bulk item; a null scalar string sent as "", the one unset the wire carries; a single
+# link's null, an x_* value and an absent key left as they are), written as
 # JavaScript's JSON.stringify writes it. A known-of stub (known_of: true) is refused before sending: its empty fields
 # are not the element's values, and writing it would blank them. Every write is an element write: the PIN,
 # X-OW-Client, and X-OW-Agent on an agent client. An account token and a keyless client are refused, nothing sent.
@@ -1123,7 +1134,7 @@ func create(type: String, element: Variant, options: Dictionary = {}) -> Reply:
 	var refused := _check(options, _CREATE_KEYS, "create")
 	if refused != "":
 		return _refused(refused)
-	var body = _element_body(type, element, "create")
+	var body = _element_body(type, element, "create", true)
 	if body is String:
 		return _refused(body)
 	var key := _opt(options, "idempotency_key")
@@ -1140,7 +1151,7 @@ func create(type: String, element: Variant, options: Dictionary = {}) -> Reply:
 func upsert(type: String, id: String, element: Variant) -> Reply:
 	if id == "":
 		return _refused("upsert: needs the element's id. Nothing was sent.")
-	var body = _element_body(type, element, "upsert")
+	var body = _element_body(type, element, "upsert", true)
 	if body is String:
 		return _refused(body)
 	return _element(type, await _request("PUT", _element_path(type, id), [],
@@ -1246,7 +1257,7 @@ func bulk(items: Array, options: Dictionary = {}) -> Reply:
 			return _refused("%s is {type, element} or an OWElement; got %s. Nothing was sent." % [where, type_string(typeof(item))])
 		if type == "":
 			return _refused("%s needs a type. Nothing was sent." % where)
-		var body = _element_body(type, element, where)
+		var body = _element_body(type, element, where, true)
 		if body is String:
 			return _refused(body)
 		if _no_id(body):
@@ -1833,7 +1844,7 @@ func _send_to_host(what: String, url: String, ticket: String, bytes: Variant, he
 
 ## The body of an element write: a cleaned copy of [param element] (an [OWElement] of [param type], or a Dictionary),
 ## or the refusal as a String.
-static func _element_body(type: String, element: Variant, where: String) -> Variant:
+static func _element_body(type: String, element: Variant, where: String, create := false) -> Variant:
 	var data: Dictionary
 	if element is OWElement:
 		var own := String(element.get_type())
@@ -1857,7 +1868,8 @@ static func _element_body(type: String, element: Variant, where: String) -> Vari
 	if not why.is_empty():
 		return why[0] if why[0] == _BODY_TOO_DEEP else "%s: %s. Nothing was sent." % [where, why[0]]
 	for f in READ_ONLY_FIELDS:
-		body.erase(f)
+		if not (create and _CREATE_FIELDS.has(f)):
+			body.erase(f)
 	var script = OWTypes.SCRIPTS.get(type)
 	for k in body:
 		if body[k] != null or not (k is String):

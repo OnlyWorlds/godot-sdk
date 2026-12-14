@@ -29,6 +29,16 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Changed
 
+- **An element write leaves the platform's marks out.** The marks are `hidden`, `known_of` and `x_served_trimmed`
+  (schema-dist's `server_fields.json`, list `marks`): each is the platform's word about a copy it served, never a value
+  a person wrote, so `create`, `upsert`, `patch`, `bulk` and `propose` no longer send `x_served_trimmed`, as they
+  already left out `known_of`; `OWClient.READ_ONLY_FIELDS` now lists both, and an `OWEdit` never sends them. A mark is
+  not an extension whatever its prefix: every other `x_*` key still goes as given. `hidden` goes only on a create
+  (`create`, `upsert`, `bulk`), where `hidden: true` makes the element hidden; `patch` and `propose` now leave it out,
+  since an update ignores it. Nothing is lost: the fields a mark names (`characters`, `narrator`) stay in the body, so
+  a trimmed list sent back keeps what the writer cannot see, and `left_out_seal` goes back as served. A whole body read
+  and sent back no longer meets the server's 422 naming `x_served_trimmed`; a hand-made `request` still sends what it
+  is given. Parity with the TypeScript SDK 4.255.0, its test vector ported.
 - **Schema pin to serial 162** (`v0.34.1-dist.162`; serial 161 before it) and folder exports stamp `format_version`
   0.3.32. Serial 161: the standard now rules that a multi-link's order is part of its value: the same ids in another
   order are another value, and a tool that decides whether a list has changed compares it place by place. `OWEdit`
