@@ -289,3 +289,48 @@ func test_world_calendars_by_the_field(t) -> void:
 		t.ok(found[0]["calendar"] is OWCalendar.Calendar, "each with its calendar")
 		t.eq(found[0]["calendar"].raw, FROST, "the value as read, for a writer to keep")
 	t.done()
+
+## npm 4.256.3 (test/calendar-v2.test.mjs, "a leap rule with an offset near the safe line counts each year exactly, as
+## BigInt does"): y + offset in a double rounds past 2^53, so an offset of 2^53 - 1 put year 3's start at step 5, not
+## 6. Godot's ints are 64-bit and every k + offset here lies within 2^53 + 40 of zero, so the count below is exact.
+## Each year's length is checked too, beyond npm's test: a year start is counted in closed form, so only the length
+## reaches the leap check.
+func test_a_leap_offset_near_the_safe_line_counts_each_year_exactly(t) -> void:
+	const SAFE := 9007199254740991
+	var wrong := []
+	for rule in [[1, []], [3, []], [4, [100, 400]], [7, [49]]]:
+		var n: int = rule[0]
+		var except: Array = rule[1]
+		for offset in [0, 12345, 1 << 52, SAFE - 2, SAFE - 1, SAFE, -SAFE + 1, -SAFE]:
+			var leap := {"name": "Leap", "after_month": 1, "every_years": n, "offset": offset}
+			if not except.is_empty():
+				leap["except"] = except
+			var cal := OWCalendar.read_value({"version": 2, "grain": "day",
+				"bundles": {"months": {"names": ["A"], "lengths": [1]}}, "intercalary": [leap]})
+			if cal == null:
+				wrong.append("every %d offset %d: not read" % [n, offset])
+				continue
+			var holds := func(k: int) -> bool:
+				var yy: int = k + offset
+				var on := posmod(yy, n) == 0
+				for d in except:
+					if posmod(yy, d) == 0:
+						on = not on
+				return on
+			for y in range(-40, 41):
+				var start := 0
+				if y >= 0:
+					for k in range(0, y):
+						start += 2 if holds.call(k) else 1
+				else:
+					for k in range(y, 0):
+						start -= 2 if holds.call(k) else 1
+				if OWCalendar.year_start_step(cal, y) != start:
+					wrong.append("every %d except %s offset %d year %d" % [n, except, offset, y])
+				if OWCalendar.year_length(cal, y) != (2 if holds.call(y) else 1):
+					wrong.append("every %d except %s offset %d year %d length" % [n, except, offset, y])
+	t.eq(wrong, [], "every year start and length exact")
+	var one := OWCalendar.read_value({"version": 2, "grain": "day", "bundles": {"months": {"names": ["A"], "lengths": [1]}},
+		"intercalary": [{"name": "Leap", "after_month": 1, "every_years": 1, "offset": SAFE}]})
+	t.eq(OWCalendar.month_start_steps(one, 3), [{"month": 1, "name": "A", "step": 6}], "year 3's month starts at step 6")
+	t.done()
