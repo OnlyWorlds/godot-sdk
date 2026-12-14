@@ -26,6 +26,10 @@ build. The entries below are in the detail a maintainer needs; the history befor
   is mended (`X?from={from}&a=1` opens `X?a=1`). Any other use of `{from}` refuses the row, its message naming it.
   Parity with the TypeScript SDK 4.253.0: the shared Open with fixture holds 15 new cases, the same bytes as the
   TypeScript and Python packages' copies.
+- **`OWApiError.is_served_trimmed_not_writable()`**: keel refuses a write that carries its `x_served_trimmed` mark
+  with a 422 `served_trimmed_not_writable`, naming the key, and nothing is written. The typed element writes leave the
+  mark out, so a hand-made `OWClient.request` is where this is met: drop the mark and send again. Parity with the
+  TypeScript SDK's `isServedTrimmedNotWritable` and the Unity SDK's `IsServedTrimmedNotWritable`.
 
 ### Changed
 

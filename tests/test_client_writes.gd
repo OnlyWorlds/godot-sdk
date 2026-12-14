@@ -344,14 +344,18 @@ func test_every_element_write_leaves_the_mark_out_sends_hidden_only_on_a_create_
 		t.eq(hidden, ["true", "true", "true", "absent", "absent"], "%s: hidden on create, upsert and bulk only" % form)
 	t.done()
 
-## A hand-made request carries what it is given, and keel names the mark (is_served_trimmed_not_writable comes with the
-## 422 check's own commit); the typed patch sends the list without the mark.
+## A hand-made request carries what it is given, and keel's 422 naming the mark reads as is_served_trimmed_not_writable;
+## the typed patch sends the list without the mark. The TypeScript SDK 4.255.0's test.
 func test_a_raw_write_carries_the_mark_and_the_typed_patch_leaves_it_out(t) -> void:
 	var fake = Fake.new()
 	fake.status = 422
 	fake.body = "{\"error\":{\"code\":\"served_trimmed_not_writable\",\"param\":\"x_served_trimmed\"}}"
 	var c := _make(fake)
-	await c.request("PATCH", "/narrative/m/", {"body": {"characters": [], "x_served_trimmed": ["characters"]}, "write": true})
+	var r: OWClient.Reply = await c.request("PATCH", "/narrative/m/",
+		{"body": {"characters": [], "x_served_trimmed": ["characters"]}, "write": true})
+	t.ok(r.error != null and r.error.is_served_trimmed_not_writable(), "keel names the mark (%s)" % r.error)
+	t.ok(r.error != null and not r.error.is_known_of_not_writable(), "not the stub's code")
+	t.ok(not OWApiError.from_response(400, fake.body, {}).is_served_trimmed_not_writable(), "the code on another status is not it")
 	t.eq(fake.last().body, "{\"characters\":[],\"x_served_trimmed\":[\"characters\"]}", "a raw request sends the body as given")
 	await c.patch("narrative", "m", {"characters": [], "x_served_trimmed": ["characters"]})
 	t.eq(fake.last().body, "{\"characters\":[]}", "the mark goes, the list it names stays")

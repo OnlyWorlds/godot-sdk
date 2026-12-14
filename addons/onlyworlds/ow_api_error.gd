@@ -408,6 +408,16 @@ func is_idempotency_conflict() -> bool:
 func is_known_of_not_writable() -> bool:
 	return status == 422 and code == "known_of_not_writable"
 
+## A write carried [code]x_served_trimmed[/code] (422 [code]served_trimmed_not_writable[/code]), the server's mark on a
+## body it served with ids the reader's key may not see left out: the mark is never written, and nothing was. The typed
+## element writes leave it out themselves ([constant OWClient.READ_ONLY_FIELDS]), so this is met only on a hand-made
+## [method OWClient.request]. Drop the mark and send again: a trimmed list sent back loses nobody the writer cannot see,
+## because the server keeps, after what was sent, the ids the writer's key cannot see at the write. Keep the same read's
+## [code]left_out_seal[/code] in it: that keeps a link the copy left out and that was shown since. Mirrors the
+## TypeScript SDK's [code]isServedTrimmedNotWritable[/code] and the Unity SDK's [code]IsServedTrimmedNotWritable[/code].
+func is_served_trimmed_not_writable() -> bool:
+	return status == 422 and code == "served_trimmed_not_writable"
+
 ## [method OWJoin.redeem] on a table: the picked Character is one a live seat in the world already plays (422
 ## [code]character_taken[/code], [member param] [code]character[/code]). Pick another from a fresh
 ## [method OWJoin.preview], whose characters mark each taken. The code is not spent. Mirrors the TypeScript SDK's

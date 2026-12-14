@@ -140,7 +140,9 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   `is_extensions_too_large()`, on a bulk slot's `error` too; until the server sends the key, `limit()` is null. A link
   refused as `invalid_link` (400) names its element: `error.link_target()` is a `LinkTarget` (`type`, `id`), on a bulk
   slot's `error` too, null on any other error; the server answers alike for an element the world does not hold and
-  one the caller may not link to, so it never says which. A write body
+  one the caller may not link to, so it never says which. A write carrying the server's `x_served_trimmed` mark is a
+  422 `served_trimmed_not_writable`, read by `is_served_trimmed_not_writable()`; the typed writes leave the mark out,
+  so only a hand-made `request` meets it. A write body
   that holds itself is refused, nothing sent, and so is one holding a NaN or an infinity (named with its place, as
   `a request body holds NaN at items[1].element.x_weight, ...`) or one nested more than 256 deep, counted from the
   body's top as sent, the envelope of a bulk or a proposal included (where onlyworlds.com stops reading a body). An
