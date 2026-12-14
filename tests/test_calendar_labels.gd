@@ -59,6 +59,12 @@ func get_cases() -> Array:
 func _int(v: Variant) -> Variant:
 	return int(v) if v is float else v
 
+## The vectors' three calendars with an abbrev that is not a string: their label rows are npm 4.220.1's, which printed
+## the value as JavaScript's String() does; an abbrev of any kind but a string is now ignored (the era prints its
+## name), so those rows are left out here and test_calendar.gd's test_an_era_abbrev_not_a_string_is_ignored holds
+## the rule.
+const _ABBREV_RULED_SINCE := ["era-label-falsy-abbrev", "era-label-array-abbrev", "era-label-number-abbrev"]
+
 func _calendar(t, c: Dictionary) -> void:   # bound arguments come after the call's
 	var name: String = c["case"] if c.has("case") else c["name"]
 	var value: Variant = c["value"] if c.has("value") else _fixture_values()[name]
@@ -67,7 +73,7 @@ func _calendar(t, c: Dictionary) -> void:   # bound arguments come after the cal
 	if cal == null:
 		t.done()
 		return
-	for row in c["labels"]:
+	for row in ([] if name in _ABBREV_RULED_SINCE else c["labels"]):
 		var step: int = int(row[0])
 		t.eq(OWCalendar.format_year_label(cal, step), row[1], "%s: format_year_label(%d)" % [name, step])
 		t.eq(OWCalendar.format_mid_label(cal, step), row[2], "%s: format_mid_label(%d)" % [name, step])
@@ -232,11 +238,11 @@ func test_a_date_past_the_exact_range_is_a_plain_number_in_every_label(t) -> voi
 	t.done()
 
 func test_an_abbrev_not_a_string(t) -> void:
-	# npm's parseDate throws a TypeError here (it lowercases the abbrev); Godot passes over it as no word to match.
+	# An abbrev that is not a string is ignored: no word to match, and the label prints the era's name.
 	var five := OWCalendar.read_value({"version": 1, "grain": "year", "eras": [{"name": "Fifth", "abbrev": 5, "start": 0}]})
 	t.eq(OWCalendar.parse_date(five, "3 5"), {"error": "expected a year"}, "two numbers, no era word")
 	t.eq(OWCalendar.parse_date(five, "Year 3 Fifth"), {"step": 2}, "the name still reads (as npm, which matches it first)")
-	t.eq(OWCalendar.format_year_label(five, 2), "3 5", "the label prints it")
+	t.eq(OWCalendar.format_year_label(five, 2), "3 Fifth", "the label prints the name: a number is no abbrev")
 	var lists := OWCalendar.read_value({"version": 1, "grain": "year", "eras": [{"name": "More", "abbrev": ["a", "b"], "start": 0}]})
 	t.eq(OWCalendar.parse_date(lists, "1 a,b"), {"error": "unrecognized: \"a\""}, "a list's printed words are no era")
 	t.done()

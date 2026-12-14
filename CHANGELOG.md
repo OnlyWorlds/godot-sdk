@@ -16,6 +16,14 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Fixed
+
+- **An era's `abbrev` that is not a string is ignored.** The era token (`{era}` in `format_step`), `format_year_label`,
+  `format_mid_label` and the breakdown's `era` print the era's name where they printed the value as JavaScript's
+  `String()` would (`12`, `true`, `[object Object]`, a list's items joined), and `Era.abbrev` reads null for it.
+  Date entry already read past such an abbrev, and it already counted toward no size bound. A string abbrev, the
+  empty string included, prints as before. Parity with the TypeScript SDK 4.256.2, its test vector ported.
+
 ## [0.28.0] - 2026-12-14
 
 A minor release that follows the TypeScript SDK to 4.256.0. A write no longer sends the marks the server puts on
