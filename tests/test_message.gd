@@ -73,13 +73,13 @@ func test_the_fixture_is_the_pinned_one(t) -> void:
 	var counts := {}
 	for c in doc["cases"]:
 		counts[c["kind"]] = counts.get(c["kind"], 0) + 1
-	t.eq(doc["cases"].size(), 123, "123 cases (dist.151)")
-	t.eq(counts, {"pair": 15, "addressed": 13, "recipients": 3, "sent_by": 4, "sender": 15, "unread": 24, "mark": 19,
+	t.eq(doc["cases"].size(), 131, "131 cases (dist.163)")
+	t.eq(counts, {"pair": 15, "addressed": 14, "recipients": 3, "sent_by": 4, "sender": 15, "unread": 31, "mark": 19,
 		"thread": 7, "unseen": 4, "everyone": 5, "edited": 5, "note": 9}, "by kind")
 	var names := {}
 	for c in doc["cases"]:
 		names[c["name"]] = true
-	t.eq(names.size(), 123, "every case's name is its own")
+	t.eq(names.size(), 131, "every case's name is its own")
 	t.done()
 
 func test_the_pairs_are_the_fixtures(t) -> void:
