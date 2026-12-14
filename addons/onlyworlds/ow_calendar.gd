@@ -54,7 +54,8 @@ static var _radix_re: RegEx
 ## One era as read. [member raw] is the entry as given.
 class Era:
 	var name := ""
-	## The abbrev as given (any JSON value; null when absent): the era token prints it, or the name when null.
+	## The abbrev when it is a string, else null (an abbrev of any other kind is ignored): the era token prints it, or
+	## the name when null.
 	var abbrev: Variant = null
 	## An up era: the first step it holds. A down era: its pivot, the first step it does not hold.
 	var start := 0
@@ -292,7 +293,7 @@ static func _read_era(e: Variant, i: int) -> Era:
 	var era := Era.new()
 	era.raw = e
 	era.name = e["name"]
-	era.abbrev = e.get("abbrev")
+	era.abbrev = e.get("abbrev") if e.get("abbrev") is String else null   # any other kind is ignored (ruled 2026-11-27)
 	era.start = int(e["start"])
 	era.end = int(end) if end != null else null
 	era.restart = not (e.get("restart") is bool and e["restart"] == false)
@@ -751,8 +752,8 @@ static func _js_string(v: Variant) -> String:
 # -- labels and durations ---------------------------------------------------------------------------------------------
 
 ## The compact year label for an axis tick zoomed wide (npm [code]formatYearLabel[/code]): the era's year and its
-## abbrev, or its name when the abbrev is null; outside every era, or when that word is falsy as JavaScript reads it
-## ([code]""[/code], 0, false), the year alone. A word that is not a string prints as JavaScript's String() does. A
+## abbrev, or its name when the abbrev is null (an abbrev that is not a string is read as null); outside every era, or
+## when that word is empty, the year alone. A
 ## null calendar, or a date past the exact range, prints the bare step.
 static func format_year_label(cal: Calendar, step: int) -> String:
 	if cal == null or _step_past_exact_range(step):

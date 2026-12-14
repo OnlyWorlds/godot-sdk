@@ -211,13 +211,40 @@ func test_a_format_that_is_not_text_reads_as_the_default(t) -> void:
 	t.eq(OWCalendar.format_step(cal, 25), "", "an empty format prints nothing")
 	t.done()
 
-## The era token prints the abbrev as JavaScript's String() prints it; an empty abbrev closes up, null is absent.
+## The era token prints the abbrev; an empty abbrev closes up, null is absent, and one that is not a string is ignored.
 func test_the_era_token(t) -> void:
-	var cases := [["", "6 Frost, 2"], [null, "6 Frost, 2 Age"], [7.0, "6 Frost, 2 7"], [2.5, "6 Frost, 2 2.5"],
-		[true, "6 Frost, 2 true"], [["a", 1.0], "6 Frost, 2 a,1"]]
+	var cases := [["", "6 Frost, 2"], [null, "6 Frost, 2 Age"], [7.0, "6 Frost, 2 Age"], [2.5, "6 Frost, 2 Age"],
+		[true, "6 Frost, 2 Age"], [["a", 1.0], "6 Frost, 2 Age"]]
 	for c in cases:
 		var v := _with(FROST, ["eras", 0], {"name": "Age", "start": 0, "abbrev": c[0]})
 		t.eq(OWCalendar.format_step(OWCalendar.read_value(v), 25), c[1], "abbrev %s" % var_to_str(c[0]))
+	t.done()
+
+## An era abbrev that is not a string is ignored: the era prints its name, date entry reads past it, and nothing of it
+## counts toward a bound (the TypeScript SDK 4.256.2's vector).
+func test_an_era_abbrev_not_a_string_is_ignored(t) -> void:
+	var with_abbrev := func(abbrev: Variant) -> OWCalendar.Calendar:
+		return OWCalendar.read_value({"version": 1, "grain": "day",
+			"bundles": {"months": {"names": ["Frost", "Thaw"], "lengths": [10, 10]}},
+			"eras": [{"name": "Old", "start": 0, "abbrev": abbrev}]})
+	for abbrev in [{}, 12, true, ["AT"], 0, false]:
+		var cal: OWCalendar.Calendar = with_abbrev.call(abbrev)
+		t.eq(OWCalendar.format_step(cal, 50), "1 Thaw, 3 Old", "format_step, abbrev %s" % var_to_str(abbrev))
+		t.eq(OWCalendar.format_year_label(cal, 50), "3 Old", "format_year_label, abbrev %s" % var_to_str(abbrev))
+	t.eq(OWCalendar.format_step(with_abbrev.call("OE"), 50), "1 Thaw, 3 OE", "a string abbrev still prints")
+	t.eq(OWCalendar.format_step(with_abbrev.call(null), 50), "1 Thaw, 3 Old", "null is absent")
+	for abbrev in [{}, 12, true, []]:
+		var cal: OWCalendar.Calendar = with_abbrev.call(abbrev)
+		t.eq(OWCalendar.parse_date(cal, "1 Thaw, 3"), {"step": 50}, "parse, no era, abbrev %s" % var_to_str(abbrev))
+		t.eq(OWCalendar.parse_date(cal, "1 Thaw, 3 Old"), {"step": 50}, "parse, the name, abbrev %s" % var_to_str(abbrev))
+		t.ok(OWCalendar.parse_date(cal, "1 Thaw, 3 12").has("error"), "parse, its printed form is no era, abbrev %s" % var_to_str(abbrev))
+	var letters := []
+	for i in 300:
+		letters.append("a")
+	var raw := {"version": 1, "grain": "day", "bundles": {"months": {"names": ["Frost", "Thaw"], "lengths": [10, 10]}},
+		"eras": [{"name": "Old", "start": 0, "abbrev": letters}]}
+	t.eq(OWCalendar.validate_config(raw), PackedStringArray(), "a list of 300 one-letter strings: no refusal")
+	t.ok(OWCalendar.read_value(raw) != null, "a list of 300 one-letter strings stays a calendar")
 	t.done()
 
 ## The template's white space is JavaScript's \s: a no-break space closes up around an empty token like a space.
