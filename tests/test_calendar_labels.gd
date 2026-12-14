@@ -1,16 +1,42 @@
 extends RefCounted
 ## OWCalendar's labels, durations, month starts, parse_date, validate_config and resolve_calendar against the npm SDK's
 ## own answers: tests/data/calendar_parity.json, made by codegen/generate_calendar_parity.mjs from the package's built
-## code (the file names the version and commit). Every calendar dist.148's profile fixture reads as one, by name, and
+## code (the file names the version and commit). Every calendar the pinned profile fixture reads as one, by name, and
 ## the calendars the generator writes for the traps (each says what it is for). Where npm throws, Godot answers instead:
-## those answers are here, by name. Then what vectors cannot carry: a caller's mistake, the answers' shapes, a null
-## calendar, numbers past JavaScript's, and the lowercasing Godot does not reproduce.
+## those answers are here, by name; where npm counts in doubles past 2^53 and Godot in 64-bit ints, the known
+## differences are named below, each with its exact answer. Then what vectors cannot carry: a caller's mistake, the
+## answers' shapes, a null calendar, numbers past JavaScript's, and the lowercasing Godot does not reproduce.
 
 const PARITY := "res://tests/data/calendar_parity.json"
 const CALENDAR := "res://codegen/schema-dist/profiles/calendar.fixture.json"
-## The profile fixture the vectors were made from: dist.148's (and dist.147's) calendar.fixture.json, whose 91 cases the
-## vendored fixture holds unchanged, by name; the vectors are remade when the TypeScript SDK reads serial 149.
-const DIST_148_FIXTURE_SHA256 := "1ae922bc7af243453cac62053a31b2d10180e0ebb4843639dde9479f16e87206"
+## The profile fixture the vectors were made from: the vendored calendar.fixture.json, as pinned in
+## codegen/schema-dist/MANIFEST.json.
+const FIXTURE_SHA256 := "97c22793bdcb66d71b3cdb068941d22621ffc9939518e148356533092ed207d9"
+
+## The known differences (gaming decision 139): npm computes in doubles, so past ±(2^53 - 1) its number is rounded and
+## Godot's is exact (the vectors' row 2), and past ±(2^63 - 1) Godot has no answer (an empty month list, a parse
+## error) where npm still rounds one (row 3). Only these calendars and record kinds may differ, each record exactly
+## as worked below, and each count is pinned so nothing else hides behind them.
+const _B := 9007199254740991          # 2^53 - 1: the year of year-length-at-the-safe-integers-line
+const _B_OPENS := 4503599627370497    # where month B opens in that year: A's 2^52 days, then Yule
+const _WIDE := "year-length-at-the-safe-integers-line"
+const _LONG := "era-starting-at-the-line-a-date-whose-year-in-the-era-is-past-it-is-a-plain-number"
+const KNOWN_DIFFERENCES := {_WIDE: {"month_starts": 17, "parse": 42}, _LONG: {"era_years": 1}}
+## The year-length calendar's parse inputs npm answers rounded, each with its exact step (year y opens at y * _B).
+const _WIDE_PARSES := {
+	"Year 5": 5 * _B, "YEAR 5": 5 * _B,
+	"A 3 7": 7 * _B + 2, "3 A 7": 7 * _B + 2, "A 99 7": 7 * _B + 98,
+	"  a   2 ,  5 ": 5 * _B + 1, "A, 12, 5": 5 * _B + 11,
+	"B 3 7": 7 * _B + _B_OPENS + 2, "3 B 7": 7 * _B + _B_OPENS + 2, "B 99 7": 7 * _B + _B_OPENS + 98,
+	"  b   2 ,  5 ": 5 * _B + _B_OPENS + 1, "B, 12, 5": 5 * _B + _B_OPENS + 11,
+	"Yule 1": _B + _B_OPENS - 1, "YULE 8": 8 * _B + _B_OPENS - 1,
+}
+
+## The year-length calendar's month starts in year [param y], exact: none once month B opens past int64.
+static func _wide_month_starts(y: int) -> Array:
+	if y > 1023 or y < -1024:
+		return []
+	return [{"month": 1, "name": "A", "step": y * _B}, {"month": 2, "name": "B", "step": y * _B + _B_OPENS}]
 
 ## Godot's answer where npm's validateCalendarConfig throws (a TypeError: a list it loops over is not iterable, or a
 ## key read on null).
@@ -35,9 +61,14 @@ const OPTION_NAMES := {"fallbackToOnly": "fallback_to_only", "fallback_to_only":
 var _doc: Dictionary
 var _fx: Dictionary
 
+## The vectors as Godot's JSON reads them, every number a float, but each parse answer's step also kept as its text
+## ("step_text"), read back as an int64: a float read misses npm's shortest decimal past 2^53 (40532396646334460 is
+## 40532396646334464 as a float), and the text is npm's own answer. The steps are the only "step" keys in the file.
 func _parity() -> Dictionary:
 	if _doc.is_empty():
-		_doc = JSON.parse_string(FileAccess.get_file_as_string(PARITY))
+		var re := RegEx.create_from_string("\\{\"step\":(-?\\d+)\\}")
+		var text := re.sub(FileAccess.get_file_as_string(PARITY), "{\"step\":$1,\"step_text\":\"$1\"}", true)
+		_doc = JSON.parse_string(text)
 	return _doc
 
 func _fixture_values() -> Dictionary:
@@ -59,12 +90,6 @@ func get_cases() -> Array:
 func _int(v: Variant) -> Variant:
 	return int(v) if v is float else v
 
-## The vectors' three calendars with an abbrev that is not a string: their label rows are npm 4.220.1's, which printed
-## the value as JavaScript's String() does; an abbrev of any kind but a string is now ignored (the era prints its
-## name), so those rows are left out here and test_calendar.gd's test_an_era_abbrev_not_a_string_is_ignored holds
-## the rule.
-const _ABBREV_RULED_SINCE := ["era-label-falsy-abbrev", "era-label-array-abbrev", "era-label-number-abbrev"]
-
 func _calendar(t, c: Dictionary) -> void:   # bound arguments come after the call's
 	var name: String = c["case"] if c.has("case") else c["name"]
 	var value: Variant = c["value"] if c.has("value") else _fixture_values()[name]
@@ -73,15 +98,22 @@ func _calendar(t, c: Dictionary) -> void:   # bound arguments come after the cal
 	if cal == null:
 		t.done()
 		return
-	for row in ([] if name in _ABBREV_RULED_SINCE else c["labels"]):
+	var known: Dictionary = KNOWN_DIFFERENCES.get(name, {})
+	var differs := {}
+	for row in c["labels"]:
 		var step: int = int(row[0])
 		t.eq(OWCalendar.format_year_label(cal, step), row[1], "%s: format_year_label(%d)" % [name, step])
 		t.eq(OWCalendar.format_mid_label(cal, step), row[2], "%s: format_mid_label(%d)" % [name, step])
 	for row in c["month_starts"]:
+		var y := int(row[0])
 		var want := []
 		for m in row[1]:
 			want.append({"month": int(m[0]), "name": m[1], "step": int(m[2])})
-		t.eq(OWCalendar.month_start_steps(cal, int(row[0])), want, "%s: month_start_steps(%d)" % [name, int(row[0])])
+		var got := OWCalendar.month_start_steps(cal, y)
+		if got != want and known.has("month_starts"):
+			differs["month_starts"] = differs.get("month_starts", 0) + 1
+			want = _wide_month_starts(y)
+		t.eq(got, want, "%s: month_start_steps(%d)" % [name, y])
 	t.eq(OWCalendar.approx_year_length(cal), _int(c["approx_year_length"]), "%s: approx_year_length" % name)
 	for row in c["durations"]:
 		var n: float = row[0]
@@ -92,25 +124,30 @@ func _calendar(t, c: Dictionary) -> void:   # bound arguments come after the cal
 		t.eq(OWCalendar.format_duration(cal, n), row[1], "%s: format_duration(%s)" % [name, String.num_scientific(n)])
 	for row in c["era_years"]:
 		var era: OWCalendar.Era = cal.eras[int(row[0])]
-		t.eq(OWCalendar.abs_year_for_era_year(cal, era, int(row[1])), int(row[2]),
-			"%s: abs_year_for_era_year(%s, %d)" % [name, era.name, int(row[1])])
-	var thrown := 0
+		var got := OWCalendar.abs_year_for_era_year(cal, era, int(row[1]))
+		var want := int(row[2])
+		if got != want and known.has("era_years"):
+			differs["era_years"] = differs.get("era_years", 0) + 1
+			want = -_B + int(row[1]) - 1   # Long opens at year -(2^53 - 1), its year 1
+		t.eq(got, want, "%s: abs_year_for_era_year(%s, %d)" % [name, era.name, int(row[1])])
 	for row in c["parse"]:
 		var options: Variant = null if row[1] == null else {"now": int(row[1])}
 		var got := OWCalendar.parse_date(cal, row[0], options)
 		var want: Dictionary = row[2]
 		var label := "%s: parse_date(%s, now %s)" % [name, JSON.stringify(row[0]), str(row[1])]
-		if want.has("throws"):
-			thrown += 1   # npm's TypeError on an abbrev that is not a string: Godot's answer is test_an_abbrev_not_a_string
-			t.ok(got.has("step") or got.has("error"), label + ": an answer where npm throws")
-			continue
-		t.eq(got, {"step": int(want["step"])} if want.has("step") else want, label)
-	t.eq(thrown, {"era-label-array-abbrev": 75, "era-label-number-abbrev": 84}.get(name, 0), "%s: where npm throws" % name)
+		t.ok(not want.has("throws"), label + ": npm answers")
+		if want.has("step"):
+			want = {"step": String(want["step_text"]).to_int()}
+			if got != want and known.has("parse"):
+				differs["parse"] = differs.get("parse", 0) + 1
+				want = {"step": _WIDE_PARSES.get(row[0], 0)}
+		t.eq(got, want, label)
+	t.eq(differs, known, "%s: the known differences, each counted" % name)
 	t.done()
 
 func _validate(t) -> void:
 	var rows: Array = _parity()["validate"]
-	t.eq(rows.size(), 162, "the validate rows")
+	t.eq(rows.size(), 262, "the validate rows")
 	var thrown := 0
 	for row in rows:
 		var name: String = row["case"] if row.has("case") else row["name"]
@@ -157,15 +194,13 @@ func test_the_vectors_name_their_source(t) -> void:
 	var doc := _parity()
 	t.eq(doc["npm"]["package"], "@onlyworlds/sdk", "the package")
 	t.ok(doc["npm"]["commit"] is String and doc["npm"]["commit"].length() == 7, "the commit")
-	# Made from dist.148's fixture, not the vendored dist.149 one: serial 149's hundred new cases are bounds and dates
-	# past the exact range, which the TypeScript SDK does not read yet, so its answers there would be the old reading.
-	# The vectors move when it takes serial 149; the 91 cases they were made from are unchanged in dist.149.
-	t.eq(doc["fixture_sha256"], DIST_148_FIXTURE_SHA256, "made from dist.148's fixture")
+	t.eq(doc["fixture_sha256"], FIXTURE_SHA256, "made from the pinned fixture")
+	t.eq(FileAccess.get_sha256(CALENDAR), FIXTURE_SHA256, "the vendored fixture is that one")
 	var named := 0
 	for c in doc["calendars"]:
 		if c.has("case"):
 			named += 1
-	t.eq(named, 48, "every calendar of the fixture")
+	t.eq(named, 95, "every calendar of the fixture")
 	t.done()
 
 func test_parse_refuses_a_callers_mistake(t) -> void:

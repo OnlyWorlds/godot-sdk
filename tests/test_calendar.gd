@@ -334,3 +334,103 @@ func test_a_leap_offset_near_the_safe_line_counts_each_year_exactly(t) -> void:
 		"intercalary": [{"name": "Leap", "after_month": 1, "every_years": 1, "offset": SAFE}]})
 	t.eq(OWCalendar.month_start_steps(one, 3), [{"month": 1, "name": "A", "step": 6}], "year 3's month starts at step 6")
 	t.done()
+
+# -- integer answers past 2^53: exact or absent, never wrapped (gaming decision 139) ---------------------------------
+# Every expected number below is exact, worked in Python's big integers. B is the year of the fixture's
+# year-length-at-the-safe-integers-line: two months of 2^52 and 2^52 - 2 days and Yule between them, 2^53 - 1 steps.
+
+const _MAX := 9223372036854775807
+const _MIN := -9223372036854775807 - 1
+const _B := 9007199254740991
+
+func _wide(extra := {}) -> OWCalendar.Calendar:
+	var v := {"version": 1, "grain": "day", "bundles": {"months": {"names": ["A", "B"], "lengths": [4503599627370496, 4503599627370494]}},
+		"intercalary": [{"name": "Yule", "after_month": 1}]}
+	v.merge(extra, true)
+	return OWCalendar.read_value(v)
+
+## 12 months of 30 days, a week of 7, a leap day after the last month every 4 years except 100 and 400.
+func _thirties(in_week := true) -> OWCalendar.Calendar:
+	return OWCalendar.read_value({"version": 2, "grain": "day", "bundles": {"months": {"names": ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12"],
+		"lengths": [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]}, "week": {"length": 7, "names": ["d1", "d2", "d3", "d4", "d5", "d6", "d7"]}},
+		"intercalary": [{"name": "Leap", "after_month": 12, "every_years": 4, "except": [100, 400], "in_week": in_week}]})
+
+## One day a year and a leap day every 3 years, offset 2^53 - 1.
+func _threes() -> OWCalendar.Calendar:
+	return OWCalendar.read_value({"version": 2, "grain": "day", "bundles": {"months": {"names": ["A"], "lengths": [1]}},
+		"intercalary": [{"name": "Leap", "after_month": 1, "every_years": 3, "offset": _B}]})
+
+func _years(eras: Array) -> OWCalendar.Calendar:
+	return OWCalendar.read_value({"version": 1, "grain": "year", "eras": eras})
+
+func test_the_year_of_a_step_near_either_end_is_exact(t) -> void:
+	var wide := _wide()
+	t.eq(OWCalendar.absolute_year(wide, _MAX), 1024, "the top step lies in year 1024 (a wrapped start read 11024)")
+	t.eq(OWCalendar.absolute_year(wide, _MIN), -1025, "the bottom step lies in year -1025")
+	var thirties := _thirties()
+	t.eq(OWCalendar.absolute_year(thirties, _MAX), 25603231259095680, "the leap calendar's top year")
+	t.eq(OWCalendar.absolute_year(thirties, _MIN), -25603231259095681, "the leap calendar's bottom year")
+	t.eq(OWCalendar.display_year(thirties, _MAX, null), 25603231259095680, "shown with no era")
+	var one := _years([])
+	t.eq(OWCalendar.absolute_year(one, _MAX), _MAX, "a year of one step: the top step is its own year")
+	t.eq(OWCalendar.absolute_year(one, _MIN), _MIN, "and the bottom one")
+	var skipping := _thirties(false)
+	t.eq(OWCalendar.weekday_for_step(skipping, _MAX), "d7", "the top step's weekday, past every leap day the week skips")
+	t.eq(OWCalendar.weekday_for_step(skipping, _MAX - 1), "d6", "the step before it")
+	t.eq(OWCalendar.weekday_for_step(skipping, _MIN), "d1", "the bottom step's, in a year that opens below int64")
+	t.eq(OWCalendar.parse_date(wide, "A 1", {"now": _MAX}), {"step": 9223372036854774784}, "a date in the year of a now at the top")
+	t.done()
+
+func test_the_leap_check_is_exact_for_every_year(t) -> void:
+	var threes := _threes()
+	var leap: OWCalendar.Intercalary = threes.intercalary[0]
+	for row in [[_MAX, false], [_MAX - 1, false], [_MAX - 2, true], [_MIN, false], [_MIN + 1, true]]:
+		t.eq(OWCalendar.intercalary_in_year(leap, row[0]), row[1], "year %d: (year + offset) mod 3 is 0" % row[0])
+		t.eq(OWCalendar.year_length(threes, row[0]), 2 if row[1] else 1, "year %d's length" % row[0])
+	t.eq(OWCalendar.year_start_step(threes, 6917529027641081855), 9223372036854775806, "the last year that opens inside int64")
+	t.eq(OWCalendar.year_start_step(threes, -6917529027641081856), _MIN, "the first, opening on -2^63 itself")
+	t.done()
+
+func test_a_date_past_int64_has_no_month_start_and_no_parse(t) -> void:
+	var wide := _wide()
+	t.eq(OWCalendar.month_start_steps(wide, 1023), [{"month": 1, "name": "A", "step": 9214364837600033793},
+		{"month": 2, "name": "B", "step": 9218868437227404290}], "year 1023, inside")
+	t.eq(OWCalendar.month_start_steps(wide, -1024), [{"month": 1, "name": "A", "step": -9223372036854774784},
+		{"month": 2, "name": "B", "step": -9218868437227404287}], "year -1024, inside")
+	for y in [1024, 1372, 2000, -1025, _MAX, _MIN]:
+		t.eq(OWCalendar.month_start_steps(wide, y), [], "year %d: a month opens past int64 (npm: rounded)" % y)
+	t.eq(OWCalendar.parse_date(wide, "Year 1024"), {"step": 9223372036854774784}, "year 1024 opens inside")
+	t.eq(OWCalendar.parse_date(wide, "A 1 1024"), {"step": 9223372036854774784}, "its first day")
+	for s in ["Year 1025", "Year 1372", "B 1 1024", "Yule 1024", "Year 9223372036854775807", "Year -1025"]:
+		t.eq(OWCalendar.parse_date(wide, s), {"error": "unrecognized: \"%s\"" % s}, "%s: past int64, refused" % s)
+	t.eq(OWCalendar.parse_date(wide, "B 1", {"now": _MAX}), {"error": "unrecognized: \"B 1\""}, "month B in the year of a now at the top")
+	var long := _years([{"name": "Long", "abbrev": "L", "start": -_B}, {"name": "Down", "start": 0, "direction": "down"}])
+	t.eq(OWCalendar.parse_date(long, "9223372036854775807 L"), {"step": 9214364837600034815}, "Long's year 2^63 - 1, inside")
+	t.eq(OWCalendar.parse_date(long, "-9223372036854775807 L"), {"error": "not a date in Long"},
+		"Long's year -(2^63 - 1) lies below int64, outside Long; its year index lands in Down (a wrapped one landed in Long)")
+	var open := _years([{"name": "Age", "start": 10}])
+	t.eq(OWCalendar.parse_date(open, "9223372036854775807 Age"), {"error": "unrecognized: \"9223372036854775807 Age\""},
+		"an open era holds the date past the top: refused")
+	var closed := _years([{"name": "Age", "start": 10, "end": 100}])
+	t.eq(OWCalendar.parse_date(closed, "9223372036854775807 Age"), {"step": _MAX},
+		"a closed era does not: the year index is read, in no era")
+	t.done()
+
+func test_an_integer_past_int64_is_the_minimum(t) -> void:
+	var wide := _wide()
+	t.eq(OWCalendar.year_start_step(wide, 1024), 9223372036854774784, "year 1024 opens inside")
+	t.eq(OWCalendar.year_start_step(wide, -1024), -9223372036854774784, "year -1024 opens inside")
+	for y in [1025, 1372, -1025, _MAX, _MIN]:
+		t.eq(OWCalendar.year_start_step(wide, y), _MIN, "year %d opens past int64: the minimum, never a wrapped step" % y)
+	var long := _years([{"name": "Long", "abbrev": "L", "start": -_B}, {"name": "Down", "start": 0, "direction": "down"}])
+	t.eq(OWCalendar.abs_year_for_era_year(long, long.eras[0], _MAX), 9214364837600034815, "Long's year 2^63 - 1, inside")
+	t.eq(OWCalendar.abs_year_for_era_year(long, long.eras[1], _MAX), -_MAX, "Down's year 2^63 - 1, inside")
+	t.eq(OWCalendar.abs_year_for_era_year(long, long.eras[0], _MIN), _MIN, "Long's year -2^63 lies below int64 (it wrapped to a positive)")
+	t.eq(OWCalendar.abs_year_for_era_year(long, long.eras[1], _MIN), _MIN, "Down's year -2^63 is 2^63, past the top")
+	var down := _years([{"name": "Down", "start": 0, "direction": "down"}])
+	t.eq(OWCalendar.display_year(down, -5, down.eras[0]), 5, "Down shows step -5 as year 5")
+	t.eq(OWCalendar.display_year(down, _MIN, down.eras[0]), _MIN, "and the bottom step as 2^63: past int64")
+	var up := _years([{"name": "Up", "start": _B}])
+	t.eq(OWCalendar.display_year(up, _MAX, up.eras[0]), 9214364837600034817, "Up's year of the top step, inside")
+	t.eq(OWCalendar.display_year(up, _MIN, up.eras[0]), _MIN, "Up's year of the bottom step lies below int64")
+	t.done()
