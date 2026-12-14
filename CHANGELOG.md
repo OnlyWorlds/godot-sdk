@@ -23,6 +23,10 @@ build. The entries below are in the detail a maintainer needs; the history befor
   `String()` would (`12`, `true`, `[object Object]`, a list's items joined), and `Era.abbrev` reads null for it.
   Date entry already read past such an abbrev, and it already counted toward no size bound. A string abbrev, the
   empty string included, prints as before. Parity with the TypeScript SDK 4.256.2, its test vector ported.
+- **Validation ends an open era at the next era that is not down.** `OWCalendar.validate_config` no longer reports an
+  era with no `end` as overlapping a later era whose `direction` is anything but the string `"down"` (`"sideways"`,
+  `"DOWN"`, a number, an object): such an era counts up and ends the open era where it starts, as the reading already
+  had it. A down era is still passed over. Parity with serial 164's calendar fixture.
 
 ## [0.28.0] - 2026-12-14
 
