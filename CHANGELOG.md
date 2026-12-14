@@ -16,6 +16,17 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **`{from}` in an Open with link template: a tool learns which menu a reader pressed.** A tools row's `open.world`
+  or `open.element` may hold `{from}` as the whole value of one query parameter (`?NAME={from}` or `&NAME={from}`,
+  then `&`, `#` or the end, at most once). `OWOpeners.openers_for` fills it with the surface's `tool`, percent-encoded
+  (`A-Z a-z 0-9 - . _ ~` kept, every other UTF-8 byte as `%XX`), before `{world}`, `{type}` and `{id}`; when `tool`
+  is null, absent or empty, the parameter is dropped with its separator, and a `?` left dangling or an `&` left first
+  is mended (`X?from={from}&a=1` opens `X?a=1`). Any other use of `{from}` refuses the row, its message naming it.
+  Parity with the TypeScript SDK 4.253.0: the shared Open with fixture holds 15 new cases, the same bytes as the
+  TypeScript and Python packages' copies.
+
 ### Changed
 
 - **Schema pin to serial 161** (`v0.34.1-dist.161`) and folder exports stamp `format_version` 0.3.32. The standard
@@ -24,6 +35,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
   is sent; a test now holds it to the standard's cases. The address profile gains eight cases (`ow://Event` refuses
   as `bad_world`; a read at or past the end of a text finds nothing), which `OWAddress` already answered. Nothing
   changes in a reader; the generated files changed in their serial stamp only.
+- `OWTools` repinned at the tools list's `626e166` (tools.json sha256 `eb1b0ce5…`), the list the TypeScript SDK
+  4.253.0 bakes: Windrose's row now opens a world (`?world={world}`) and an element (`&element={id}`), needs nothing,
+  skips rooms, hidden and proposed elements, and lists the two worlds it carries in `open.worlds`, so
+  `OWOpeners.openers_for` offers it only on Sikelia and Moppetopia and on their elements; its client name is
+  `windrose`. Still eight rows; no other row's reading changed.
 
 ## [0.27.1] - 2026-12-14
 

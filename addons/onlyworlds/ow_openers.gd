@@ -42,6 +42,10 @@ const ELEMENT_MARKS := ["room", "hidden", "proposed", "map_space", "reading_aid"
 const _NO_APP := ["javascript", "data", "vbscript", "file", "blob", "about"]
 
 static var _placeholder: RegEx
+## [code]{from}[/code]'s one form: a query parameter's whole value, [code]?NAME={from}[/code] or
+## [code]&NAME={from}[/code], then [code]&[/code], [code]#[/code] or the end ([code]\z[/code], as for the world id).
+static var _from_param: RegEx
+const _FROM := "{from}"
 ## A template begins with its scheme (a browser drops leading spaces before reading one).
 static var _scheme: RegEx
 ## A web address: its scheme is http or https, in any case. Read from the row's filled href.
@@ -90,6 +94,13 @@ static func sign_in_first(name: String) -> String:
 ## is true: its links open a public world with nothing signed in, so on a public page it needs nothing and reads as a
 ## live row. Anywhere else the row reads as its [code]needs[/code] says.
 ##
+## A template may hold [code]{from}[/code] as a query parameter's whole value, once ([code]?NAME={from}[/code] or
+## [code]&NAME={from}[/code], then [code]&[/code], [code]#[/code] or the end, in a fragment's own query too): it is filled
+## with the surface's [code]tool[/code] percent-encoded (every UTF-8 byte but A-Z a-z 0-9 - . _ ~), the surface's own row
+## included; when [code]tool[/code] is null, absent or empty the parameter goes with the separator before it
+## ([code]X?from={from}&a=1[/code] is [code]X?a=1[/code], [code]X?from={from}#top[/code] is [code]X#top[/code]). Then
+## [code]{world}[/code], [code]{type}[/code] and [code]{id}[/code] are filled.
+##
 ## [param surface] is a Dictionary of what the surface knows, and nothing is guessed: [code]audience[/code]
 ## ([code]member[/code], a seat in the world, a guest included, or [code]public[/code], the signed-out reader;
 ## required), [code]signed_in[/code] (true, false, or null or absent when the surface cannot know),
@@ -121,7 +132,8 @@ static func sign_in_first(name: String) -> String:
 ## a [code]needs[/code] other than [code]account[/code], or a [code]worlds[/code] that is not null or a non-empty list
 ## of distinct world ids in lower case, included, and an [code]open[/code] template that
 ## does not begin with its scheme or whose scheme opens no app: [code]javascript[/code], [code]data[/code],
-## [code]vbscript[/code], [code]file[/code], [code]blob[/code] or [code]about[/code], in any case).
+## [code]vbscript[/code], [code]file[/code], [code]blob[/code] or [code]about[/code], in any case, or that holds
+## [code]{from}[/code] in any other form or more than once).
 ## An element whose own id is held in upper case (the address's lowercase id otherwise its own) is no refusal: no
 ## address can name it, so the answer is ok with no rows, given only after every other check has run.
 static func openers_for(tools: Variant, kind: Variant, address: Variant, surface: Variant, options: Variant = {}) -> Result:
@@ -294,7 +306,8 @@ static func openers_for(tools: Variant, kind: Variant, address: Variant, surface
 		# The first that holds. A word the row needs (it cannot open now) comes before "Opens the world" (it opens,
 		# somewhere else), so a world door alone that needs a sign-in says the sign-in. With no connection a web link
 		# opens nothing, whatever else it needs.
-		var href := _fill(template, values)
+		# {from} first, then {world}, {type} and {id}.
+		var href := _fill(_fill_from(template, tool), values)
 		var client: Variant = r.get("client")
 		# What the row needs on this surface: a public page shows a public world, which a row that opens one opens with
 		# nothing signed in.
@@ -354,7 +367,46 @@ static func _template_refusal(rid: String, key: String, v: Variant) -> String:
 	var scheme := m.get_string(1).to_lower()
 	if _NO_APP.has(scheme):
 		return "tool %s: open.%s is a %s: link, which opens no app" % [rid, key, scheme]
+	var froms: int = v.count(_FROM)
+	if froms > 1 or (froms == 1 and _from_param_re().search(v) == null):
+		return "tool %s: open.%s holds {from} only as a query parameter's whole value, once: ?NAME={from} or &NAME={from}, then &, # or the end" % [rid, key]
 	return ""
+
+static func _from_param_re() -> RegEx:
+	if _from_param == null:
+		_from_param = RegEx.create_from_string("([?&])[A-Za-z0-9_.-]+=\\{from\\}(?=[&#]|\\z)")
+	return _from_param
+
+## A template's [code]{from}[/code] parameter filled with [param tool], or, when it is null or empty, removed with the
+## separator before it, a [code]&[/code] it leaves first or a [code]?[/code] it leaves dangling mended. A template
+## without one as is.
+static func _fill_from(template: String, tool: Variant) -> String:
+	var m := _from_param_re().search(template)
+	if m == null:
+		return template
+	var before := template.substr(0, m.get_start())
+	var after := template.substr(m.get_end())
+	var name := "" if tool == null else String(tool)
+	if name != "":
+		var whole := m.get_string()
+		return before + whole.substr(0, whole.length() - _FROM.length()) + _encode_from(name) + after
+	if m.get_string(1) == "?":
+		return before + "?" + after.substr(1) if after.begins_with("&") else before + after
+	var dangling := before.ends_with("?")
+	if dangling and (after == "" or after.begins_with("#")):
+		return before.substr(0, before.length() - 1) + after
+	if dangling and after.begins_with("&"):
+		return before + after.substr(1)
+	return before + after
+
+## The tool's client name percent-encoded: A-Z a-z 0-9 - . _ ~ stay, every other UTF-8 byte is %XX.
+static func _encode_from(tool: String) -> String:
+	var parts := PackedStringArray()
+	for b in tool.to_utf8_buffer():
+		var keep := (b >= 0x41 and b <= 0x5A) or (b >= 0x61 and b <= 0x7A) or (b >= 0x30 and b <= 0x39) \
+			or b == 0x2D or b == 0x2E or b == 0x5F or b == 0x7E
+		parts.append(char(b) if keep else "%%%02X" % b)
+	return "".join(parts)
 
 ## A non-empty Array of distinct world ids, each a UUID in lower case (compared as written).
 static func _are_world_ids(worlds: Variant) -> bool:
