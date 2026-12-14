@@ -16,6 +16,12 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **Schema pin to serial 160** (`v0.34.1-dist.160`). One phrase in the presentation file `phrases.json` changes: read
+  from the Character, the protagonist link now says "protagonist of". This addon does not read that file. No schema
+  file moved; the generated files changed in their serial stamp only.
+
 ## [0.27.0] - 2026-12-13
 
 A minor release because it adds public API. A game can now end a call in flight, from a Cancel button or when a
