@@ -27,6 +27,18 @@ build. The entries below are in the detail a maintainer needs; the history befor
   era with no `end` as overlapping a later era whose `direction` is anything but the string `"down"` (`"sideways"`,
   `"DOWN"`, a number, an object): such an era counts up and ends the open era where it starts, as the reading already
   had it. A down era is still passed over. Parity with serial 164's calendar fixture.
+- **Calendar integers are exact or absent near the ends of a 64-bit int, never wrapped.** Before, a year whose first
+  step lies past ±(2^63 - 1) wrapped to a step of the other sign (year 1372 of a year of 2^53 - 1 steps opened at a
+  negative step), and so did the month starts and parsed dates in it; a step near either end of the range read a
+  wrong year (`absolute_year` answered 11024 for the top step where the year is 1024, so `display_year`,
+  `weekday_for_step` and a `parse_date` with such a `now` were wrong too); a leap rule with an `offset` gave a wrong
+  `year_length` and `intercalary_in_year` for years near ±2^63; and a year read through an era could flip sign, so
+  `parse_date` read a date below the range as one inside the era named. Now every answer that fits a 64-bit int is
+  exact, and one that does not has none: `month_start_steps` answers an empty list for such a year, `parse_date` the
+  error `unrecognized: "<the input>"` (the kind a number past a 64-bit int already gets), and `year_start_step`,
+  `abs_year_for_era_year` and `display_year` push an error and answer the int64 minimum, -9223372036854775808. On a
+  year of 2^53 - 1 steps that is year 1025 and -1025 on; on a year of 365 days, years past about ±2.5 × 10^16. The
+  TypeScript SDK answers rounded numbers there. `floor_div` is now exact for -2^63.
 
 ## [0.28.0] - 2026-12-14
 

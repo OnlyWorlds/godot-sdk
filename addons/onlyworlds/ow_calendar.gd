@@ -30,6 +30,8 @@ const KNOWN_TOKENS := ["day", "month", "weekday", "year", "era", "step", "interc
 
 const _MAX_SAFE := 9007199254740991            # 2^53 - 1: Number.MAX_SAFE_INTEGER
 const _MAX_YEAR_CORRECTION := 10000            # npm's cap on the year seed's correction laps, per direction
+const _INT_MAX := 9223372036854775807          # 2^63 - 1
+const _INT_MIN := -9223372036854775807 - 1     # -2^63: the answer of a call whose integer lies past a 64-bit int
 ## The profile's size bounds (serial 149): past one of them a value is not a calendar. A text's length is counted in
 ## Unicode code points, which is what a Godot String's length() counts (its characters are 32-bit; Godot's JSON joins
 ## a surrogate pair into one and refuses a document holding a lone surrogate).
@@ -360,9 +362,13 @@ static func world_calendars(elements: Array) -> Array:
 
 # -- the arithmetic ---------------------------------------------------------------------------------------------------
 
-## Euclidean floor division (the profile's step 2): -1 / 20 is -1.
+## Euclidean floor division (the profile's step 2): -1 / 20 is -1. Exact for every int64 [param a] and positive
+## [param b] (the quotient is truncated, then stepped down once, so nothing is subtracted from [param a] first).
 static func floor_div(a: int, b: int) -> int:
-	return (a - posmod(a, b)) / b
+	var q := a / b
+	if a % b != 0 and ((a < 0) != (b < 0)):
+		q -= 1
+	return q
 
 ## The floored modulo: always from 0 to [param b] - 1.
 static func floor_mod(a: int, b: int) -> int:
@@ -389,18 +395,46 @@ static func _base_len(cal: Calendar) -> int:
 	return n
 
 ## The leap rule (the profile's step 3): the year index plus the offset divides by the period, flipped by each
-## except that divides it, the last that matches deciding.
+## except that divides it, the last that matches deciding. Each remainder is taken before the sum (npm 4.256.3's
+## sumMod), so the answer is exact for every int64 year, where y + offset itself would pass a 64-bit int.
 static func _rule_holds(ic: Intercalary, y: int) -> bool:
-	var yy := y + ic.offset
-	var on := posmod(yy, ic.every_years) == 0
+	var on := _sum_mod(y, ic.offset, ic.every_years) == 0
 	for d in ic.except_years:
-		if posmod(yy, d) == 0:
+		if _sum_mod(y, ic.offset, d) == 0:
 			on = not on
 	return on
 
-## How many k in [a, b) have floor_mod(k + offset, m) == 0.
+## floor_mod(y + offset, m), each term reduced first: both remainders are below m, so their sum stays small.
+static func _sum_mod(y: int, offset: int, m: int) -> int:
+	return posmod(posmod(y, m) + posmod(offset, m), m)
+
+## How many k in [a, b) have floor_mod(k + offset, m) == 0 (npm 4.256.3's multiplesIn: only the offset's remainder
+## counts). Each floor is split at x's own remainder, so no sum here leaves int64 for any a and b.
 static func _multiples_in(a: int, b: int, m: int, offset: int) -> int:
-	return floor_div(b - 1 + offset, m) - floor_div(a - 1 + offset, m)
+	var o := posmod(offset, m)
+	return _floor_shifted(b, o - 1, m) - _floor_shifted(a, o - 1, m)
+
+## floor((x + k) / m) for -1 <= k < m, exact for every int64 x: floor(x / m) + floor((x mod m + k) / m).
+static func _floor_shifted(x: int, k: int, m: int) -> int:
+	return floor_div(x, m) + floor_div(posmod(x, m) + k, m)
+
+## a + b, or null when it lies past a 64-bit int.
+static func _add(a: int, b: int) -> Variant:
+	if (b > 0 and a > _INT_MAX - b) or (b < 0 and a < _INT_MIN - b):
+		return null
+	return a + b
+
+## a - b, or null when it lies past a 64-bit int.
+static func _sub(a: int, b: int) -> Variant:
+	if (b < 0 and a > _INT_MAX + b) or (b > 0 and a < _INT_MIN + b):
+		return null
+	return a - b
+
+## a * b for b >= 1, or null when it lies past a 64-bit int (the bounds are truncated quotients, exact for b >= 1).
+static func _mul(a: int, b: int) -> Variant:
+	if a > _INT_MAX / b or a < _INT_MIN / b:
+		return null
+	return a * b
 
 ## The signed count of years the rule selects from 0 up to [param y] (or from y up to 0, negative): the closed form,
 ## since each except is a multiple of the divisor before it.
@@ -418,12 +452,44 @@ static func _leap_years_before(y: int, ic: Intercalary) -> int:
 static func intercalary_in_year(ic: Intercalary, y: int) -> bool:
 	return ic.every_years == 0 or _rule_holds(ic, y)
 
-## The first step of year index [param y]; year 0 opens at step 0 (the profile's step 1: no epoch offset).
+## The first step of year index [param y]; year 0 opens at step 0 (the profile's step 1: no epoch offset). Exact for
+## every year that opens within a 64-bit int. A year that opens past it (on a year of 2^53 - 1 steps, year 1025 and
+## -1025 on) has no first step here: the call pushes an error and answers the int64 minimum, -9223372036854775808
+## (a year that opens exactly there answers it with no error).
 static func year_start_step(cal: Calendar, y: int) -> int:
-	var start := y * _base_len(cal)
-	for ic in _rules(cal):
-		start += _leap_years_before(y, ic)
+	var start: Variant = _year_start(cal, y)
+	if start == null:
+		push_error("OWCalendar.year_start_step: year %d opens past a 64-bit int" % y)
+		return _INT_MIN
 	return start
+
+## The first step of year index [param y], or null when it lies past a 64-bit int: the one checked reading of a year's
+## start that every path takes. The product and each leap count share y's sign, so a sum that fits never passed
+## through one that did not.
+static func _year_start(cal: Calendar, y: int) -> Variant:
+	var start: Variant = _mul(y, _base_len(cal))
+	for ic in _rules(cal):
+		if start == null:
+			return null
+		start = _add(start, _leap_years_before(y, ic))
+	return start
+
+## True when year index [param y] opens after [param step]; a year that opens past a 64-bit int opens after every
+## step when y is above 0, and before every step when it is below.
+static func _opens_after(cal: Calendar, step: int, y: int) -> bool:
+	var start: Variant = _year_start(cal, y)
+	if start == null:
+		return y > 0
+	return step < start
+
+## How many steps into year index [param y] [param step] lies: exact where the year itself opens past a 64-bit int (a
+## step near the bottom of the range), since only the difference of the quotients is multiplied back.
+static func _into_year(cal: Calendar, step: int, y: int) -> int:
+	var base := _base_len(cal)
+	var n := (floor_div(step, base) - y) * base + posmod(step, base)
+	for ic in _rules(cal):
+		n -= _leap_years_before(y, ic)
+	return n
 
 ## The length in steps of year index [param y].
 static func year_length(cal: Calendar, y: int) -> int:
@@ -443,13 +509,17 @@ static func absolute_year(cal: Calendar, step: int) -> int:
 			m += s / d
 			s = -s
 		mean += m
-	var y := int(floor(step / mean))
+	# The seed is a float: from 2^63 on (a year of one step, near the top) it is the int64 bound, never a cast past it.
+	var seed := floor(step / mean)
+	var y: int = _INT_MAX if seed >= 9223372036854775807.0 else (_INT_MIN if seed <= -9223372036854775808.0 else int(seed))
+	# Each lap reads the year's start checked: a start past a 64-bit int lies beyond every step on its side, so a year
+	# near the top of the range is found, never a wrapped start (which read as "not yet" for all 10,000 laps).
 	var i := 0
-	while i < _MAX_YEAR_CORRECTION and step < year_start_step(cal, y):
+	while i < _MAX_YEAR_CORRECTION and y > _INT_MIN and _opens_after(cal, step, y):
 		y -= 1
 		i += 1
 	i = 0
-	while i < _MAX_YEAR_CORRECTION and step >= year_start_step(cal, y + 1):
+	while i < _MAX_YEAR_CORRECTION and y < _INT_MAX and not _opens_after(cal, step, y + 1):
 		y += 1
 		i += 1
 	return y
@@ -496,14 +566,23 @@ static func era_for_step(cal: Calendar, step: int) -> Era:
 
 ## The year [param era] shows for [param step]: an up era counts from the year its start falls in, from its
 ## year_base; a down era counts back from the year holding the step before its pivot, which is year_base; no era, or
-## a label era, shows the year index.
+## a label era, shows the year index. Exact whenever that year lies within a 64-bit int; an era's year past it (a step
+## near either end of the range, counted in an era that starts far from it) pushes an error and answers the int64
+## minimum, -9223372036854775808. A date past the exact range never reaches it: [method format_step] and the labels
+## print the step.
 static func display_year(cal: Calendar, step: int, era: Era) -> int:
+	var shown: Variant = _display_year(cal, step, era)
+	if shown == null:
+		push_error("OWCalendar.display_year: the year of step %d in %s lies past a 64-bit int" % [step, era.name])
+		return _INT_MIN
+	return shown
+
+static func _display_year(cal: Calendar, step: int, era: Era) -> Variant:
 	var y := absolute_year(cal, step)
 	if era == null or not era.restart:
 		return y
-	if era.down:
-		return absolute_year(cal, era.start - 1) - y + era.year_base
-	return y - absolute_year(cal, era.start) + era.year_base
+	var d: Variant = _sub(absolute_year(cal, era.start - 1), y) if era.down else _sub(y, absolute_year(cal, era.start))
+	return null if d == null else _add(d, era.year_base)
 
 # -- a year's days ----------------------------------------------------------------------------------------------------
 
@@ -535,7 +614,7 @@ static func _slot(cal: Calendar, y: int, offset: int) -> Array:
 ## with [code]in_week[/code] false; a nested week restarts each month.
 static func weekday_for_step(cal: Calendar, step: int) -> Variant:
 	var y := absolute_year(cal, step)
-	return _weekday(cal, step, y, _slot(cal, y, step - year_start_step(cal, y)) if cal.has_months else ["", null, null, 0])
+	return _weekday(cal, step, y, _slot(cal, y, _into_year(cal, step, y)) if cal.has_months else ["", null, null, 0])
 
 static func _weekday(cal: Calendar, step: int, y: int, slot: Array) -> Variant:
 	if not cal.has_week or cal.week_names.size() != cal.week_length:
@@ -826,7 +905,8 @@ static func format_duration(cal: Calendar, steps: float) -> String:
 
 ## The first step of each month of year index [param year], in order (npm [code]monthStartSteps[/code]):
 ## [code]{"month", "name", "step"}[/code], the month 1-based, past the intercalary days that fall before it that
-## year. Found by arithmetic, never by listing the days. Empty with no months (or no calendar).
+## year. Found by arithmetic, never by listing the days. Empty with no months (or no calendar), and for a year any of
+## whose months opens past a 64-bit int (npm answers rounded numbers there).
 static func month_start_steps(cal: Calendar, year: int) -> Array:
 	var out := []
 	if cal == null or not cal.has_months:
@@ -835,9 +915,14 @@ static func month_start_steps(cal: Calendar, year: int) -> Array:
 	for ic in cal.intercalary:
 		if ic.after_month == 0 and intercalary_in_year(ic, year):
 			offset += 1
-	var start := year_start_step(cal, year)
+	var start: Variant = _year_start(cal, year)
+	if start == null:
+		return []
 	for m in range(1, cal.month_names.size() + 1):
-		out.append({"month": m, "name": cal.month_names[m - 1], "step": start + offset})
+		var step: Variant = _add(start, offset)
+		if step == null:
+			return []
+		out.append({"month": m, "name": cal.month_names[m - 1], "step": step})
 		offset += cal.month_lengths[m - 1]
 		for ic in cal.intercalary:
 			if ic.after_month == m and intercalary_in_year(ic, year):
@@ -848,13 +933,32 @@ static func month_start_steps(cal: Calendar, year: int) -> Array:
 
 ## The year index of [param year] as [param era] counts it, the inverse of [method display_year] (npm
 ## [code]absYearForEraYear[/code]): a label era's year is the year index; an up era counts from the year its start
-## falls in, from its year_base; a down era counts back from the year holding the step before its pivot.
+## falls in, from its year_base; a down era counts back from the year holding the step before its pivot. Exact whenever
+## the year index lies within a 64-bit int; one past it (an era's year near either end of the range, as Long's year
+## -2^63 from a start at -(2^53 - 1)) pushes an error and answers the int64 minimum, -9223372036854775808.
 static func abs_year_for_era_year(cal: Calendar, era: Era, year: int) -> int:
+	var y: Variant = _abs_year_for_era_year(cal, era, year)
+	if y == null:
+		push_error("OWCalendar.abs_year_for_era_year: year %d of %s lies past a 64-bit int" % [year, era.name])
+		return _INT_MIN
+	return y
+
+## [method abs_year_for_era_year], or null when the year index lies past a 64-bit int.
+static func _abs_year_for_era_year(cal: Calendar, era: Era, year: int) -> Variant:
 	if not era.restart:
 		return year
+	var counted: Variant = _sub(year, era.year_base)
+	if counted == null:
+		return null
 	if era.down:
-		return absolute_year(cal, era.start - 1) - (year - era.year_base)
-	return absolute_year(cal, era.start) + (year - era.year_base)
+		return _sub(absolute_year(cal, era.start - 1), counted)
+	return _add(absolute_year(cal, era.start), counted)
+
+## The sign of where [method _abs_year_for_era_year] went past a 64-bit int: up past the top (1) or below the bottom
+## (-1). A down era counts back, so a large year lies low.
+static func _past_side(era: Era, year: int) -> int:
+	var up := year >= era.year_base
+	return (-1 if up else 1) if era.down else (1 if up else -1)
 
 ## A written date read to a step (npm [code]parseDate[/code]): [code]{"step": int}[/code], or
 ## [code]{"error": String}[/code] in npm's words ([method is_parse_error] tells them apart). A bare whole number
@@ -876,7 +980,8 @@ static func abs_year_for_era_year(cal: Calendar, era: Era, year: int) -> int:
 ## reads only a bare step.
 ##
 ## Where Godot differs from npm: a number past a 64-bit int is [code]unrecognized[/code] (npm reads it as a rounded
-## double), and one between 2^53 and 2^63 is exact; an era abbrev that is not a string is no word to match (npm throws
+## double), and one between 2^53 and 2^63 is exact; a date whose step lies past a 64-bit int is
+## [code]unrecognized[/code] too, the whole input quoted (npm answers a rounded step); an era abbrev that is not a string is no word to match (npm throws
 ## on a truthy one); the lowercasing is Godot's, with U+0130 made JavaScript's two code units, and without
 ## JavaScript's final sigma (a capital sigma at a word's end lowers to σ here, ς there).
 static func parse_date(cal: Calendar, input: String, options: Variant = null) -> Dictionary:
@@ -995,22 +1100,31 @@ static func parse_date(cal: Calendar, input: String, options: Variant = null) ->
 	if year == null:
 		if now == null:
 			return {"error": "add a year (the world clock has no now set)"}
-		return _checked(cal, _resolve_in_year(cal, absolute_year(cal, now), at), weekday)
+		var in_now := _resolve_in_year(cal, absolute_year(cal, now), at)
+		return _past_int64(raw) if in_now.has("past") else _checked(cal, in_now, weekday)
 	var target: Era = era if era != null else _default_era(cal, now)
 	if target == null:
-		return _checked(cal, _resolve_in_year(cal, year, at), weekday)
+		var plain := _resolve_in_year(cal, year, at)
+		return _past_int64(raw) if plain.has("past") else _checked(cal, plain, weekday)
 	# The era's reading first; a step outside the era's own range (a format may print a year index under a literal era
-	# word) falls back to the year index, so format(parse(format(n))) holds.
-	var via_era := _resolve_in_year(cal, abs_year_for_era_year(cal, target, year), at)
+	# word) falls back to the year index, so format(parse(format(n))) holds. A step past a 64-bit int lies in the era
+	# only when its range is open on that side: then the date is refused, else the year index is read as below.
+	var in_era: Variant = _abs_year_for_era_year(cal, target, year)
+	var via_era: Dictionary = {"past": _past_side(target, year)} if in_era == null else _resolve_in_year(cal, in_era, at)
 	if is_parse_error(via_era):
 		return via_era
-	if era_for_step(cal, via_era["step"]) == target:
+	if via_era.has("past"):
+		if _era_holds_past(cal, target, via_era["past"]):
+			return _past_int64(raw)
+	elif era_for_step(cal, via_era["step"]) == target:
 		return _checked(cal, via_era, weekday)
 	var via_abs := _resolve_in_year(cal, year, at)
 	# A named era names the date's era: a year index that lands in an era is a date the input never named.
-	if era != null and not is_parse_error(via_abs) and era_for_step(cal, via_abs["step"]) != null:
-		return {"error": "not a date in %s" % era.name}
-	return _checked(cal, via_abs, weekday)
+	if era != null and not is_parse_error(via_abs):
+		var lands: Era = _era_past(cal, via_abs["past"]) if via_abs.has("past") else era_for_step(cal, via_abs["step"])
+		if lands != null:
+			return {"error": "not a date in %s" % era.name}
+	return _past_int64(raw) if via_abs.has("past") else _checked(cal, via_abs, weekday)
 
 ## [param r] as it is, unless [param weekday] (the name read beside the date, or null) is not its step's own: then
 ## the refusal naming both, or naming none for a day outside the week. An error stays as it is.
@@ -1033,17 +1147,43 @@ static func _refused_option(key: String, message: String) -> Dictionary:
 	return {"error": message, "refused": key}
 
 ## The step of [param at] ([code][month, day, intercalary][/code]) in year index [param y], or an error: no month and
-## no intercalary day is the year's first step.
+## no intercalary day is the year's first step. A step past a 64-bit int is [code]{"past": 1}[/code] above the top
+## or [code]{"past": -1}[/code] below the bottom, for [method parse_date] to place or refuse (never a wrapped step).
 static func _resolve_in_year(cal: Calendar, y: int, at: Array) -> Dictionary:
-	var start := year_start_step(cal, y)
-	if at[0] == null and at[2] == null:
-		return {"step": start}
-	var offset := _offset_in_year(cal, y, at[0] if at[0] != null else 0, at[1], at[2])
-	if offset < 0:
-		if at[2] != null:
-			return {"error": "%s does not occur in that year" % (at[2] as Intercalary).name}
-		return {"error": "that day does not exist in that month"}
-	return {"step": start + offset}
+	var offset := 0
+	if at[0] != null or at[2] != null:
+		offset = _offset_in_year(cal, y, at[0] if at[0] != null else 0, at[1], at[2])
+		if offset < 0:
+			if at[2] != null:
+				return {"error": "%s does not occur in that year" % (at[2] as Intercalary).name}
+			return {"error": "that day does not exist in that month"}
+	var start: Variant = _year_start(cal, y)
+	var step: Variant = null if start == null else _add(start, offset)
+	if step == null:
+		return {"past": 1 if y > 0 else -1}
+	return {"step": step}
+
+## The parse error of a date past a 64-bit int: the kind a number past it already answers, the whole input quoted.
+static func _past_int64(raw: String) -> Dictionary:
+	return {"error": "unrecognized: \"%s\"" % raw}
+
+## True when a date past a 64-bit int on [param side] (1 above, -1 below) lies in [param era]'s range: an up era
+## with no end runs past the top, a down era with no end below the bottom.
+static func _era_holds_past(cal: Calendar, era: Era, side: int) -> bool:
+	return _era_past(cal, side) == era
+
+## The era holding every step past a 64-bit int on [param side], or null: [method era_for_step]'s choice among the
+## ranges open on that side.
+static func _era_past(cal: Calendar, side: int) -> Era:
+	var best: Era = null
+	for d in era_domains(cal):
+		var era: Era = d[0]
+		if not ((side > 0 and d[2] == INF) or (side < 0 and d[1] == -INF)):
+			continue
+		if best == null or era.start > best.start or (era.start == best.start and (
+				(best.down and not era.down) or (best.down == era.down and era.index > best.index))):
+			best = era
+	return best
 
 ## How many steps into year [param y] the intercalary day [param target] falls (when not null), else day [param day] of
 ## month [param month]; -1 when that year has no such day. The walk [method _slot] takes, the other way.
