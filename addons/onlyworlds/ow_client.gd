@@ -490,7 +490,9 @@ func _fly(request: OWTransport.Request) -> _Flight:
 	return f
 
 ## The transport's half of a flight, not awaited by [method _fly]: its answer lands unless a stop landed first.
-static func _carry(through: OWTransport, f: _Flight) -> void:
+# Not static: a static coroutine still waiting on the transport when the game quits crashed Godot 4.7.2 at exit (an
+# access violation, about half the runs on Windows); a method's keeps the client until the transport answers.
+func _carry(through: OWTransport, f: _Flight) -> void:
 	f.land(await through.send(f.request))
 
 ## Where a call of many steps starts: the stop count it checks before each next step.
