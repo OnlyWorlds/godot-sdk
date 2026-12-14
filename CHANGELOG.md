@@ -35,6 +35,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
   is sent; a test now holds it to the standard's cases. The address profile gains eight cases (`ow://Event` refuses
   as `bad_world`; a read at or past the end of a text finds nothing), which `OWAddress` already answered. Nothing
   changes in a reader; the generated files changed in their serial stamp only.
+- `OWTools` repinned at the tools list's `626e166` (tools.json sha256 `eb1b0ce5…`), the list the TypeScript SDK
+  4.253.0 bakes: Windrose's row now opens a world (`?world={world}`) and an element (`&element={id}`), needs nothing,
+  skips rooms, hidden and proposed elements, and lists the two worlds it carries in `open.worlds`, so
+  `OWOpeners.openers_for` offers it only on Sikelia and Moppetopia and on their elements; its client name is
+  `windrose`. Still eight rows; no other row's reading changed.
 
 ## [0.27.1] - 2026-12-14
 

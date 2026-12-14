@@ -87,7 +87,9 @@ func test_the_baked_list_gives_the_sites_row_then_each_listed_tool_with_a_door(t
 	t.ok(OWTools.ALL.size() >= 1, "a row at least")
 	var member := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": WORLD}, {"audience": "member", "signed_in": true})
 	t.ok(member.ok, "read")
-	var offered := OWTools.ALL.filter(func(x): return x["rung"] == "listed" and x["open"] != null and x["open"]["world"] != null)
+	# A row whose open.worlds names worlds opens only on those (the list's optional key; Windrose's row since 626e166).
+	var offered := OWTools.ALL.filter(func(x): return x["rung"] == "listed" and x["open"] != null and x["open"]["world"] != null \
+		and (x["open"].get("worlds") == null or x["open"]["worlds"].has(WORLD)))
 	var ids := ["onlyworlds"]
 	ids.append_array(offered.map(func(x): return x["id"]))
 	t.eq(member.rows.map(func(x): return x["id"]), ids, "the site, then the list's order")
@@ -106,6 +108,10 @@ func test_the_baked_list_gives_the_sites_row_then_each_listed_tool_with_a_door(t
 		var o: Dictionary = OWTools.ALL.filter(func(x): return x["id"] == row["id"])[0]["open"]
 		var says: bool = o["needs"] == "account" and o.get("opens_public", false) != true
 		t.eq(row["state"], OWOpeners.NEEDS_AN_ACCOUNT if says else null, row["id"])
+	# On one of its own worlds, a row limited by open.worlds is offered.
+	for x in OWTools.ALL.filter(func(x): return x["rung"] == "listed" and x["open"] != null and x["open"]["world"] != null and x["open"].get("worlds") != null):
+		var own := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": x["open"]["worlds"][0]}, {"audience": "member", "signed_in": true})
+		t.ok(own.ok and own.rows.any(func(r): return r["id"] == x["id"]), "%s is offered on its own world" % x["id"])
 	t.done()
 
 func test_a_visitor_sees_the_account_tools_saying_needs_an_account_whatever_signed_in_says(t) -> void:
@@ -217,22 +223,43 @@ func test_the_baked_list_offers_subs_on_a_character_only(t) -> void:
 		t.ok(r.ok and not ids.call(r).has("subs"), "not on a %s's menu" % type)
 	t.done()
 
-## Windrose (the list at 53a05e4) is listed with no open: the Open with menu offers it nowhere, on no world's menu and
-## on no element's of any type, for a member or a visitor.
-func test_the_baked_list_lists_windrose_and_offers_it_nowhere(t) -> void:
+## Windrose (the list at 626e166), a map of the two worlds it carries, opens a world and an element of either, needs
+## nothing, skips rooms, hidden and proposed elements, and is on no other world's menu, for a member or a visitor.
+func test_the_baked_list_offers_windrose_on_its_two_worlds_only(t) -> void:
+	const SIKELIA := "49501a68-179b-4a3c-8eaf-7f46f73d5fd2"
 	var windrose = OWTools.ALL.filter(func(x): return x["id"] == "windrose")
 	t.eq(windrose.size(), 1, "Windrose is a row of the baked list")
 	if windrose.size() == 1:
 		t.eq(windrose[0]["rung"], "listed", "listed")
-		t.eq(windrose[0]["open"], null, "no open")
 		t.eq(windrose[0]["url"], "https://windrose.onlyworlds.com", "its url")
+		t.eq(windrose[0]["client"], "windrose", "its client name")
+		t.eq(windrose[0]["open"]["needs"], null, "needs nothing")
+		t.eq(windrose[0]["open"]["element_skips"], ["room", "hidden", "proposed"], "its skips")
+		t.eq(windrose[0]["open"]["worlds"], [SIKELIA, "0695db52-5433-7332-8000-db7fe10da375"], "its two worlds")
 	var ids := func(r) -> Array: return r.rows.map(func(x): return x["id"])
+	var row := func(r, id: String) -> Variant:
+		var hit: Array = r.rows.filter(func(x): return x["id"] == id)
+		return hit[0] if hit.size() == 1 else null
 	for surface in [{"audience": "member", "signed_in": true}, {"audience": "public"}]:
+		var own := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": SIKELIA}, surface)
+		var w: Variant = row.call(own, "windrose")
+		t.ok(own.ok and w != null, "on its world's menu (%s)" % surface["audience"])
+		if w != null:
+			t.eq(w["href"], "https://windrose.onlyworlds.com/?world=" + SIKELIA, "its world's link (%s)" % surface["audience"])
+			t.eq(w["state"], null, "it needs nothing (%s)" % surface["audience"])
+		var el := OWOpeners.openers_for(OWTools.ALL, "element", {"form": "human", "world": SIKELIA, "type": "character", "id": ELEMENT}, surface)
+		var e: Variant = row.call(el, "windrose")
+		t.ok(el.ok and e != null, "on its world's element's menu (%s)" % surface["audience"])
+		if e != null:
+			t.eq(e["href"], "https://windrose.onlyworlds.com/?world=%s&element=%s" % [SIKELIA, ELEMENT], "its element's link (%s)" % surface["audience"])
 		var world := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": WORLD}, surface)
-		t.ok(world.ok and not ids.call(world).has("windrose"), "not on a world's menu (%s)" % surface["audience"])
+		t.ok(world.ok and not ids.call(world).has("windrose"), "not on another world's menu (%s)" % surface["audience"])
 		for type in OWTypes.slugs():
 			var r := OWOpeners.openers_for(OWTools.ALL, "element", {"form": "human", "world": WORLD, "type": type, "id": ELEMENT}, surface)
-			t.ok(r.ok and not ids.call(r).has("windrose"), "not on a %s's menu (%s)" % [type, surface["audience"]])
+			t.ok(r.ok and not ids.call(r).has("windrose"), "not on a %s's menu of another world (%s)" % [type, surface["audience"]])
+	var here := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": SIKELIA}, {"audience": "public", "tool": "windrose"})
+	var h: Variant = row.call(here, "windrose")
+	t.ok(h != null and h["state"] == OWOpeners.YOU_ARE_HERE, "Windrose's own menu says You are here")
 	t.done()
 
 ## The OnlyWorlds mapper (the list at aa00969) opens a world or any element: its element_types is null, so its element
