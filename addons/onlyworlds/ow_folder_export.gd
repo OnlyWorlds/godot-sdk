@@ -53,8 +53,10 @@ extends RefCounted
 ## file access still cannot make some of those names: [method OWWorld.engine_name_fault]). 0.3.31 (serial 158) says an
 ## extension key that holds [code]null[/code] reads as the key left out, and that a file may keep
 ## [code]date_labels[/code], a key a door derives, as served; the writer and the export keep both as they keep any key,
-## so it changes no writer's bytes. Held to the vendored folder check's by a test.
-const FORMAT_VERSION := "0.3.31"
+## so it changes no writer's bytes. 0.3.32 (serial 161) says a multi-link's order is part of its value: a writer writes
+## the entries in the order it holds them, which the writer and the export already did, so it changes no writer's
+## bytes. Held to the vendored folder check's by a test.
+const FORMAT_VERSION := "0.3.32"
 ## The name this addon's releases publish under ([code]onlyworlds-godot-X.Y.Z.zip[/code]): the [code]tool[/code] of
 ## the [code]producer[/code] line.
 const PRODUCER_TOOL := "onlyworlds-godot"
