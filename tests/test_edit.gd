@@ -421,3 +421,72 @@ func test_begin_refuses_what_is_not_an_element(t) -> void:
 	var fake = Fake.new()
 	_refused(t, await OWEdit.begin("Ana").commit(_make(fake), "character"), fake, "a Dictionary or an OWElement", "commit")
 	t.done()
+
+## schema-dist's multi-link order cases (serial 161, rulings.yaml multi-link-order-is-value): a list that holds the same
+## ids in another order is another value, and a tool that decides whether a list has changed compares it place by place.
+const ORDER_CASES := "res://codegen/schema-dist/fixtures/folder-reader/multi-link-order.cases.json"
+const READER_FIXTURES := "res://codegen/schema-dist/fixtures/folder-reader/"
+
+func test_the_multi_link_order_cases_are_the_dists(t) -> void:
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://codegen/schema-dist/MANIFEST.json"))["files"]
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ORDER_CASES))
+	t.eq(doc["version"], 1.0, "the cases' version")
+	var rels := ["multi-link-order.cases.json"]
+	for row: Dictionary in doc["folders"]:
+		for side in ["a", "b"]:
+			rels.append(row[side] + "/world.json")
+			for type in ["character", "trait"]:
+				for name in DirAccess.get_files_at(READER_FIXTURES + row[side] + "/elements/" + type):
+					rels.append(row[side] + "/elements/" + type + "/" + name)
+	t.eq(rels.size(), 11, "the cases and the ten files of their two folders")
+	for rel: String in rels:
+		t.eq(FileAccess.get_sha256(READER_FIXTURES + rel), manifest.get("fixtures/folder-reader/" + rel, ""),
+			"%s's bytes are the dist's" % rel)
+	t.done()
+
+## Each pair: a session begun on a and given b's traits sends the list, in b's order. The folder pair through the folder
+## reader (an element whose two bodies are the same sends nothing, and the folders are equal only when no element sends),
+## each body pair through a typed model.
+func test_a_multi_link_holding_the_same_ids_in_another_order_is_sent(t) -> void:
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ORDER_CASES))
+	var rows := 0
+	for row: Dictionary in doc["folders"]:
+		rows += 1
+		var a := OWWorld.read_folder(READER_FIXTURES + row["a"])
+		var b := OWWorld.read_folder(READER_FIXTURES + row["b"])
+		t.ok(a != null and b != null, "%s: both folders read" % row["name"])
+		if a == null or b == null:
+			continue
+		t.eq(a.elements.size(), b.elements.size(), "%s: the same elements" % row["name"])
+		var sent := []
+		for ea: OWElement in a.elements:
+			var eb := b.get_element(ea.get_value("id"))
+			if eb == null or eb.get_type() != ea.get_type():
+				sent.append("%s: not in b" % ea.get_value("id"))
+				continue
+			if ea.to_dict() == eb.to_dict():
+				continue
+			for key in _patch_for(t, ea.to_dict(), eb.to_dict()):
+				sent.append("%s's %s" % [ea.get_value("name"), key])
+		t.eq(sent.is_empty(), row["equal"], "folders: %s: sent %s" % [row["name"], sent])
+		t.eq(sent, ["Kassad's traits"], "folders: %s: what differs" % row["name"])
+	for row: Dictionary in doc["bodies"]:
+		rows += 1
+		var patch := _patch_for(t, row["a"], row["b"])
+		t.eq(patch.is_empty(), row["equal"], "bodies: %s: sent %s" % [row["name"], patch])
+	t.eq(rows, 3, "one pair of folders and two pairs of bodies")
+	t.done()
+
+## Begins a session on body [param a] as its typed Character, gives it body [param b]'s traits, and answers what it would
+## send; the two bodies differ in their traits alone, and a patch carries b's list in b's order.
+func _patch_for(t, a: Dictionary, b: Dictionary) -> Dictionary:
+	var with_traits_of_b := a.duplicate(true)
+	with_traits_of_b["traits"] = b["traits"].duplicate()
+	t.eq(with_traits_of_b, b, "the case's two bodies differ in their traits alone")
+	var kassad := OWTypes.make("character", a.duplicate(true)) as OWCharacter
+	var edit := OWEdit.begin(kassad)
+	kassad.traits = PackedStringArray(b["traits"])
+	var patch := edit.build_patch()
+	if not patch.is_empty():
+		t.eq(Array(patch.get("traits", [])), Array(b["traits"]), "the list is sent in b's order")
+	return patch

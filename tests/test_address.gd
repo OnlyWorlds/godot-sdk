@@ -85,12 +85,12 @@ func test_the_fixture_is_the_pinned_one(t) -> void:
 	var doc := _fixture()
 	t.eq(doc["profile"], "address", "the profile")
 	var cases: Array = doc["cases"]
-	t.eq(cases.size(), 230, "230 cases")
+	t.eq(cases.size(), 238, "238 cases")
 	t.eq(cases.filter(func(c): return c["kind"] == "format").size(), 36, "format cases")
-	t.eq(cases.filter(func(c): return c["kind"] == "parse").size(), 109, "parse cases")
-	t.eq(cases.filter(func(c): return c["kind"] == "prose").size(), 83, "prose cases (57 at dist.123, four more at dist.126, fifteen at dist.127, one at dist.146, six at dist.147)")
+	t.eq(cases.filter(func(c): return c["kind"] == "parse").size(), 112, "parse cases (three more at dist.161)")
+	t.eq(cases.filter(func(c): return c["kind"] == "prose").size(), 88, "prose cases (57 at dist.123, four more at dist.126, fifteen at dist.127, one at dist.146, six at dist.147, five at dist.161)")
 	t.eq(cases.filter(func(c): return c["kind"] == "prose-all").size(), 2, "prose-all cases (dist.128)")
-	t.eq(cases.filter(func(c): return c.get("refuse") != null).size(), 80, "refusals: 20 format, 60 parse")
+	t.eq(cases.filter(func(c): return c.get("refuse") != null).size(), 83, "refusals: 20 format, 63 parse")
 	t.done()
 
 ## index counts code points, as a Godot String does, so the prose loop reads it; index_utf16 (serial 127) is the same
@@ -102,6 +102,9 @@ func test_the_prose_index_is_in_code_points_and_index_utf16_only_where_the_units
 		var units := 0
 		for i in before.length():
 			units += 2 if before.unicode_at(i) > 0xFFFF else 1
+		# A read at or past the end of the text (dist.161): each place past the end is one unit, so the index stays
+		# past the end in UTF-16 units too.
+		units += int(c["index"]) - before.length()
 		if c.has("index_utf16"):
 			t.eq(int(c["index_utf16"]), units, "%s: index_utf16 is the code point index in UTF-16 units" % c["name"])
 			differ.append(c["name"])
