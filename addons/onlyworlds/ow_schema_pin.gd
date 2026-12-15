@@ -4,8 +4,8 @@ extends RefCounted
 ## The schema-dist this SDK's models were generated from: the tag, and the sha256 of its MANIFEST.json (a tag
 ## can move; the manifest hash recorded here makes a moved tag visible).
 
-const TAG := "v0.34.1-dist.164"
-const MANIFEST_SHA256 := "ac4e555e72fb3039aa99d9ddb85ee0b274fddb43fcbbd73238b5873e07e93149"
+const TAG := "v0.34.1-dist.165"
+const MANIFEST_SHA256 := "0ba20f33ede6adae6a06c4d516d315e2a31468f39ab331eec97bd0eb47faf369"
 const CANONICAL := "00.34.01"
-const SERIAL := 164
+const SERIAL := 165
 const PUBLISHED := "2026-12-15"

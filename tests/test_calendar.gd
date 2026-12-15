@@ -1,6 +1,6 @@
 extends RefCounted
 ## OWCalendar on the calendar profile's conformance fixture (schema-dist profiles/calendar.fixture.json, the pinned copy
-## at dist.164, its sha256 checked against the manifest): every case replayed by name, a refused value refused and a
+## at dist.165, its sha256 checked against the manifest): every case replayed by name, a refused value refused and a
 ## calendar's every step read to the fixture's words and breakdown; then what the fixture leaves open, as the profile's
 ## text and the npm and Python packages answer it, and where Godot's one number type could change an answer.
 
@@ -75,11 +75,11 @@ func test_the_fixture_is_the_pinned_one(t) -> void:
 				t.eq(s["breakdown"].keys(), KEYS.keys(), "%s: the breakdown's keys, every one compared" % c["name"])
 		else:
 			t.ok(not c.has("steps"), "%s: a refused value reads no step" % c["name"])
-	t.eq(doc["cases"].size(), 208, "208 cases (100 for serial 149: the size bounds, dates past the exact range; 17 for serial 164: an optional key of the wrong kind)")
-	t.eq(valid, 112, "112 calendars")
+	t.eq(doc["cases"].size(), 221, "221 cases (100 for serial 149: the size bounds, dates past the exact range; 17 for serial 164: an optional key of the wrong kind; 13 for serial 165: a line closing up around an empty token, an era's end)")
+	t.eq(valid, 125, "125 calendars")
 	t.eq(doc["cases"].size() - valid, 96, "96 refusals")
-	t.eq(steps, 441, "441 steps")
-	t.eq(names.size(), 208, "every case's name is its own")
+	t.eq(steps, 464, "464 steps")
+	t.eq(names.size(), 221, "every case's name is its own")
 	t.eq(doc["cases"].filter(func(c): return c.has("elements")).size(), 13, "13 cases with a world's elements")
 	t.eq(doc["cases"].filter(func(c): return c.has("world")).size(), 12, "12 cases with the World's keys (dist.147)")
 	t.done()
