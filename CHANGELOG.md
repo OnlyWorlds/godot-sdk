@@ -16,6 +16,12 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Documented
+
+- **Tested on Godot 4.8** (stable since 2026-12-10) as well as 4.7: CI runs the whole job (the drift checks, the
+  suite, the written promise and the release zip in an empty project) on 4.7.2 and 4.8, and the suite passed on 4.8 on
+  Windows as well, the engine's refused file names among it. The README's Install line names both.
+
 ## [0.28.2] - 2026-12-15
 
 A patch release. Validation gives an era whose direction is anything but `"down"` the up check, as the reading
