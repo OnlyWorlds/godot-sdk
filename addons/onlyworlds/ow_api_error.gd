@@ -190,8 +190,10 @@ func resync_reason() -> Variant:
 
 ## Which size limit a write passed, from the envelope's [code]limit[/code]: a key of the API document's
 ## [code]info.x-ow-limits[/code], where its number and unit are. Set on a 422 [code]invalid_request[/code] only, and
-## only for the limits the server names this way (an element's size, its links, its extension fields); a full world, a file
-## too large or a request body too large keep their own codes. An open String: more values may come. Null for any
+## only for the limits the server names this way: an element's size, its links, its extension fields, and a world's
+## totals ([code]world_elements[/code], [code]world_bytes[/code], [code]world_links[/code]; a world at or past one can
+## still be read, changed and made smaller). A world with all its players ([method is_world_full]), a file too large or
+## a request body too large keep their own codes. An open String: more values may come. Null for any
 ## other error, when the server sends none, or when it is not a String. A bulk slot's [member OWClient.BulkSlot.error] reads
 ## it too. Mirrors the TypeScript SDK's [code]limit[/code].
 func limit() -> Variant:

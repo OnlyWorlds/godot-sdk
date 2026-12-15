@@ -8,6 +8,8 @@ const Fake := preload("res://tests/fake_transport.gd")
 const BASE := "https://example.test/api/v2"
 const FLAGS := {"element_bytes": "is_element_too_large", "element_link_ids": "is_element_too_many_links",
 	"extensions_bytes": "is_extensions_too_large"}
+## A world's three totals: read the same way, and no element predicate claims them.
+const WORLD_TOTALS := ["world_elements", "world_bytes", "world_links"]
 
 static func _envelope(code: String, limit: Variant = null) -> Dictionary:
 	var inner := {"type": "invalid_request", "code": code, "message": "m", "param": null,
@@ -33,7 +35,7 @@ static func _flags(e: OWApiError) -> Dictionary:
 	return out
 
 func test_limit_names_the_size_limit_a_422_passed_and_the_three_predicates_read_it(t) -> void:
-	for limit in FLAGS:
+	for limit in FLAGS.keys() + WORLD_TOTALS:
 		var e: OWApiError = await _create_refused(422, _envelope("invalid_request", limit))
 		t.eq(e.code, "invalid_request", "%s: the code stays" % limit)
 		t.eq(e.limit(), limit, "%s: limit" % limit)
