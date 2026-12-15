@@ -9,13 +9,9 @@ extends RefCounted
 
 const PARITY := "res://tests/data/calendar_parity.json"
 const CALENDAR := "res://codegen/schema-dist/profiles/calendar.fixture.json"
-## The profile fixture the vectors were made from: dist.163's calendar.fixture.json.
-const FIXTURE_SHA256 := "97c22793bdcb66d71b3cdb068941d22621ffc9939518e148356533092ed207d9"
-## The vendored calendar.fixture.json, as pinned in codegen/schema-dist/MANIFEST.json: dist.165's. It holds dist.163's
-## 191 cases unchanged (one case's why text aside) and 30 more (17 of serial 164, 13 of serial 165), so every calendar the
-## vectors name reads the same value; the 30 are not in the vectors until they are made again. When the fixture moves,
-## check the named calendars again before moving this.
-const VENDORED_FIXTURE_SHA256 := "12da9a8f2df1fc4c02deeadfb8f3a30684c1086e6c8ba7efc5f5451dca6c2a57"
+## The profile fixture the vectors were made from: the vendored calendar.fixture.json, as pinned in
+## codegen/schema-dist/MANIFEST.json (dist.165's, 125 calendars). When the fixture moves, make the vectors again.
+const FIXTURE_SHA256 := "12da9a8f2df1fc4c02deeadfb8f3a30684c1086e6c8ba7efc5f5451dca6c2a57"
 
 ## The known differences (gaming decision 139): npm computes in doubles, so past ±(2^53 - 1) its number is rounded and
 ## Godot's is exact (the vectors' row 2), and past ±(2^63 - 1) Godot has no answer (an empty month list, a parse
@@ -151,7 +147,7 @@ func _calendar(t, c: Dictionary) -> void:   # bound arguments come after the cal
 
 func _validate(t) -> void:
 	var rows: Array = _parity()["validate"]
-	t.eq(rows.size(), 262, "the validate rows")
+	t.eq(rows.size(), 292, "the validate rows")
 	var thrown := 0
 	for row in rows:
 		var name: String = row["case"] if row.has("case") else row["name"]
@@ -199,12 +195,21 @@ func test_the_vectors_name_their_source(t) -> void:
 	t.eq(doc["npm"]["package"], "@onlyworlds/sdk", "the package")
 	t.ok(doc["npm"]["commit"] is String and doc["npm"]["commit"].length() == 7, "the commit")
 	t.eq(doc["fixture_sha256"], FIXTURE_SHA256, "made from the pinned fixture")
-	t.eq(FileAccess.get_sha256(CALENDAR), VENDORED_FIXTURE_SHA256, "the vendored fixture is dist.165's, whose calendars the vectors name are dist.163's unchanged")
+	t.eq(FileAccess.get_sha256(CALENDAR), FIXTURE_SHA256, "the vendored fixture is that one")
 	var named := 0
 	for c in doc["calendars"]:
 		if c.has("case"):
 			named += 1
-	t.eq(named, 95, "every calendar of dist.163's fixture")
+	t.eq(named, 125, "every calendar of the fixture")
+	t.done()
+
+func test_every_case_the_vectors_name_is_in_the_fixture(t) -> void:
+	# A case the vectors name and the vendored fixture lacks would be read as a null value, not missed.
+	var missing := []
+	for row in _parity()["calendars"] + _parity()["validate"]:
+		if row.has("case") and not _fixture_values().has(row["case"]):
+			missing.append(row["case"])
+	t.eq(missing, [], "the vectors' case names, each in the vendored fixture")
 	t.done()
 
 func test_parse_refuses_a_callers_mistake(t) -> void:
