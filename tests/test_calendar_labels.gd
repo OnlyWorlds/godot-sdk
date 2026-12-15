@@ -358,6 +358,14 @@ func test_validate_an_open_era_ends_at_the_next_era_that_is_not_down(t) -> void:
 	t.eq(OWCalendar.validate_config(skip), PackedStringArray(["Eras \"Old\" and \"Ebb\" overlap", "Eras \"Old\" and \"Undertow\" overlap"]), "down eras between")
 	t.done()
 
+func test_validate_checks_an_era_whose_direction_is_not_down_as_up(t) -> void:
+	# npm 4.256.4: the end-after-start check is for every era whose direction is not the string "down" (absent, "up",
+	# or a value of any other kind), as the reading counts such an era up. The down check stays for "down" alone.
+	for dir in [1, {}]:
+		var raw := {"version": 1, "grain": "year", "eras": [{"name": "S", "start": 10, "end": 5, "direction": dir}]}
+		t.eq(OWCalendar.validate_config(raw), PackedStringArray(["Era \"S\": end must be after start"]), "direction %s: refused" % JSON.stringify(dir))
+	t.done()
+
 func test_validate_names_the_size_bound_past_its_line_and_not_at_it(t) -> void:
 	# As npm 4.212.0's validateCalendarConfig: 256 eras and a year of 2^53 - 1 steps are inside the profile's bounds
 	# (serial 149), 257 eras and a year one step longer are past them.
