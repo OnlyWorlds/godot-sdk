@@ -16,7 +16,7 @@ repository; the demo opens on a smaller example world that is.*
 
 ## Install
 
-Godot 4.7, the standard build. Earlier 4.x versions are untested, and so are exports other than Windows desktop (the
+Godot 4.7 or 4.8, the standard build. Earlier 4.x versions are untested, and so are exports other than Windows desktop (the
 web and mobile among them).
 
 - **Godot's Asset Library**: [OnlyWorlds SDK](https://godotengine.org/asset-library/asset/5621), also found from the
