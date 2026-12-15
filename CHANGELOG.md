@@ -16,6 +16,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Fixed
+
+- **Validation gives an era whose direction is anything but `"down"` the up check**: its end must come after its
+  start, as the reading already counts it up. Parity with the TypeScript SDK 4.256.4.
+
 ## [0.28.1] - 2026-12-15
 
 A patch release for the calendar. An era whose `abbrev` is not a string prints the era's name, as the standard now

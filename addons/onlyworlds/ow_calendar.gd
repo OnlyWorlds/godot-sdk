@@ -1353,7 +1353,7 @@ static func validate_config(value: Variant) -> PackedStringArray:
 			errors.append("Era \"%s\": start must be a number" % name)
 		if not _nullish(end) and not _is_finite(end):
 			errors.append("Era \"%s\": end must be a number" % name)
-		if _direction_is(direction, "up") and not _nullish(end) and _js_le(end, start):
+		if not _direction_is(direction, "down") and not _nullish(end) and _js_le(end, start):
 			errors.append("Era \"%s\": end must be after start" % name)
 		if _direction_is(direction, "down") and not _nullish(end) and _js_le(start, end):
 			errors.append("Era \"%s\": a counting-down era must end below its start" % name)
