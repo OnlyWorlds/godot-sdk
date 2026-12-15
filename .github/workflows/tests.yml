@@ -11,13 +11,17 @@ on:
 permissions:
   contents: read
 
-env:
-  GODOT_VERSION: 4.7.2-stable
-
 jobs:
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Every Godot release the README names as tested; a new stable joins here before the README names it.
+    strategy:
+      fail-fast: false
+      matrix:
+        godot: ["4.7.2-stable", "4.8-stable"]
+    env:
+      GODOT_VERSION: ${{ matrix.godot }}
     steps:
       - uses: actions/checkout@v4
 
