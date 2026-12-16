@@ -83,7 +83,7 @@ func test_create_file_ticket_posts_name_kind_size_label_with_the_key_and_pin_and
 		t.eq(q.headers.get("API-Key"), "ow_w_test", "")
 		t.eq(q.headers.get("API-Pin"), "1234", "")
 		t.ok(not q.headers.keys().any(func(h): return h.to_lower() == "idempotency-key"), "no Idempotency-Key")
-		t.ok(not q.headers.has("X-OW-Client"), "keel does not read the client's name here")
+		t.eq(q.headers.get("X-OW-Client"), "godot-sdk", "the client's name (npm 4.256.7)")
 	await c.create_file_ticket("location", EL, "Map notes.pdf", 5, {"label": null})
 	t.eq(_body(f.last()), {"name": "Map notes.pdf", "kind": "pdf", "size": 5.0, "label": null}, "a null label is sent as null")
 	t.done()
@@ -302,7 +302,7 @@ func test_an_agent_declares_itself_on_the_ticket_alone(t) -> void:
 	for q in f.calls:
 		var ticket: bool = q.method == "POST" and q.url.begins_with(API) and q.url.ends_with("/files")
 		t.eq(q.headers.has("X-OW-Agent"), ticket, "%s %s" % [q.method, q.url])
-		t.ok(not q.headers.has("X-OW-Client"), "%s %s: no client name" % [q.method, q.url])
+		t.eq(q.headers.has("X-OW-Client"), ticket, "%s %s: the ticket alone names the client" % [q.method, q.url])
 	var plain = Fake.new()
 	plain.status = 201
 	plain.body = TICKET

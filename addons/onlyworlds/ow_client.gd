@@ -51,7 +51,7 @@ extends RefCounted
 ## [/codeblock]
 
 const DEFAULT_BASE_URL := "https://www.onlyworlds.com/api/v2"
-## The name sent as [code]X-OW-Client[/code] on element writes when the config gives none.
+## The name sent as [code]X-OW-Client[/code] on element writes and the two tickets when the config gives none.
 const DEFAULT_CLIENT_NAME := "godot-sdk"
 ## Keys an element write leaves out: the server's own (it refuses them, a 422, or names them itself: [code]world[/code]
 ## from the key) and the platform's three marks ([code]known_of[/code], [code]hidden[/code],
@@ -134,7 +134,7 @@ var key_kind := KEY_NONE
 var world := ""
 ## What the requests go through: the config's, else an [OWHttpTransport].
 var transport: OWTransport
-## The name this client sends as [code]X-OW-Client[/code] on element writes, and on no read: the server stores it on the
+## The name this client sends as [code]X-OW-Client[/code] on element writes and the two tickets, and on no read: the server stores it on the
 ## element ([code]changed_client[/code]) and on a feed's delete row, so a reader can tell which tool made a change.
 var client_name := DEFAULT_CLIENT_NAME
 ## True when the config declares this client an AI agent: every element write, the file ticket, and a proposal, its
@@ -1526,10 +1526,12 @@ func _proposal_page(r: Reply) -> Reply:
 ## (POST the bytes to [code]upload_url[/code] with [code]Authorization: Bearer <ticket>[/code]). Refusals: 403
 ## [code]storage_full[/code] (the account's image storage is used up), 429 [code]quota_exceeded[/code] (the world's
 ## daily limit, [method OWApiError.is_quota_exceeded], with [member OWApiError.retry_after]) as well as the wrong-PIN
-## 429 [code]rate_limited[/code], 503 [code]media_unavailable[/code]. Mirrors the TypeScript SDK's
-## [code]createMediaTicket[/code].
+## 429 [code]rate_limited[/code], 503 [code]media_unavailable[/code]. The client's name goes as
+## [code]X-OW-Client[/code], which the server names in its record of a ticket refused at the world's daily count; no
+## [code]X-OW-Agent[/code], which the server's document does not list here. Mirrors the TypeScript SDK's
+## [code]createMediaTicket[/code] ([code]X-OW-Client[/code] from 4.256.7).
 func create_media_ticket() -> Reply:
-	return _object(await _request("POST", "/media/ticket", []))
+	return _object(await _request("POST", "/media/ticket", [], {"named": true}))
 
 ## Upload one image and get its permanent public URL: a ticket from the API ([method create_media_ticket]), then
 ## [param image]'s bytes to the ticket's [code]upload_url[/code]. The value is the host's 201: [code]url[/code] (set it
@@ -1656,8 +1658,9 @@ func world_files() -> Reply:
 ## the ticket as served: [code]ticket[/code], [code]upload_url[/code], [code]prefix[/code], [code]key[/code],
 ## [code]max_bytes[/code], [code]exp[/code] (10 minutes), [code]uses[/code], [code]issued_to[/code],
 ## [code]kind[/code] ([code]file[/code]) and [code]file_id[/code]. An agent client declares itself here
-## ([code]X-OW-Agent[/code]), the one files route that reads it, so the file's [code]added_by.agent[/code] reads true.
-## No [code]Idempotency-Key[/code]: the single-use ticket is the idempotency, and a second call is a second ticket.
+## ([code]X-OW-Agent[/code]), the one files route that reads it, so the file's [code]added_by.agent[/code] reads true,
+## and every client names itself ([code]X-OW-Client[/code], which the server names in its record of a ticket refused at
+## the world's daily count). No [code]Idempotency-Key[/code]: the single-use ticket is the idempotency, and a second call is a second ticket.
 ##
 ## Refusals: 413 [code]file_too_large[/code] ([method OWApiError.is_file_too_large]: over 25 MB, param
 ## [code]size[/code]), 403 [code]files_full[/code] ([method OWApiError.is_files_full]: the world's 250 MB has no room
@@ -1665,7 +1668,8 @@ func world_files() -> Reply:
 ## made), 422 [code]invalid_request[/code] (param [code]kind[/code], [code]name[/code], [code]size[/code] or
 ## [code]label[/code]), 429 [code]quota_exceeded[/code] ([method OWApiError.is_quota_exceeded]: the world's 200 tickets a
 ## day) or [code]rate_limited[/code] (wrong PINs), both with [member OWApiError.retry_after]; 503
-## [code]media_unavailable[/code]. Mirrors the TypeScript SDK's [code]createFileTicket[/code].
+## [code]media_unavailable[/code]. Mirrors the TypeScript SDK's [code]createFileTicket[/code] ([code]X-OW-Client[/code]
+## from 4.256.7).
 func create_file_ticket(type: String, id: String, name: String, size: int, options: Dictionary = {}) -> Reply:
 	var refused := _check(options, _FILE_TICKET_KEYS, "create_file_ticket")
 	if refused != "":
@@ -1683,7 +1687,7 @@ func create_file_ticket(type: String, id: String, name: String, size: int, optio
 	if options.has("label"):
 		body["label"] = options["label"]
 	return _object(await _request("POST", "/%s/%s/files" % [_seg("type", type), _seg("id", id)], [],
-		{"body": body, "agent": true}))
+		{"body": body, "agent": true, "named": true}))
 
 ## Attach one file to an element: a ticket from the API ([method create_file_ticket], with [param file]'s byte length
 ## as its size), then the bytes straight to the ticket's [code]upload_url[/code], with the ticket alone. The value is
@@ -2113,10 +2117,10 @@ func request(method: String, path: String, options: Dictionary = {}) -> Reply:
 ## answered, not an error), [code]body[/code] (sent as compact JSON with [code]Content-Type[/code]),
 ## [code]idempotency_key[/code], [code]if_match[/code] (a [code]change_seq[/code], sent quoted), [code]write[/code] (an
 ## element write, propose, accept or review: [code]X-OW-Client[/code], and [code]X-OW-Agent[/code] on an agent client, the
-## operations the server's document declares both on), [code]agent[/code] ([code]X-OW-Agent[/code] alone on an
-## agent client, never [code]X-OW-Client[/code]: the file ticket, the one files route the API document lists it on),
-## [code]named[/code] ([code]X-OW-Client[/code] alone, never [code]X-OW-Agent[/code]: a raw request's
-## [code]element_write[/code]), [code]raw_query[/code] (a query sent as given, before [param query]'s pairs),
+## operations the server's document declares both on), [code]agent[/code] ([code]X-OW-Agent[/code] on an agent
+## client: the file ticket, the one files route the API document lists it on, which also names the client),
+## [code]named[/code] ([code]X-OW-Client[/code]: a raw request's [code]element_write[/code], the AI door's calls and
+## the two tickets), [code]raw_query[/code] (a query sent as given, before [param query]'s pairs),
 ## [code]proposable[/code] (a 202 is a proposal, never the element) and
 ## [code]allow_empty[/code] (an empty 2xx body answers null). The value is the parsed body. The rule is the Unity
 ## SDK's [code]RequestWithResponseAsync[/code] and the TypeScript SDK's [code]request()[/code].
@@ -2175,7 +2179,7 @@ func _request(method: String, path: String, query: Array, how: Dictionary = {}) 
 		headers["Idempotency-Key"] = key
 	# Presence is the declaration, the value is never stored; opt-in, and only on the writes the server's document
 	# declares it on (write: the element writes, propose, accept and review; agent: the file ticket). The client's name
-	# goes on the writes and never on a read.
+	# goes on the writes and the two tickets, never on a read.
 	var write: bool = how.get("write", false)
 	if agent and (write or how.get("agent", false)):
 		headers["X-OW-Agent"] = "1"

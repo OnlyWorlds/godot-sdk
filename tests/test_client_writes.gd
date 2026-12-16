@@ -111,6 +111,21 @@ func test_an_agent_declares_itself_on_every_write_and_no_read(t) -> void:
 		t.ok(not q.headers.has("X-OW-Agent") and not q.headers.has("X-OW-Client"), "%s: a read carries neither" % q.url)
 	t.done()
 
+# npm 4.256.7's vector: the image and file tickets carry X-OW-Client, the caller's name or the default, as the element
+# writes do (keel's document declares it on POST /media/ticket and the 22 POST /{type}/{id}/files).
+func test_the_image_and_file_tickets_carry_the_client_name(t) -> void:
+	for pair in [[{"client": "atlas"}, "atlas"], [{}, "godot-sdk"]]:
+		var fake = Fake.new()
+		fake.status = 201
+		fake.body = "{\"ticket\":\"t\",\"upload_url\":\"https://u\",\"exp\":0,\"prefix\":\"p/\",\"max_bytes\":10}"
+		var c := _make(fake, "ow_w_test", "1234", pair[0])
+		await c.create_media_ticket()
+		await c.create_file_ticket("character", "x", "a.pdf", 3)
+		t.eq(fake.calls.size(), 2, "")
+		for q in fake.calls:
+			t.eq(q.headers.get("X-OW-Client"), pair[1], "%s %s" % [q.method, q.url])
+	t.done()
+
 func test_the_client_name_and_agent_config(t) -> void:
 	t.eq(OWClient.new({"api_key": "ow_w_k"}).client_name, "godot-sdk", "the default name")
 	t.eq(OWClient.DEFAULT_CLIENT_NAME, "godot-sdk", "")

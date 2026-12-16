@@ -46,7 +46,8 @@ func test_create_media_ticket_posts_with_the_key_and_pin_and_no_body(t) -> void:
 	t.ok(not q.headers.has("Content-Type"), "no body, no media type")
 	t.eq(q.headers.get("API-Key"), "ow_w_test", "")
 	t.eq(q.headers.get("API-Pin"), "1234", "")
-	t.ok(not q.headers.has("X-OW-Client") and not q.headers.has("X-OW-Agent"), "no write header: keel lists none here")
+	t.eq(q.headers.get("X-OW-Client"), "godot-sdk", "the client's name, which keel declares here (npm 4.256.7)")
+	t.ok(not q.headers.has("X-OW-Agent"), "no X-OW-Agent: keel does not list it here")
 	t.done()
 
 func test_upload_image_ticket_from_keel_then_the_bytes_with_the_ticket_only(t) -> void:
