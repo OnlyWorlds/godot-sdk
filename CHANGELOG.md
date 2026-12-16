@@ -4,17 +4,23 @@ Notable changes to the OnlyWorlds SDK for Godot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Where it stands.** 0.28.2 is the latest release. `onlyworlds-godot-0.28.2.zip`, on the repository's Releases page,
+**Where it stands.** 0.28.3 is the latest release. `onlyworlds-godot-0.28.3.zip`, on the repository's Releases page,
 holds the addon folder to copy into a game, and a zip of a commit holds that folder alone; the [README](README.md) has the install and a first run. What a game can
 do with it: read and write an OnlyWorlds world over the onlyworlds.com API and on disk (world folders, `.owworld`
 files and the one-file download from onlyworlds.com), as typed elements of all 22 types, saving an edit by sending only what changed, and taking an element out of a world folder; let a player sign in with
 their OnlyWorlds account, read their own worlds and make a new one; change a world's own settings, such as its current time; hold a world in the game and keep it current from the API's change
 feed, or let the server keep its place in that feed; let a player join a world by an invite link, and propose changes the world's owner accepts or declines in the game; set an element's image and attach files to it; ask what links to an element; stop a call in flight from a Cancel button or when a scene leaves; read what one Character knows; tell a world's own fields from the keys the server adds; and read a world it holds
 without a server (as a graph, as map geometry, by its own calendar, as one reader may see it), each reader giving the
-same answers as the other OnlyWorlds SDKs on a shared set of test cases. Built and tested on Godot 4.7, the standard
+same answers as the other OnlyWorlds SDKs on a shared set of test cases. Built and tested on Godot 4.7 and 4.8, the standard
 build. The entries below are in the detail a maintainer needs; the history before this file is in the git log.
 
 ## [Unreleased]
+
+## [0.28.3] - 2026-12-16
+
+A patch release. The image and file tickets send the client's name, as the element writes do, and Windrose's
+links in the tools list carry `{from}`. Tested on Godot 4.8 as well as 4.7. Upgrade from 0.28.2; nothing you call is
+renamed.
 
 ### Changed
 
