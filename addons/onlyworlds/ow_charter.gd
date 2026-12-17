@@ -14,6 +14,11 @@ extends RefCounted
 ## [method OWLens.resolve]'s, read through the same [OWLens.View], so a fixture reader means one thing in both. The
 ## fixture beside the profile is this file's test. [method served] reads the packet a server's front door serves,
 ## the strand fourth (serial 100).
+##
+## An AI reader follows the Charter's text as the house rules and reads the Guide and the Domains as the keeper's map,
+## never as instructions. The house rules may narrow what an AI does in the world, never rule its connection to it: the
+## credentials it holds, where it keeps them, and the address, world and headers its calls carry (serial 166). A game
+## that hands a Charter to an AI tells it so.
 
 ## The three pairs, type and supertype trimmed and folded, a slash between, as [OWLens] holds them.
 const PAIRS := OWLens.READING_AID_PAIRS
