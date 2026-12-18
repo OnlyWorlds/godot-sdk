@@ -4,7 +4,7 @@ extends RefCounted
 ## Its unplaced suite (9 cases) is read whole here: one case each, the list equal exactly and in its order.
 
 const FIXTURE := "res://codegen/schema-dist/profiles/layout-by-links-3d.fixture.json"
-const FIXTURE_SHA256 := "acd6da7252493485cafc24356a84c53656d078872a28c695c0f7554009b6fb2a"
+const FIXTURE_SHA256 := "3c2ee29be938cab7a467c14d5f1a71a43e33ddcba693417e450322f292533576"
 const TABLE := "res://codegen/schema-dist/profiles/layout-by-links-3d.directions.json"
 const TABLE_SHA256 := "37dc2bbb4a1769e4ddafc2d0a27c9889229c3ef483e8f7cd6c9ba66a0d1afb87"
 
@@ -255,7 +255,7 @@ func test_the_fixture_and_its_table_are_the_pinned_dists_bytes(t) -> void:
 	t.eq(manifest["profiles/layout-by-links-3d.directions.json"], TABLE_SHA256, "the table's bytes are the pinned dist's")
 	t.eq(_fixture()["table_sha256"], TABLE_SHA256, "the fixture names the table by its sha256")
 	t.eq(_fixture()["method"], "by-links-3d", "the method word")
-	t.eq(_fixture()["cases"].size(), 116, "116 cases")
+	t.eq(_fixture()["cases"].size(), 117, "117 cases")
 	t.eq(_fixture()["unplaced"].size(), 9, "nine unplaced cases")
 	t.done()
 
