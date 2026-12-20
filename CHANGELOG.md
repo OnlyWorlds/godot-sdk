@@ -16,6 +16,15 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **Schema pin to serial 169** (`v0.34.1-dist.169`), and the folder format to 0.3.34: an exported `world.json` now says
+  `"format_version": "0.3.34"`. The folder format now says a writer never emits `__MACOSX`, `.DS_Store` or
+  `Thumbs.db` at any depth, `records/` and `media/` included, which this addon already did since 0.28.4. The world file
+  test set's three new OW-4 cases run here: a reader holds none of the four such names inside `records/` and `media/`,
+  and the source they come from packs as its two writer cases say (the four left out, every other file byte for
+  byte). The rest of the serial is nothing this addon reads; the generated models changed in their serial stamp only.
+
 ## [0.28.4] - 2026-12-20
 
 A patch release. A world file and a folder write no longer carry the files an operating system leaves in a folder
