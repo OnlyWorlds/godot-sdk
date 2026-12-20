@@ -131,8 +131,9 @@ func test_a_visitor_sees_the_account_tools_saying_needs_an_account_whatever_sign
 	var n := OWOpeners.NEEDS_AN_ACCOUNT
 	# Atlas opens a public world with no account (opens_public, the list at 9452529), so a visitor's row is live; Subs
 	# (the list at 0a7539c) opens a Character with an account; the mapper (the list at aa00969) opens a public world
-	# with no account, as Atlas does; the Parlor (the list at 56f7b5c) needs one, even for a public world.
-	var want := [["onlyworlds", null], ["atlas", null], ["lantern", n], ["little-lens", null], ["tangle", n], ["subs", n], ["mapper", null], ["parlor", n]]
+	# with no account, as Atlas does; the Parlor (the list at 56f7b5c) needs one, even for a public world; Tangle opens
+	# a public world with no account since the list at 417b8be.
+	var want := [["onlyworlds", null], ["atlas", null], ["lantern", n], ["little-lens", null], ["tangle", null], ["subs", n], ["mapper", null], ["parlor", n]]
 	for signed_in in [null, false, true]:
 		for browser in [true, false]:
 			var r := OWOpeners.openers_for(OWTools.ALL, "element", address, {"audience": "public", "signed_in": signed_in, "browser": browser})

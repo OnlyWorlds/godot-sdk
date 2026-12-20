@@ -25,6 +25,9 @@ build. The entries below are in the detail a maintainer needs; the history befor
   and the source they come from packs as its two writer cases say (the four left out, every other file byte for
   byte). The rest of the serial is nothing this addon reads; the generated models changed in their serial stamp only.
 
+- **The tools list** at `417b8be` (the OnlyWorlds tools list): Tactical Tangle now opens a public world with nothing
+  signed in, so `OWOpeners.openers_for` offers it to a visitor as a plain row, no longer as one that needs an account.
+
 ## [0.28.4] - 2026-12-20
 
 A patch release. A world file and a folder write no longer carry the files an operating system leaves in a folder
