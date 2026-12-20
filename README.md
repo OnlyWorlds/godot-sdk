@@ -1,6 +1,6 @@
 # OnlyWorlds SDK for Godot
 
-[OnlyWorlds](https://www.onlyworlds.com) is an open standard for world data: a world's characters, places, events
+[OnlyWorlds](https://www.onlyworlds.com) is an open standard for world data: a world's characters, locations, events
 and lore as elements of 22 types, linked by id, that any tool can read. This addon brings such a world into your Godot
 game: written outside the engine, then read at run time over the onlyworlds.com API, or shipped with the game as a
 folder.
