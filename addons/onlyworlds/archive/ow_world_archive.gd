@@ -21,6 +21,11 @@ const DEFAULT_MAX_ENTRIES := 500000
 const REASONS := ["unsafe_path", "too_big", "too_many", "not_a_world", "more_than_one", "not_openable",
 	"duplicate", "collision", "link", "method", "name", "marker", "name_case"]
 
+## The three names an operating system writes into a folder (folder spec OW-4): "a path with a segment that is exactly
+## __MACOSX, .DS_Store or Thumbs.db, compared as written with no folding, is written by an operating system into any
+## folder a person opens or zips, never by a producer and never by a person. A READER ignores it at any depth, records/
+## and media/ included, and accepts the file; a WRITER never emits it, in a world file or a folder. Every other file
+## keeps what it had." [method _is_junk] asks it of every segment of a path.
 const _JUNK := {"__MACOSX": true, ".DS_Store": true, "Thumbs.db": true}
 const _PARTS := ["elements", "spatial", "media"]
 const _RESERVED := {"CON": true, "PRN": true, "AUX": true, "NUL": true,
@@ -471,10 +476,10 @@ static func pack_folder(folder: String, keep_api := false, include_private := fa
 				return out
 		var d := _open_dir(records)
 		for name in d.get_files():
-			if not _is_unity_meta(records, name):
+			if not _is_junk(name) and not _is_unity_meta(records, name):
 				files["records/" + name] = FileAccess.get_file_as_bytes(records + "/" + name)
 		for name in d.get_directories():
-			if not left_out.has(OWUnicode.fold(name)):
+			if not _is_junk(name) and not left_out.has(OWUnicode.fold(name)):
 				_collect_records(records + "/" + name, "records/" + name, files)
 	var top := folder.replace("\\", "/").get_file()
 	if top == "":
@@ -817,11 +822,12 @@ static func _holds_lone_surrogate(s: String) -> bool:
 	return pending
 
 ## Pack exactly the files given (path inside the world -> bytes) under the top folder [param top]: the marker first,
-## then every file in UTF-8 byte order, deflated (an empty one stored). Nothing is filtered: what a caller hands in is
-## what it asked for (a read archive's files written back, OW-9, a tool's dot-folder included).
+## then every file in UTF-8 byte order, deflated (an empty one stored). Nothing else is filtered: what a caller hands in
+## is what it asked for (a read archive's files written back, OW-9, a tool's dot-folder included), but for a path with a
+## segment the operating system writes (__MACOSX, .DS_Store, Thumbs.db, OW-4), which a writer never emits.
 static func pack_files(files: Dictionary, top: String) -> Packed:
 	var out := Packed.new()
-	var rels: Array = files.keys()
+	var rels: Array = files.keys().filter(func(rel: String) -> bool: return not _is_junk(rel))
 	rels.sort()               # String order is code point order, which is UTF-8 byte order (OW-13; measured)
 	var zw := OWZip.Writer.new()
 	zw.add(MARKER, MEDIA_TYPE.to_ascii_buffer(), false)
@@ -843,29 +849,32 @@ static func _open_dir(path: String) -> DirAccess:
 		d.include_hidden = true    # a dot-file in records/ is a producer's; Linux and macOS hide it otherwise
 	return d
 
-## A content folder: every file but a dot-name (a tool's state) and a .meta (Unity's), recursively.
+## A content folder: every file but a dot-name (a tool's state), a .meta (Unity's) and the operating system's three
+## names (OW-4), recursively.
 static func _collect(dir: String, rel: String, into: Dictionary) -> void:
 	var d := _open_dir(dir)
 	if d == null:
 		return
 	for name in d.get_files():
-		if name.begins_with(".") or name.to_lower().ends_with(".meta"):
+		if name.begins_with(".") or _is_junk(name) or name.to_lower().ends_with(".meta"):
 			continue
 		into[rel + "/" + name] = FileAccess.get_file_as_bytes(dir + "/" + name)
 	for name in d.get_directories():
-		if not name.begins_with("."):
+		if not name.begins_with(".") and not _is_junk(name):
 			_collect(dir + "/" + name, rel + "/" + name, into)
 
-## records/ whole: a producer's files are its own, dot-files and its own .meta included; only Unity's .meta goes.
+## records/ whole: a producer's files are its own, dot-files and its own .meta included; only Unity's .meta goes, and
+## the operating system's three names (OW-4), a folder so named with everything under it.
 static func _collect_records(dir: String, rel: String, into: Dictionary) -> void:
 	var d := _open_dir(dir)
 	if d == null:
 		return
 	for name in d.get_files():
-		if not _is_unity_meta(dir, name):
+		if not _is_junk(name) and not _is_unity_meta(dir, name):
 			into[rel + "/" + name] = FileAccess.get_file_as_bytes(dir + "/" + name)
 	for name in d.get_directories():
-		_collect_records(dir + "/" + name, rel + "/" + name, into)
+		if not _is_junk(name):
+			_collect_records(dir + "/" + name, rel + "/" + name, into)
 
 static var _unity_meta_head: RegEx
 

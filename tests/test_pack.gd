@@ -316,3 +316,74 @@ func test_pack_of_a_folder_named_mimetype_or_MimeType_is_refused_nothing_written
 	t.eq(c.names, PackedStringArray(["mimetype", "w/media/a.png", "w/world.json"]), "the control packs")
 	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
 	t.done()
+
+## Folder spec OW-4: a path segment exactly __MACOSX, .DS_Store or Thumbs.db, as written, is the operating system's and
+## never the world's: no writer emits one, records/ and media/ included, whatever it is handed. Any other name keeps
+## what it had (thumbs.db is a producer's own file).
+const _OS_JUNK := ["__MACOSX", ".DS_Store", "Thumbs.db"]
+
+func _junk_in(names: Array) -> PackedStringArray:
+	var found := PackedStringArray()
+	for name: String in names:
+		for seg in name.split("/"):
+			if seg in _OS_JUNK:
+				found.append(name)
+				break
+	return found
+
+func _files_under(root: String, rel := "") -> PackedStringArray:
+	var out := PackedStringArray()
+	var d := DirAccess.open(root + ("/" + rel if rel != "" else ""))
+	d.include_hidden = true
+	for f in d.get_files():
+		out.append(rel + "/" + f if rel != "" else f)
+	for sub in d.get_directories():
+		out.append_array(_files_under(root, rel + "/" + sub if rel != "" else sub))
+	return out
+
+func test_the_three_os_names_are_never_written_at_any_depth(t) -> void:
+	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
+	var base := OWWorldArchive.read_file(P.FIXTURES + "/pass-good.owworld")
+	var junk := {"records/test-producer/a.json": "{}".to_utf8_buffer(),
+		"records/test-producer/Thumbs.db": PackedByteArray([1]), "records/test-producer/.DS_Store": PackedByteArray([1]),
+		"records/test-producer/__MACOSX/._a.json": PackedByteArray([1]), "records/Thumbs.db": PackedByteArray([1]),
+		"media/Thumbs.db": PackedByteArray([1]), "media/.DS_Store": PackedByteArray([1]),
+		"media/__MACOSX/._a.png": PackedByteArray([1]), "__MACOSX/._world.json": PackedByteArray([1]),
+		"elements/Thumbs.db": PackedByteArray([1]), "elements/character/Thumbs.db": PackedByteArray([1]),
+		"elements/__MACOSX/x.json": "{\"id\":\"mac\"}".to_utf8_buffer(),
+		"records/other-producer/thumbs.db": "kept".to_utf8_buffer()}
+	var root := _tmp("abbey")
+	_write_tree(root, base.files)
+	_write_tree(root, junk)
+	var kept := ["abbey/records/test-producer/a.json", "abbey/media/a.png", "abbey/records/other-producer/thumbs.db"]
+	# pack and pack_folder, from the folder on disk
+	var packed := OWWorldArchive.pack_folder(root)
+	t.ok(packed.ok, "packed (%s)" % packed.message)
+	t.eq(_junk_in(packed.names), PackedStringArray(), "pack_folder emits none of the three")
+	for name in kept:
+		t.ok(name in packed.names, "pack_folder keeps %s" % name)
+	var on_disk := OWWorldArchive.pack(root, _tmp("abbey.owworld"))
+	t.eq(_junk_in(on_disk.names), PackedStringArray(), "pack emits none of the three")
+	# pack_files, handed them
+	var files: Dictionary = base.files.duplicate()
+	files.merge(junk)
+	var handed := OWWorldArchive.pack_files(files, "abbey")
+	t.eq(_junk_in(handed.names), PackedStringArray(), "pack_files emits none of the three it is handed")
+	for name in kept:
+		t.ok(name in handed.names, "pack_files keeps %s" % name)
+	# OWWorld: a world holding them among its other files writes and packs none of them
+	var w := OWWorld.from_files(files)
+	t.eq(_junk_in(w.to_files().keys()), PackedStringArray(), "to_files holds none of the three")
+	var wp := w.pack("abbey")
+	t.ok(wp.ok, "the world packs (%s)" % wp.message)
+	t.eq(_junk_in(wp.names), PackedStringArray(), "OWWorld.pack emits none of the three")
+	for name in kept:
+		t.ok(name in wp.names, "OWWorld.pack keeps %s" % name)
+	var out := _tmp("written")
+	t.eq(w.write_folder(out), OK, "written")
+	var written := _files_under(out)
+	t.eq(_junk_in(written), PackedStringArray(), "write_folder writes none of the three")
+	for name: String in kept:
+		t.ok(name.trim_prefix("abbey/") in written, "write_folder keeps %s" % name)
+	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
+	t.done()

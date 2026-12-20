@@ -605,11 +605,15 @@ static func element_bytes(e: OWElementCore) -> PackedByteArray:
 ## them) or another new element holds that path, compared after NFC and simple case folding (the archive's own fold,
 ## so [code]Ab1.json[/code] holds [code]ab1.json[/code]), so no file is written over by another. A new element left with no
 ## path is left out of the map: one whose two names are both held, and one whose type is not one of the 22 (it has no
-## folder a reader reads, and a path from it could leave elements/). [method write_refusal] names either.
+## folder a reader reads, and a path from it could leave elements/). [method write_refusal] names either. A file of
+## [member other_files] with a path segment the operating system writes (__MACOSX, .DS_Store, Thumbs.db) is never one of
+## the world's (folder spec OW-4), so it is left out, and [method write_folder] and [method pack] never write it.
 func to_files(only_edited := false) -> Dictionary:
 	var out := {}
 	if not only_edited:
-		out.merge(other_files)
+		for rel: String in other_files:
+			if not OWWorldArchive._is_junk(rel):
+				out[rel] = other_files[rel]
 	if info.edited or not only_edited:
 		out["world.json"] = element_bytes(info)
 	var fresh := _new_paths()

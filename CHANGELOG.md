@@ -31,6 +31,15 @@ build. The entries below are in the detail a maintainer needs; the history befor
   in the world, never rule its connection to it (the credentials it holds, where it keeps them, and the address, world
   and headers its calls carry). A game that hands a Charter to an AI tells it so. No answer moves.
 
+### Fixed
+
+- **A world file and a folder write leave out `__MACOSX`, `.DS_Store` and `Thumbs.db`** at any depth, `records/` and
+  `media/` included, as the folder format's OW-4 now rules: the operating system writes them, never a producer.
+  `OWWorldArchive.pack` and `pack_folder` no longer carry them from a folder (`Thumbs.db` and anything under `records/`
+  went in before), `pack_files` leaves out any it is handed, and `OWWorld.to_files`, so `write_folder` and
+  `OWWorld.pack`, leaves out any among `other_files`. A reader already ignored them; any other name, `thumbs.db`
+  included, keeps what it had.
+
 ## [0.28.3] - 2026-12-16
 
 A patch release. The image and file tickets send the client's name, as the element writes do, and Windrose's
