@@ -4,7 +4,7 @@ Notable changes to the OnlyWorlds SDK for Godot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Where it stands.** 0.28.4 is the latest release. `onlyworlds-godot-0.28.4.zip`, on the repository's Releases page,
+**Where it stands.** 0.28.5 is the latest release. `onlyworlds-godot-0.28.5.zip`, on the repository's Releases page,
 holds the addon folder to copy into a game, and a zip of a commit holds that folder alone; the [README](README.md) has the install and a first run. What a game can
 do with it: read and write an OnlyWorlds world over the onlyworlds.com API and on disk (world folders, `.owworld`
 files and the one-file download from onlyworlds.com), as typed elements of all 22 types, saving an edit by sending only what changed, and taking an element out of a world folder; let a player sign in with
@@ -15,6 +15,12 @@ same answers as the other OnlyWorlds SDKs on a shared set of test cases. Built a
 build. The entries below are in the detail a maintainer needs; the history before this file is in the git log.
 
 ## [Unreleased]
+
+## [0.28.5] - 2026-12-20
+
+A patch release. A visitor's menu of tools now offers Tactical Tangle as a plain row on a public world, since Tangle
+opens one with nothing signed in; and the schema pin moves to serial 169, the folder format to 0.3.34. Upgrade from
+0.28.4; nothing you call is renamed.
 
 ### Changed
 
