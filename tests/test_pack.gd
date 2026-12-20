@@ -387,3 +387,71 @@ func test_the_three_os_names_are_never_written_at_any_depth(t) -> void:
 		t.ok(name.trim_prefix("abbey/") in written, "write_folder keeps %s" % name)
 	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
 	t.done()
+
+## The judge of a writer's file on the junk source, as the set judges its writer cases: the reader accepts it, every
+## file the writer keeps is there byte for byte and nothing else is held, and no entry has one of OW-4's names (the
+## reader drops them, so only the entries show one). The archive's own MUST rules are _writer_faults' (above), which
+## the set's files, made by its generator, need not meet: this addon's own output is held to both.
+func _ow4_faults(bytes: PackedByteArray, kept: Dictionary) -> PackedStringArray:
+	var faults := PackedStringArray()
+	var r := OWWorldArchive.read(bytes)
+	if not r.ok:
+		return PackedStringArray(["the reader refuses it: %s" % r.message])
+	for rel: String in kept:
+		var ctx := HashingContext.new()
+		ctx.start(HashingContext.HASH_SHA256)
+		ctx.update(r.files.get(rel, PackedByteArray()))
+		if not r.files.has(rel) or ctx.finish().hex_encode() != kept[rel]:
+			faults.append("OW-8/11: %s is not the source's bytes" % rel)
+	if r.files.size() != kept.size():
+		faults.append("%d files, the writer keeps %d" % [r.files.size(), kept.size()])
+	for e: OWZip.Entry in OWZip.walk(bytes).entries:
+		if not _junk_in([e.name]).is_empty():
+			faults.append("OW-4: %s is the operating system's" % e.name)
+	return faults
+
+## The junk source's two writer cases (OW-4, serial 169): the source (records/lab/ and media/ each holding a Thumbs.db
+## and a .DS_Store), every file taken from the reader case's own entries and held to the source's sha256, written to a
+## folder and packed. The judge accepts the -written case and what pack_folder, pack_files and a world's pack emit, each
+## with the -written case's files byte for byte, and refuses the fail- case, which carries records/lab/Thumbs.db.
+func test_the_junk_source_packs_as_its_two_writer_cases_say(t) -> void:
+	var src: Dictionary = _doc()["sources"]["junk"]
+	var top: String = src["top"] + "/"
+	var raw := FileAccess.get_file_as_bytes(P.FIXTURES + "/pass-OW-4-junk-inside-records.owworld")
+	var files := {}
+	for e: OWZip.Entry in OWZip.walk(raw).entries:
+		if e.name.begins_with(top) and not e.name.ends_with("/"):
+			files[e.name.substr(top.length())] = OWZip.inflate(raw, e, {})
+	var names := files.keys()
+	names.sort()
+	var want: Array = src["files"].keys()
+	want.sort()
+	t.eq(names, want, "the source's files, from the reader case's entries")
+	for rel: String in src["files"]:
+		var ctx := HashingContext.new()
+		ctx.start(HashingContext.HASH_SHA256)
+		ctx.update(files.get(rel, PackedByteArray()))
+		t.eq(ctx.finish().hex_encode(), src["files"][rel], "%s is the source's bytes" % rel)
+	var kept := {}
+	for rel: String in src["files"]:
+		if not rel in src["junk"]:
+			kept[rel] = src["files"][rel]
+	var written_path := P.FIXTURES + "/pass-OW-4-junk-inside-records-written.owworld"
+	t.eq(_ow4_faults(FileAccess.get_file_as_bytes(written_path), kept), PackedStringArray(), "the judge accepts the -written case")
+	t.eq(_ow4_faults(FileAccess.get_file_as_bytes(P.FIXTURES + "/fail-OW-4-junk-written.owworld"), kept),
+		PackedStringArray(["OW-4: abbey/records/lab/Thumbs.db is the operating system's"]), "the judge refuses the fail- case, for its one name")
+	var written := OWWorldArchive.read_file(written_path).files
+	var root := _tmp("abbey")
+	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
+	_write_tree(root, files)
+	var from_folder := OWWorldArchive.pack_folder(root)
+	t.ok(from_folder.ok, "pack_folder packs the source (%s)" % from_folder.message)
+	var handed := OWWorldArchive.pack_files(files, "abbey")
+	var world := OWWorld.from_files(files).pack("abbey")
+	for pair in [["pack_folder", from_folder], ["pack_files", handed], ["OWWorld.pack", world]]:
+		var p: OWWorldArchive.Packed = pair[1]
+		t.eq(_ow4_faults(p.bytes, kept), PackedStringArray(), "%s: the judge accepts it, as the -written case says" % pair[0])
+		t.eq(_writer_faults(p.bytes, {"files": kept}, "abbey/"), PackedStringArray(), "%s: writer faults" % pair[0])
+		t.eq(OWWorldArchive.read(p.bytes).files, written, "%s: the -written case's files, byte for byte" % pair[0])
+	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
+	t.done()

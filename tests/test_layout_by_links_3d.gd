@@ -4,7 +4,7 @@ extends RefCounted
 ## Its unplaced suite (9 cases) is read whole here: one case each, the list equal exactly and in its order.
 
 const FIXTURE := "res://codegen/schema-dist/profiles/layout-by-links-3d.fixture.json"
-const FIXTURE_SHA256 := "3c2ee29be938cab7a467c14d5f1a71a43e33ddcba693417e450322f292533576"
+const FIXTURE_SHA256 := "3049891cd0acbb6d9fc6feaec00cd98a46e3d0ddb31b4a2d0de3dfc35623c2cb"
 const TABLE := "res://codegen/schema-dist/profiles/layout-by-links-3d.directions.json"
 const TABLE_SHA256 := "37dc2bbb4a1769e4ddafc2d0a27c9889229c3ef483e8f7cd6c9ba66a0d1afb87"
 

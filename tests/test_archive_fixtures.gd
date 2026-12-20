@@ -1,7 +1,7 @@
 extends RefCounted
 ## OWWorldArchive.read on every .owworld in the conformance set (schema-dist fixtures/owworld/, the pinned copy): the
-## reader verdict, the reason where the set gives one, the files a reader leaves out by reason (OW-25), OW-10's strip,
-## and OW-9's round trip (read, pack, read again).
+## reader verdict, the reason where the set gives one, the files a reader leaves out by reason (OW-25; OW-4's junk as an
+## absence from what it holds), OW-10's strip, and OW-9's round trip (read, pack, read again).
 
 const P = preload("res://tests/paths.gd")
 
@@ -37,6 +37,13 @@ func _case(t, v: Dictionary) -> void:   # bound arguments come after the call's
 		# A reader's left_out (OW-25): by reason, the files the world's reader skipped with that word, by path.
 		var w: OWWorld = r.to_world()
 		for reason: String in v["left_out"]:
+			if reason == "junk":
+				# OW-4: the operating system's names are left out of what the reader holds, silently (decision 150).
+				for p: String in v["left_out"][reason]:
+					t.ok(not r.files.has(r.prefix + p) and not r.files.has(p), "%s not held" % p)
+				var held := (r.files.keys() as Array).filter(func(k): return k.begins_with("records/") or k.begins_with("media/"))
+				t.ok(held.size() > 0, "the same directories' other files are held (%s)" % [held])
+				continue
 			var skipped := []
 			for e: String in w.errors:
 				var at := e.find(": " + reason)
