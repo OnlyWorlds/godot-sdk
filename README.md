@@ -164,6 +164,10 @@ your own folder. This repository carries a
 small example world, Hyperion, at `codegen/schema-dist/example/hyperion`; `demo/world_map.tscn`, the project's main
 scene, draws its Map with its Pin.
 
+An exported game takes the JSON files of a world folder with it (`res://worlds/hyperion`) and leaves an `.owworld` file
+behind, though the file opens in the editor: Godot exports only the files it knows. For an `.owworld`, add `*.owworld` to **Filters to export
+non-resource files/folders** in the export preset's **Resources** tab.
+
 **A player link** (`https://www.onlyworlds.com/join#ow_j_…`, made by a world's owner for one Character) needs no
 account. Redeem it once for that player's read key; the server then shows the key only what that Character may see.
 
