@@ -1971,7 +1971,7 @@ static func _copy_body(v: Variant, ancestors: Array, at: String, why: Array) -> 
 ## "" when [param body] can be sent as written, else the refusal, in the TypeScript SDK's words (4.219.2 and 4.219.3),
 ## for the two bodies the server cannot read as written: one nested more than [constant _BODY_MAX_DEPTH] deep, an object or
 ## array at the top at 1, the envelope of a bulk or a proposal included (the server's reader of a body takes no more; what it
-## stores is held to the standard's 200 counted from the element a value sits in, refused by the server by name); and one
+## stores is held to 16 levels counted from the element a value sits in, refused by the server by name); and one
 ## holding a NaN or an infinity, named with its place ([code]items[1].element.x_weight[/code]), which [method _compact]
 ## would write as [code]null[/code], clearing the field without a word. A body with both is refused for its depth.
 ## Walked with a stack of its own, in the order [method _compact] writes it; a packed array it writes as a list is a

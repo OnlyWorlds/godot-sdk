@@ -100,8 +100,8 @@ func test_a_non_finite_number_anywhere_in_a_body_is_refused_by_name_with_its_pla
 	t.done()
 
 ## The TypeScript SDK's 4.219.3 vector ("a body nested past 256 levels"): past 256 from the body's top, where keel stops
-## reading a body, refused by name; 256 sent whole; a bulk element 200 deep, counted from the element as keel stores
-## it, sent (the body 203 deep).
+## reading a body, refused by name; 256 sent whole; a bulk element 200 deep, past the 16 levels keel stores,
+## sent (the body 203 deep).
 func test_a_body_past_256_deep_is_refused_and_256_is_sent_whole(t) -> void:
 	var fake = Fake.new()
 	_refused(t, await _client(fake).patch("character", ID, {"x_tool": _nest(257)}), fake, TOO_DEEP, "257 deep")

@@ -146,7 +146,7 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   that holds itself is refused, nothing sent, and so is one holding a NaN or an infinity (named with its place, as
   `a request body holds NaN at items[1].element.x_weight, ...`) or one nested more than 256 deep, counted from the
   body's top as sent, the envelope of a bulk or a proposal included (where onlyworlds.com stops reading a body). An
-  element 200 deep, the most onlyworlds.com stores, counted from the element, is sent in a bulk too; past that it is
+  element may nest at most 16 levels on onlyworlds.com, the element itself the first; a deeper one is sent, and it is
   the server's 422 that names the key.
 - **Stopping**: `client.stop()` answers each call in flight at once, before it returns, with kind `stopped`, and a
   late answer from the transport is dropped. A call of many steps sends nothing more: `list_all` asks for no next
