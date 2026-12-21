@@ -39,6 +39,7 @@ jobs:
           python3 codegen/generate_layout_3d.py --check
           python3 codegen/generate_frame_bits.py --check
           python3 codegen/test_generate_views.py
+          python3 codegen/test_generate_tools.py
 
       - name: Godot
         run: |
