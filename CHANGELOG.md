@@ -4,7 +4,7 @@ Notable changes to the OnlyWorlds SDK for Godot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Where it stands.** 0.28.5 is the latest release. `onlyworlds-godot-0.28.5.zip`, on the repository's Releases page,
+**Where it stands.** 0.29.0 is the latest release. `onlyworlds-godot-0.29.0.zip`, on the repository's Releases page,
 holds the addon folder to copy into a game, and a zip of a commit holds that folder alone; the [README](README.md) has the install and a first run. What a game can
 do with it: read and write an OnlyWorlds world over the onlyworlds.com API and on disk (world folders, `.owworld`
 files and the one-file download from onlyworlds.com), as typed elements of all 22 types, saving an edit by sending only what changed, and taking an element out of a world folder; let a player sign in with
@@ -15,6 +15,11 @@ same answers as the other OnlyWorlds SDKs on a shared set of test cases. Built a
 build. The entries below are in the detail a maintainer needs; the history before this file is in the git log.
 
 ## [Unreleased]
+
+## [0.29.0] - 2026-12-21
+
+A minor release, because the public names gain one, `OWLayoutAnchors.GROUP_RANK`. Institution is now drawn in pink and Trait in blue, the standard's new drawing defaults (serial
+170), and a layout keeps its shape when a type's colour changes. Upgrade from 0.28.5; nothing you call is renamed.
 
 ### Changed
 
@@ -28,6 +33,8 @@ build. The entries below are in the detail a maintainer needs; the history befor
   stand in the order the layout page gives them, read from the shared fixture's `groups` and `group_order`; until now
   the order came from the presentation file's colour groups, which held the same words. When a type's colour changes,
   its picture keeps its shape. No point moves with this release.
+- The schema pin is serial 170, and the client's reference says onlyworlds.com stores a value at most 16 levels
+  deep (it was 200); a deeper one is sent and answered by the server's 422, which names the key.
 
 ## [0.28.5] - 2026-12-20
 
