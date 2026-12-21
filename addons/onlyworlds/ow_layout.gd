@@ -26,8 +26,8 @@ extends RefCounted
 ## what (the npm SDK's TypeError): no nodes or edges list, a node that is not a Dictionary or has no id, a type that is
 ## not one of the 22, a name neither a String nor null, an id twice, an edge without String [code]source[/code] and
 ## [code]target[/code], a [code]field[/code] there and not a String (null too), an [code]index[/code] there and not a
-## finite number (null too). The kinds' colour groups are the first-party defaults ([constant OWPresentation.TYPES] and
-## [constant OWPresentation.ORDER]), never a tool's [method OWPresentation.use].
+## finite number (null too). The kinds stand in the layout page's own order ([constant OWLayoutAnchors.GROUP_RANK]), never
+## by the colour a type is drawn in ([OWPresentation]): a colour may change, and no layout moves with it.
 
 const _STEPS := 320
 const _CELL_MAX := 12
@@ -35,7 +35,7 @@ const _RING_ONE := 60
 
 static var _anchors := PackedFloat64Array()
 
-## Lay out a whole graph by kind. Each kind present gets an anchor on a circle, in colour group order and then by type
+## Lay out a whole graph by kind. Each kind present gets an anchor on a circle, in the page's group order and then by type
 ## word; every element starts near its kind's anchor, at a seeded jitter. Then, for 320 steps (160 past 2,000 elements):
 ## elements closer than a few rest lengths push each other apart (a cell holding more than 12 pushes with a rotating
 ## sample of 12, scaled up), every link pulls its two ends towards a rest length, every element is drawn back towards its
@@ -217,7 +217,7 @@ static func layout_by_kind(graph: Variant) -> Dictionary:
 	return {"method": "by-kind", "version": 1, "points": points}
 
 ## Lay out one element and what is linked to it. The focus stands at 0, 0. Its neighbours (one link away, either
-## direction) stand on a ring round it, in colour group order, then by type word, then by name (code point order, the
+## direction) stand on a ring round it, in the page's group order, then by type word, then by name (code point order, the
 ## same in every language and locale), up to 60 on the first ring and further rings beyond it. With [param steps] 2, each
 ## neighbour's own neighbours stand on an outer ring, fanned out near the neighbour that reached them.
 ##
@@ -520,7 +520,7 @@ static func _read_graph(fn: String, graph: Variant) -> Dictionary:
 		if typeof(id) != TYPE_STRING or id == "":
 			return {"error": "%s: node %d has no id" % [fn, i]}
 		var type: Variant = node.get("type")
-		if typeof(type) != TYPE_STRING or not OWPresentation.TYPES.has(type):
+		if typeof(type) != TYPE_STRING or not OWLayoutAnchors.GROUP_RANK.has(type):
 			return {"error": "%s: node %s: '%s' is not one of the 22 element types" % [fn, id, "undefined" if not node.has("type") else str(type)]}
 		var name: Variant = node.get("name")
 		if name != null and typeof(name) != TYPE_STRING:
@@ -559,7 +559,7 @@ static func _read_graph(fn: String, graph: Variant) -> Dictionary:
 	return {"handed": handed, "nodes": nodes, "edges": edges, "index": index}
 
 static func _rank(type: String) -> int:
-	return OWPresentation.ORDER.find(OWPresentation.TYPES[type]["family"])
+	return OWLayoutAnchors.GROUP_RANK[type]
 
 static func _anchor(i: int) -> float:
 	if _anchors.is_empty():

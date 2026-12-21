@@ -179,12 +179,13 @@ func test_the_anchor_table_is_the_fixtures_anchors_bit_for_bit(t) -> void:
 	t.eq(off, 0, "anchors that differ from the fixture's")
 	t.done()
 
-func test_the_groups_are_the_fixtures_and_the_presentation_defaults(t) -> void:
-	t.eq(_fixture()["group_order"], OWPresentation.ORDER, "the group order")
+func test_the_kinds_ranks_are_the_fixtures_groups_whatever_colour_a_type_is_drawn_in(t) -> void:
+	var order: Array = _fixture()["group_order"]
+	t.eq(OWLayoutAnchors.GROUP_RANK.size(), 22, "22 ranks")
 	var groups: Dictionary = _fixture()["groups"]
 	t.eq(groups.size(), 22, "22 types")
 	for type in groups:
-		t.eq(OWPresentation.TYPES[type]["family"], groups[type], type)
+		t.eq(OWLayoutAnchors.GROUP_RANK.get(type), order.find(groups[type]), type)
 	t.done()
 
 ## The npm test's seeded shuffle (its generator, seed 99), so a failure reruns the same.
