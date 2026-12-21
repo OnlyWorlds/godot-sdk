@@ -139,6 +139,20 @@ func test_a_bulk_element_200_deep_is_sent_and_the_envelope_counts(t) -> void:
 		TOO_DEEP, "an element 254 deep")
 	t.done()
 
+## An element 17 levels deep, one past what the server stores: sent, and its 422 read (the answer as production gave it on
+## 2026-12-21).
+func test_the_servers_refusal_of_an_element_too_deep_is_read(t) -> void:
+	var fake = Fake.new()
+	fake.then(422, "{\"error\":{\"type\":\"invalid_request\",\"code\":\"invalid_request\",\"message\":\"x_tool is nested more than 16 levels deep (objects and arrays, the element itself as the first). Nothing was changed.\",\"param\":\"x_tool\",\"doc_url\":\"https://docs.onlyworlds.com/api/errors/#invalid_request\"}}")
+	var r: OWClient.Reply = await _client(fake).patch("character", ID, {"x_tool": _nest(17)})
+	t.eq(fake.calls.size(), 1, "sent: the bound is the server's to say")
+	t.ok(not r.ok and r.error != null, "refused")
+	if r.error != null:
+		t.eq([r.error.status, r.error.code, r.error.param], [422, "invalid_request", "x_tool"], "the key named")
+		t.ok(r.error.message.begins_with("x_tool is nested more than 16 levels deep"), "the server's words: " + r.error.message)
+		t.ok(r.error.is_validation_error() and not r.error.is_retryable(), "the body's fault, never retried")
+	t.done()
+
 func test_the_callers_body_is_not_changed(t) -> void:
 	var fake = Fake.new()
 	fake.body = "{\"id\":\"%s\"}" % ID
