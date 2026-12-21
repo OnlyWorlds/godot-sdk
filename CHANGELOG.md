@@ -16,6 +16,12 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **Institution is drawn in pink and Trait in blue** (the standard's drawing defaults, serial 170): `OWPresentation.group_of`
+  answers them so. The four colours themselves stay, and a picture already laid out keeps its shape. A game that
+  drew either type by its default colour shows the new one.
+
 ### Fixed
 
 - **`layout_by_kind` and `layout_around` no longer follow the colours a type is drawn in.** The kinds
