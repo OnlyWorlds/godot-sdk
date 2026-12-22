@@ -593,10 +593,16 @@ func me() -> Reply:
 ## [code]kind[/code], [code]role[/code], [code]character[/code], [code]status[/code] (removed rows stay),
 ## [code]lenses[/code], [code]lenses_from[/code], [code]name[/code] where this key is served it, and on an AI's seat
 ## [code]ends_at[/code] (when a visit ends, or null for one that stays; a time past means its key no longer works,
-## though the row reads active until the seat is removed); an answer
-## without rows is an empty list. The list [OWMessage] takes as [code]members[/code]. A world key reads its own world's;
-## an account token the one [member world] names (refused without it); a keyless client is refused: the roster has no
-## public reader. Mirrors the TypeScript SDK's [code]members[/code].
+## though the row reads active until the seat is removed), [code]key_issued_at[/code] (since the server's of
+## 2026-12-10: when the seat's newest key was issued, ISO 8601, UTC, spelled here with [code]+00:00[/code], or null
+## when not known; a new key replaces the seat's old key and secret), [code]key_issued_by[/code] (who asked for that
+## key, as it was then: [code]owner[/code] (the world's owner, also when the owner answers for the seat),
+## [code]join[/code] (a join code redeemed) or the asking member's id; null when not known: a key from before
+## 2026-12-10, until the next, or a removed seat) and [code]keys_issued[/code] (how many keys the seat has been issued,
+## its first included; for keys issued before this was recorded, the keys it still held then; 0 for a removed seat);
+## an answer without rows is an empty list. The list [OWMessage] takes as [code]members[/code]. A world key reads its
+## own world's; an account token the one [member world] names (refused without it); a keyless client is refused: the
+## roster has no public reader. Mirrors the TypeScript SDK's [code]members[/code].
 func members() -> Reply:
 	var r := _object(await _request("GET", "/members/", [], {"account_token": "world"}))
 	if r.ok:
