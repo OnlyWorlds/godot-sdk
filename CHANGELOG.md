@@ -16,6 +16,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- **The tools list** at `602fc32` (the OnlyWorlds tools list): Subs now opens a public world's Character with nothing
+  signed in, so `OWOpeners.openers_for` offers it to a visitor as a plain row, no longer as one that needs an account.
+
 ## [0.29.0] - 2026-12-21
 
 A minor release, because the public names gain one, `OWLayoutAnchors.GROUP_RANK`. Institution is now drawn in pink and Trait in blue, the standard's new drawing defaults (serial
