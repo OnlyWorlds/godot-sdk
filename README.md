@@ -89,9 +89,11 @@ From your project's folder, after the import: `godot --headless --script res://f
 Create a world at [onlyworlds.com](https://www.onlyworlds.com); its keys are on the world's page. A new key is shown
 once, so copy it then.
 
+- **No key** reads a world you made public, as the public sees it: what you hid never leaves. Give the client
+  the world's id in place of a key: `OWClient.new({"world": world_id})`. In a game, use this where you can.
 - **`ow_r_`** reads, with no PIN. If your game ships with a key, it is this kind. But the one you make reads what you do,
-  the elements you hid included, and players can take a key out of a game. If you hid anything, ship the world as a file
-  with those elements left out instead (a pack with `include_hidden` false, below).
+  the elements you hid included, and players can take a key out of a game. If you hid anything, make the world public
+  and ship no key, or ship it as a file with those elements left out (a pack with `include_hidden` false, below).
 - **`ow_w_`** reads and writes. Writes also send your PIN, as `api_pin`.
 
 ```gdscript

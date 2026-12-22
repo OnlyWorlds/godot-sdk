@@ -49,9 +49,10 @@ answers a reply: `value` on success, else `error`.
   world folder's files are named), and `tests/data/keel-wire.json` (the API's own description, which every request is
   checked against). The suite: `godot --headless --path . --script res://tests/run.gd`, no network and no key.
 - **Never put a real key or PIN in a repository, a script, a scene or an exported variable**: it is packed into the
-  export. If a game ships with a key, it is a read key (`ow_r_`), and one its owner made also reads the elements
-  they hid: if anything is hidden, ship the world as a file packed without it. Read write credentials at run time. An
-  AI that writes takes an agent seat of its own: https://docs.onlyworlds.com/docs/development/agents
+  export. A game reads a public world with no key (`world`, its id, in the client's config), as the public sees it. If
+  it ships with a key, that is a read key (`ow_r_`), and one its owner made also reads the elements they hid. Read write
+  credentials at run time. An AI that writes takes an agent seat of its own:
+  https://docs.onlyworlds.com/docs/development/agents
 
 ## Where changes are
 
