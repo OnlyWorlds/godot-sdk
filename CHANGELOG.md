@@ -4,7 +4,7 @@ Notable changes to the OnlyWorlds SDK for Godot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-**Where it stands.** 0.29.0 is the latest release. `onlyworlds-godot-0.29.0.zip`, on the repository's Releases page,
+**Where it stands.** 0.29.1 is the latest release. `onlyworlds-godot-0.29.1.zip`, on the repository's Releases page,
 holds the addon folder to copy into a game, and a zip of a commit holds that folder alone; the [README](README.md) has the install and a first run. What a game can
 do with it: read and write an OnlyWorlds world over the onlyworlds.com API and on disk (world folders, `.owworld`
 files and the one-file download from onlyworlds.com), as typed elements of all 22 types, saving an edit by sending only what changed, and taking an element out of a world folder; let a player sign in with
@@ -16,10 +16,17 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-22
+
+A patch release. The list of OnlyWorlds tools this package carries is current again: a visitor looking at a
+public world's Character is offered Subs, the convoy game, with no account. Upgrade from 0.29.0; nothing you call is renamed.
+
 ### Changed
 
 - **The tools list** at `602fc32` (the OnlyWorlds tools list): Subs now opens a public world's Character with nothing
   signed in, so `OWOpeners.openers_for` offers it to a visitor as a plain row, no longer as one that needs an account.
+- The README says how a world on disk travels in an exported game: a world folder's JSON goes along, an `.owworld` file
+  only when the export's filter names `*.owworld`.
 
 ## [0.29.0] - 2026-12-21
 
