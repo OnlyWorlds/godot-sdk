@@ -20,6 +20,9 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 - The schema pin is serial 171. The shared record fixture gains a case, a marked Event that names no Character and so is
   on nobody's list, which this package already answered.
+- The README called a read key (`ow_r_`) the one to ship in a game. One the world's owner made also reads the elements
+  they hid, so a game that ships it hands those to its players. It now says so, and to ship a world with anything hidden
+  as a file packed without it.
 
 ## [0.29.1] - 2026-12-22
 
