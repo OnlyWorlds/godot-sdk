@@ -16,6 +16,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- The schema pin is serial 171. The shared record fixture gains a case, a marked Event that names no Character and so is
+  on nobody's list, which this package already answered.
+
 ## [0.29.1] - 2026-12-22
 
 A patch release. The list of OnlyWorlds tools this package carries is current again: a visitor looking at a
