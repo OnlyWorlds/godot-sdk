@@ -166,7 +166,10 @@ scene, draws its Map with its Pin.
 
 An exported game takes the JSON files of a world folder with it (`res://worlds/hyperion`) and leaves an `.owworld` file
 behind, though the file opens in the editor: Godot exports only the files it knows. For an `.owworld`, add `*.owworld` to **Filters to export
-non-resource files/folders** in the export preset's **Resources** tab.
+non-resource files/folders** in the export preset's **Resources** tab. Players can read what you ship: a world file you
+download from onlyworlds.com holds the elements you hid, each marked, so ship a share of it (a pack with
+`include_hidden` false, above). The JSON export carries no such marks, so a share made from it leaves nothing out: start
+from the `.owworld`.
 
 **A player link** (`https://www.onlyworlds.com/join#ow_j_…`, made by a world's owner for one Character) needs no
 account. Redeem it once for that player's read key; the server then shows the key only what that Character may see.
