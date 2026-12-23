@@ -16,6 +16,13 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- `OWApiError.is_id_deleted()` (409 `id_deleted`, new on the server): a create under the id of an element this world
+  deleted, by someone who may not put it back. The world's owner, a co-builder and whoever deleted it can; from anyone else
+  nothing is written. Leave that element out and go on, and never send it under a new id, which makes a copy of what was
+  deleted. In a bulk write it is that item's slot. Parity with the TypeScript SDK 4.274.0, its test vector ported.
+
 ### Changed
 
 - The schema pin is serial 171. The shared record fixture gains a case, a marked Event that names no Character and so is

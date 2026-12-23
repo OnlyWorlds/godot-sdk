@@ -399,6 +399,14 @@ func is_review_mark_empty() -> bool:
 func is_id_conflict() -> bool:
 	return status == 409 and code == "id_conflict"
 
+## This world deleted the element with this id (409 [code]id_deleted[/code]), and only the world's owner, a co-builder or
+## whoever deleted it can put it back: a create under its id wrote nothing. Leave the element out, or ask one of them.
+## Never send it again under a new id: that makes a copy of what was deleted. [code]/bulk[/code] answers it in the item's
+## slot, and an item that links to a refused one is refused with it. A guest, and a member the element was hidden from,
+## reads a 404 instead. Mirrors the TypeScript SDK's [code]isIdDeleted[/code].
+func is_id_deleted() -> bool:
+	return status == 409 and code == "id_deleted"
+
 ## The same [code]Idempotency-Key[/code] came with another body (409 [code]idempotency_error[/code]): a key is for
 ## one write and its retries only. Mirrors the TypeScript SDK's [code]isIdempotencyConflict[/code].
 func is_idempotency_conflict() -> bool:

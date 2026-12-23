@@ -497,6 +497,9 @@ func test_conflicts_and_their_helpers(t) -> void:
 	e = (await _make(fake).create("character", {"id": "c1"})).error
 	t.ok(e.is_id_conflict() and not e.is_idempotency_conflict(), "a create that already landed")
 	t.eq(e.current(), null, "current only on a 412")
+	fake.then(409, "{\"error\":{\"type\":\"invalid_request\",\"code\":\"id_deleted\",\"message\":\"deleted here\"}}")
+	e = (await _make(fake).create("character", {"id": "11111111-2222-4333-8444-555555555555", "name": "K"})).error
+	t.ok(e.is_id_deleted() and not e.is_id_conflict() and not e.is_idempotency_conflict() and not e.is_resync_required() and not e.is_retryable(), "deleted in this world: its own flag, and never sent again as it is")
 	fake.then(409, "{\"error\":{\"code\":\"idempotency_error\"}}")
 	e = (await _make(fake).create("character", {}, {"idempotency_key": "k"})).error
 	t.ok(e.is_idempotency_conflict() and not e.is_retryable(), "the same key with another body")

@@ -90,6 +90,7 @@
   "OWApiError.is_file_too_large": {},
   "OWApiError.is_files_full": {},
   "OWApiError.is_id_conflict": {},
+  "OWApiError.is_id_deleted": {},
   "OWApiError.is_idempotency_conflict": {},
   "OWApiError.is_known_of_not_writable": {},
   "OWApiError.is_not_author": {},
