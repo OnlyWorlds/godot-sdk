@@ -25,6 +25,7 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Changed
 
+- The list of OnlyWorlds tools at `defd462`, as the TypeScript and Python SDKs carry it. No row a game reads differs.
 - The schema pin is serial 171. The shared record fixture gains a case, a marked Event that names no Character and so is
   on nobody's list, which this package already answered.
 - The README called a read key (`ow_r_`) the one to ship in a game. One the world's owner made also reads the elements
