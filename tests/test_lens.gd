@@ -123,13 +123,13 @@ func test_the_room_pairs_are_the_room_profiles(t) -> void:
 		words.append(OWUnicode.profile_fold(p["type"]) + "/" + OWUnicode.profile_fold(p["supertype"]))
 	t.eq(words, OWLens.ROOM_PAIRS, "the room fixture's pairs")
 	t.eq(room["mark"]["field"], OWLens.ROOM_MARK, "the room fixture's mark")
-	t.eq(room["cases"].size(), 49, "49 room cases")
+	t.eq(room["cases"].size(), 52, "52 room cases")
 	# The talk list is read whole (serial 135): a case added later must not pass unseen.
 	var names := {}
 	for c in room["talk_cases"]:
 		names[c["name"]] = true
-	t.eq(room["talk_cases"].size(), 13, "13 talk cases (serial 135)")
-	t.eq(names.size(), 13, "each talk case named once")
+	t.eq(room["talk_cases"].size(), 17, "17 talk cases (13 at serial 135, 17 at serial 173)")
+	t.eq(names.size(), 17, "each talk case named once")
 	t.eq(OWLens.TALK_FIELDS, [["objects", "object"], ["constructs", "construct"]], "the two talk fields")
 	t.done()
 
@@ -712,7 +712,7 @@ func test_hops_not_served_counts_a_room_element_or_aid_only_when_types_would_kee
 
 ## A mark (x_room_of, x_charter_of) counts by presence: any value but null; a string only when something is left after
 ## trimming Unicode's White_Space (25 code points, so a lone U+001F is a mark); a list or an object only when it holds
-## something (serial 126); the value is never compared.
+## something (serial 126), whatever it is.
 func test_a_mark_counts_by_presence(t) -> void:
 	var message := func(mark: Variant, has: bool = true) -> Dictionary:
 		var el := {"id": "m", "type": "narrative", "name": "Memo", "supertype": "Message"}
@@ -724,6 +724,11 @@ func test_a_mark_counts_by_presence(t) -> void:
 	for mark in ["", "  ", " 　\u0085 \t\n", null, [], {}]:
 		t.eq(OWLens._is_room_element(message.call(mark)), false, "x_room_of %s is no mark" % var_to_str(mark))
 	t.eq(OWLens._is_room_element(message.call(null, false)), false, "no x_room_of is no mark")
+	# A mark that is no String is not the word letter, so its message is a line like any other.
+	for mark in [7, false, ["letter"], {"letter": 1}]:
+		var line: Dictionary = message.call(mark)
+		line["objects"] = ["o"]
+		t.eq(OWLens.talks_of(line), [{"type": "object", "id": "o"}], "x_room_of %s is a line's mark" % var_to_str(mark))
 	var charter := func(mark: Variant) -> Dictionary:
 		return {"id": "k", "type": "law", "name": "Rules", "supertype": "Charter", "x_charter_of": mark}
 	for mark in ["w1", 7, 0, false, {"a": 1}, ["w1"], "\u001f", "﻿"]:

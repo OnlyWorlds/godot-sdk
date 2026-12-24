@@ -516,8 +516,10 @@ static func _is_room_element(el: Variant) -> bool:
 ## The talks on an element [param element] is in as a line (the room profile's "a talk on an Object or a Construct",
 ## serial 135): each [code]{type, id}[/code] its [code]objects[/code] ([code]object[/code]) and [code]constructs[/code]
 ## ([code]construct[/code]) name, read from the line alone. Empty when it is no line: a line is a room element of the
-## pair [code]narrative[/code] + [code]Message[/code] with the mark, so a Message without the mark, a board entry or a
-## report is in no talk.
+## pair [code]narrative[/code] + [code]Message[/code] whose mark is not the word [code]letter[/code], so a Message
+## without the mark, a message marked [code]letter[/code] (sent between members outside any room, serial 173), a board
+## entry or a report is in no talk. The word is compared as written: [code]Letter[/code], or the word with a space round
+## it, is a line's mark.
 ##
 ## A field that is not an Array names nothing, and in one an entry that is not a String, or is empty once trimmed of
 ## White_Space, names nothing. Every other entry is an id read as written, a space left on it included and never folded
@@ -528,6 +530,9 @@ static func _is_room_element(el: Variant) -> bool:
 ## talk's lines is its own. Pure: the body is never changed.
 static func talks_of(element: Variant) -> Array:
 	if not (_is_room_element(element) and OWMessage._matches(element, OWMessage.PAIR_TYPE, OWMessage.PAIR_SUPERTYPE)):
+		return []
+	# A mark may be any JSON value: "is String" first, since a number beside a String is a script error, not false.
+	if element[ROOM_MARK] is String and element[ROOM_MARK] == "letter":
 		return []
 	return _talk_elements_of(element)
 
@@ -557,7 +562,8 @@ static func _reading_aid_key(element: Variant) -> String:
 
 ## A mark counts by presence: any value but null, a string only when something is left after trimming Unicode's
 ## White_Space, an Array or a Dictionary only when it holds something (serial 126: one presence for the room, charter
-## and review marks, since a compact reader leaves an empty list or object out). The value is never compared.
+## and review marks, since a compact reader leaves an empty list or object out). This asks only whether there
+## is one, never which: [method talks_of] tells the room mark's word [code]letter[/code] from the rest.
 static func _has_mark(el: Dictionary, field: String) -> bool:
 	if not el.has(field) or el[field] == null:
 		return false

@@ -438,8 +438,9 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   (20). Parity with the TypeScript SDK 4.159.0 and the Python package 0.120.0. A talk on an Object or a Construct
   (serial 135): `OWLens.talks_of(element)` is each `{type, id}` a line in the room names in its `objects` (`object`)
   or `constructs` (`construct`), and `OWReport.talks_of(element)` the same of a report, the talks a reader shows it
-  with; ids read as written, an entry that is no String or only White_Space naming nothing. Every case of the room and
-  report fixtures' `talk_cases`.
+  with; ids read as written, an entry that is no String or only White_Space naming nothing. A message whose mark is the
+  word `letter`, sent outside any room, is no line and in no talk (serial 173). Every case of the room and report
+  fixtures' `talk_cases`.
 - **Views** (the distribution's `views.json`, version 3, serial 115: presentation, not the standard):
   `OWViews.view_of(element)` is how an element is shown by its kind, a `View` with the matching `row` (the table's
   own, read-only; null when the element draws as its type), its one `sentence`, the `banners` at its page's head and
