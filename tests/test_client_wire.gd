@@ -9,14 +9,14 @@ extends RefCounted
 ## it does not. The checks are the Unity SDK's OWWireContractTests, those that apply to these calls.
 ##
 ## The fixture is keel's published document as the Unity SDK's tools/refresh_wire.py reduces it, vendored byte for
-## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 08906d7, fetched
-## 2026-12-23T10:04+00:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
-## b8571650b1a278c0eff7ff771f3303e71e6f92622d9dd2d4454aedc1d95dbb03, checked below. A trailing slash is ignored when
+## byte from unity-sdk (Packages/com.onlyworlds.sdk/Tests/Editor/Fixtures/wire/keel-wire.json at 0be7b6e, fetched
+## 2026-12-24T08:06+00:00 from https://www.onlyworlds.com/api/v2/openapi.json): tests/data/keel-wire.json, sha256
+## 5b133561d71c5d14ce5cb39d97d9b9643b3e239e7b950d297e14a2b0e06f860c, checked below. A trailing slash is ignored when
 ## matching (keel serves both spellings). Answer keys go one level down there: data[].name, world.id.
 
 const Fake := preload("res://tests/fake_transport.gd")
 const WIRE := "res://tests/data/keel-wire.json"
-const WIRE_SHA256 := "b8571650b1a278c0eff7ff771f3303e71e6f92622d9dd2d4454aedc1d95dbb03"
+const WIRE_SHA256 := "5b133561d71c5d14ce5cb39d97d9b9643b3e239e7b950d297e14a2b0e06f860c"
 const BASE := "https://example.test/api/v2"
 
 ## Never a declared parameter in OpenAPI: a body's media type.
@@ -274,8 +274,8 @@ func test_the_fixture_is_the_vendored_bytes(t) -> void:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(FileAccess.get_file_as_bytes(WIRE))
-	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 08906d7's copy, byte for byte")
-	t.eq(_doc()["fetched"], "2026-12-23T10:04+00:00", "")
+	t.eq(ctx.finish().hex_encode(), WIRE_SHA256, "tests/data/keel-wire.json is unity-sdk 0be7b6e's copy, byte for byte")
+	t.eq(_doc()["fetched"], "2026-12-24T08:06+00:00", "")
 	t.done()
 
 func test_every_call_hits_a_path_and_method_keel_serves(t) -> void:
