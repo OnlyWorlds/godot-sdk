@@ -123,7 +123,7 @@ func test_the_room_pairs_are_the_room_profiles(t) -> void:
 		words.append(OWUnicode.profile_fold(p["type"]) + "/" + OWUnicode.profile_fold(p["supertype"]))
 	t.eq(words, OWLens.ROOM_PAIRS, "the room fixture's pairs")
 	t.eq(room["mark"]["field"], OWLens.ROOM_MARK, "the room fixture's mark")
-	t.eq(room["cases"].size(), 48, "48 room cases")
+	t.eq(room["cases"].size(), 49, "49 room cases")
 	# The talk list is read whole (serial 135): a case added later must not pass unseen.
 	var names := {}
 	for c in room["talk_cases"]:
