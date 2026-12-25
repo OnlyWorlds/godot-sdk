@@ -207,6 +207,7 @@
   "OWCalendar.validate_config": {},
   "OWCalendar.weekday_for_step": {},
   "OWCalendar.world_calendars": {},
+  "OWCalendar.world_now": {},
   "OWCalendar.year_length": {},
   "OWCalendar.year_start_step": {},
   "OWCharacter": {},

@@ -1574,6 +1574,22 @@ static func speaking_calendar(world: Variant, elements: Array) -> Variant:
 			return c
 	return null
 
+## When it is in a world: its now, a whole number of steps, or null where the world does not say (the calendar profile's
+## "The world's now"). [param world] is the World's own keys: world.json in a folder says [code]time_current[/code], the
+## body GET /world returns says [code]time_range_current[/code], and either is taken, [code]time_current[/code] first.
+## A 0 says nothing, since it is what a world holds that nobody ever set, and neither does a key left out, null or
+## anything that is no whole number: the other key is read then. So a world whose years run through 0 has no now at that
+## one step, and a game that steps a world keeps its position somewhere besides [code]time_current[/code]. A date
+## somebody asks for (a lens's [code]as_of[/code]) is another matter: 0 is a date there.
+static func world_now(world: Variant) -> Variant:
+	if not (world is Dictionary):
+		return null
+	for key in ["time_current", "time_range_current"]:
+		var n: Variant = OWLens.whole(world.get(key))
+		if n != null and n != 0:
+			return n
+	return null
+
 # -- JavaScript's values ----------------------------------------------------------------------------------------------
 
 ## A key that is not there, apart from null (JavaScript's undefined), for [method validate_config]'s reading: a

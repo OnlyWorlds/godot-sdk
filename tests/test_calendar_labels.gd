@@ -10,8 +10,8 @@ extends RefCounted
 const PARITY := "res://tests/data/calendar_parity.json"
 const CALENDAR := "res://codegen/schema-dist/profiles/calendar.fixture.json"
 ## The profile fixture the vectors were made from: the vendored calendar.fixture.json, as pinned in
-## codegen/schema-dist/MANIFEST.json (dist.165's, 125 calendars). When the fixture moves, make the vectors again.
-const FIXTURE_SHA256 := "12da9a8f2df1fc4c02deeadfb8f3a30684c1086e6c8ba7efc5f5451dca6c2a57"
+## codegen/schema-dist/MANIFEST.json (dist.174's, 125 calendars). When the fixture moves, make the vectors again.
+const FIXTURE_SHA256 := "6a66b0db6b19234836c657a81e242b2eb27254a5c096e3381904d325bb55f825"
 
 ## The known differences (gaming decision 139): npm computes in doubles, so past ±(2^53 - 1) its number is rounded and
 ## Godot's is exact (the vectors' row 2), and past ±(2^63 - 1) Godot has no answer (an empty month list, a parse

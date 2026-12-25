@@ -1,6 +1,6 @@
 extends RefCounted
 ## OWCalendar on the calendar profile's conformance fixture (schema-dist profiles/calendar.fixture.json, the pinned copy
-## at dist.165, its sha256 checked against the manifest): every case replayed by name, a refused value refused and a
+## at dist.174, its sha256 checked against the manifest): every case replayed by name, a refused value refused and a
 ## calendar's every step read to the fixture's words and breakdown; then what the fixture leaves open, as the profile's
 ## text and the npm and Python packages answer it, and where Godot's one number type could change an answer.
 
@@ -82,6 +82,15 @@ func test_the_fixture_is_the_pinned_one(t) -> void:
 	t.eq(names.size(), 221, "every case's name is its own")
 	t.eq(doc["cases"].filter(func(c): return c.has("elements")).size(), 13, "13 cases with a world's elements")
 	t.eq(doc["cases"].filter(func(c): return c.has("world")).size(), 12, "12 cases with the World's keys (dist.147)")
+	t.done()
+
+## The fixture's world_now_cases (serial 174): when it is in a world, or null where the world does not say.
+func test_a_worlds_now_is_the_fixtures(t) -> void:
+	var cases: Array = _fixture()["world_now_cases"]
+	t.eq(cases.size(), 16, "16 cases of a world's now")
+	for c in cases:
+		t.eq(OWCalendar.world_now(c["world"]), _int(c["now"]), c["name"])
+	t.eq(OWCalendar.world_now(null), null, "no world says no now")
 	t.done()
 
 # -- what the fixture leaves open -------------------------------------------------------------------------------------

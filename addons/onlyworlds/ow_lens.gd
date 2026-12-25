@@ -141,7 +141,8 @@ class Reading:
 ## [param world] is a Dictionary: [code]elements[/code] (the bodies as the owner is served them), and optionally
 ## [code]hidden[/code] (ids the hidden mark keeps, beside each element's own [code]hidden[/code]),
 ## [code]members[/code] (the members list, which proves a message's sender) and the world's now ([code]now[/code], else
-## [code]time_current[/code] as a folder spells it, else [code]time_range_current[/code] as the API serves it).
+## [code]time_current[/code] as a folder spells it, else [code]time_range_current[/code] as the API serves it; a 0 says
+## no now, as [method OWCalendar.world_now] reads it).
 ## [param lens] is a lens body or the id of a lens the reader is served whole. [param reader] is a Dictionary:
 ## [code]rung[/code] (owner, co-builder, contributor, guest or public), [code]character[/code] (for the mail rule), a
 ## guest's [code]whole[/code] and [code]known_of[/code], a contributor's [code]whole[/code] (the hidden elements it
@@ -174,14 +175,11 @@ static func resolve(world: Variant, lens: Variant, reader: Variant, options: Var
 	var as_of: Variant = whole(as_of_v) if as_of_v != null else _world_now(world)
 	return _lens_reading(View.new(world, reader, as_of), lens, clock_v)[0]
 
-## The world's now: [code]now[/code], else [code]time_current[/code], else [code]time_range_current[/code], each read
-## only when it is a whole number; null when none is.
+## The world's now: [code]now[/code] when the caller gives one, else the World's own, as [method OWCalendar.world_now]
+## reads it; a 0 says nothing in any of them.
 static func _world_now(world: Dictionary) -> Variant:
-	for key in ["now", "time_current", "time_range_current"]:
-		var n: Variant = whole(world.get(key))
-		if n != null:
-			return n
-	return null
+	var given: Variant = OWCalendar.world_now({"time_current": world.get("now")})
+	return given if given != null else OWCalendar.world_now(world)
 
 static func _check_reader(reader: Variant, where: String) -> String:
 	if not (reader is Dictionary and RUNGS.has(reader.get("rung"))):

@@ -460,7 +460,8 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   control character, so the text is checked against JSON's grammar first) and refuses what the profile refuses;
   `breakdown_step` and `format_step` read a step as npm's `breakdownStep` and `formatStep` do (Euclidean floor, the
   leap rule with `except` and `offset`, eras with an open end skipping down eras, free and nested weeks, the template's
-  close-up on JavaScript's white space); `world_calendars` finds them by the field. Every case of the profile's fixture
+  close-up on JavaScript's white space); `world_calendars` finds them by the field, and `world_now` says when it is in
+  a world, or null where the world does not say (a 0 says nothing). Every case of the profile's fixture
   (77: 34 calendars, 209 steps, 43 refusals). A whole number is a safe integer (2^53 - 1), `1.0` is 1, a boolean is
   never a number; a month's days are found by arithmetic, never listed, and a label's close-up and trims are one
   pass, so a stored calendar never sets what one label costs (the TypeScript SDK 4.201.2's cost cases, all eight
