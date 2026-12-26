@@ -16,6 +16,16 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **`OWStrand.strand_of` reads a strand of three** ([the strand profile](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/strand.md), serial 175): a story or an Event, a Character and a Location,
+  each what a person chose. The World's `x_strand` is one when it has the member `character`, null included. Its slots
+  ask for no link, so a chosen Character stands there whoever the story's `protagonist` is, and a world may begin with any
+  one of them. `ties` on the answer says how they belong together, one `{from, field, to}` for each link from one to
+  another, and `OWStrand.MEMBERS_OF_THREE` names the mark's members. A front door's strand (`OWCharter.served`) carries its
+  ties as served.
+- A mark without `character` is read exactly as before: its `ties` is null and `to_dict()` writes no such key.
+
 ## [0.31.0] - 2026-12-26
 
 A minor release because it adds public API: `OWCalendar.world_now(world)`, which says when it is in a world. Upgrade if

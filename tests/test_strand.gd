@@ -1,6 +1,6 @@
 extends RefCounted
 ## OWStrand on the strand profile's conformance fixture (schema-dist profiles/strand.fixture.json, the pinned copy at
-## dist.134, its sha256 checked against the manifest): every case's six slots by name, and the mark held equal to the
+## dist.175, its sha256 checked against the manifest): every case's six slots by name, and the mark held equal to the
 ## fixture's. Beside it, what the fixture leaves open: the public rung on a closed and an open world, the mark shapes
 ## that are no mark (an empty-string member among them), a story alone, a non-list multi-link, a nameless slot, the
 ## slot's key order, a caller's mistake, and a reading that never moves the world.
@@ -42,11 +42,13 @@ func test_the_fixture_is_the_pinned_one(t) -> void:
 	t.eq(FileAccess.get_sha256(STRAND), manifest["profiles/strand.fixture.json"], "the fixture's bytes are the dist's")
 	var f := _fixture()
 	t.eq(f["profile"], "strand", "the profile")
-	t.eq(f["cases"].size(), 42, "42 cases")
-	t.eq(f["cases"].filter(func(c): return c["kind"] == "strand").size(), 42, "every case a strand case")
-	t.eq(f["worlds"].size(), 39, "39 worlds")
+	t.eq(f["cases"].size(), 87, "87 cases")
+	t.eq(f["cases"].filter(func(c): return c["kind"] == "strand").size(), 87, "every case a strand case")
+	t.eq(f["worlds"].size(), 82, "82 worlds")
 	t.eq(f["mark"]["field"], OWStrand.MARK, "the mark's field")
 	t.eq(f["mark"]["members"], OWStrand.MEMBERS, "the mark's members, in order")
+	t.eq(f["mark_of_three"]["members"], OWStrand.MEMBERS_OF_THREE, "a strand of three's members, in order")
+	t.eq(f["ties"], OWStrand.TIES.map(func(r): return {"from": r[0], "field": r[1], "to": r[2]}), "the table of ties, in order")
 	t.done()
 
 ## The public reader reads no strand of a world that is not open, and the owner's strand of one that is, as the

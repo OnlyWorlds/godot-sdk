@@ -412,11 +412,14 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   profile's fixture (22). `OWCharter.design_parts_of(world, reader)` (serial 135) is every Object or Construct that
   reader is served whole whose subtype, trimmed and folded, is `in design` or `locked`, each `{type, id, state}`, only
   in a world where `charter_of` finds a Charter for that reader; every case of the fixture's `design_cases`.
-- **The strand** (the strand profile, serial 98): `OWStrand.strand_of(world, reader)` is the world's one story in
-  miniature as that reader sees it, `{narrative, event, location, character, now, same}`: the story the World's
-  `x_strand` names, one of its events and that event's place, the story's protagonist and where the hero is now, and
-  whether then and now are one place. Only the story is required; an empty slot is null, never filled from another
-  slot; a story the reader only knows of fills its own slot alone. Every case of the profile's fixture.
+- **The strand** (the strand profile): `OWStrand.strand_of(world, reader)` is what the world is about, in miniature, as
+  that reader sees it: `{narrative, event, location, character, now, same}`, an empty slot null and never filled from
+  another. When the World's `x_strand` has the member `character`, null included, it is a strand of three: a story or an
+  Event, a Character and a Location, each the element it names, no link asked for, with `ties` beside the slots, a
+  `{from, field, to}` for each link from one to another. Any other mark is the older strand of five, which hangs off its
+  story: one of its events, that Event's Location and the story's protagonist; it has no `ties`. `now` is where the
+  Character is, and `same` whether that is the strand's Location. An element the reader only knows of fills its own slot
+  alone. Every case of the profile's fixture.
 - **Records** (the record profile, serials 102 and 103): `OWRecord.records_of(character_id, elements)` is a Character's
   record of game runs, read from the world: every Event marked `x_record` whose `characters` names them, newest
   first, each `{event, tool, played_at, version, seed, outcome, seat, stories}` with the Narratives that tell it

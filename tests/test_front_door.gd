@@ -71,6 +71,20 @@ func test_a_served_slot_is_read_as_served(t) -> void:
 	t.eq(aids.strand.now, {"id": "loc-1", "type": "location", "name": ""}, "the place, now")
 	t.done()
 
+func test_a_strand_of_three_is_read_with_its_ties(t) -> void:
+	# Serial 175: a strand of three is served with ties, read as served; an entry without its three strings is no tie.
+	var tie := {"from": "c-1", "field": "birthplace", "to": "loc-1"}
+	var three := {"narrative": null, "event": null, "location": {"id": "loc-1", "type": "location", "name": "L"},
+		"character": {"id": "c-1", "type": "character", "name": "C"}, "now": null, "same": null,
+		"ties": [tie, {"from": "c-1", "field": 7, "to": "loc-1"}, "x"]}
+	var aids := OWCharter.served(_me(three))
+	t.eq(aids.strand.ties, [tie], "the one that is a tie")
+	t.eq(aids.to_dict()["strand"]["ties"], [tie], "and written back")
+	var bare := OWCharter.served(_me(EMPTY.duplicate(true)))
+	t.eq(bare.strand.ties, null, "none served, none read")
+	t.eq(bare.to_dict()["strand"].has("ties"), false, "and none written")
+	t.done()
+
 func test_entries_served_without_a_type_read_their_fixed_type(t) -> void:
 	# A keel from before serial 133 serves {id, name}: each aid's type is fixed by its pair, each slot's by its slot.
 	var me := {"reading_aids": {"charter": {"id": "law-1", "name": "House rules", "rules": [], "skill": []},
