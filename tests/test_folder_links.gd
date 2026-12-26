@@ -1,6 +1,6 @@
 extends RefCounted
-## A world folder is read, packed, written and removed from through no link: a symbolic link, and on Windows a junction
-## or mount point. The path a caller gives may be one. Each test makes its links itself, in the run's own scratch
+## A world folder is read, packed, written and removed from through no link: a symbolic link, and on Windows a junction.
+## The path a caller gives may be one. Each test makes its links itself, in the run's own scratch
 ## folder, and takes each away by the link's own path before it ends. A link to a folder is a junction on Windows,
 ## which needs no rights; a link to a file needs them there, and a test of one skips where the system will not make it.
 

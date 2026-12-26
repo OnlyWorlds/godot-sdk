@@ -29,7 +29,7 @@ build. The entries below are in the detail a maintainer needs; the history befor
   `OWGraph.world_graph` took the default 0 for a date, and an Event of the year 1205 was left out as lying in the
   future. A reading that asks for 0 still gets 0.
 - **A world folder is read, packed, written and removed from through no link.** A symbolic link inside the folder, and on
-  Windows a junction or mount point, was followed wherever it led: files outside the world were read as its elements, a
+  Windows a junction, was followed wherever it led: files outside the world were read as its elements, a
   pack put them into the `.owworld` (whatever lay in a folder linked under `records/` or `media/` too), `write_folder`
   wrote over them, and `delete_element` could delete one. Now `OWWorld.read_folder` passes over a link and names it in
   `errors` (`elements/location: a link: not followed, so what it leads to was not read`), and a `world.json` that is a
@@ -38,7 +38,8 @@ build. The entries below are in the detail a maintainer needs; the history befor
   file. The TypeScript and Python packages' folder readers pass over a link too.
   **If you keep links in a world on purpose**, such as a type folder shared by two worlds, its elements are no longer
   read: put the files themselves in the folder. The path you pass may still be a link, or lie under one, and a world kept
-  in OneDrive is meant to read as before: its files carry a link's attribute on Windows and are told apart from links.
+  in OneDrive reads as before: its files can carry a link's attribute on Windows and are told apart from links. One case
+  is still followed: a folder that leads to a whole Windows volume with no drive letter.
 - **A world's download that holds a type this addon does not know is written as a folder.** `OWFolderExport.export_file`
   refused the whole file for a group whose key is not one of the 22 element types; now it leaves that group out whole and
   writes the rest, and no body of it is read as another type. It is never silent: the report's new `left_out` maps each

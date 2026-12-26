@@ -407,7 +407,7 @@ static func _parse_strict(bytes: PackedByteArray, out := {}) -> Variant:
 ## the server's own download keeps an owner's hidden elements and as a person backs up or moves their own world. False packs a
 ## share, a file to hand to someone else (folder spec section 4.8, ruled 2026-11-23): [method leave_out_for_share].
 ##
-## A link inside the folder (a symbolic link, and on Windows a junction or mount point) where a file or folder the
+## A link inside the folder (a symbolic link, and on Windows a junction) where a file or folder the
 ## archive carries would be refuses the pack, the message naming [code]link[/code] and its path; [param folder] itself may
 ## be one. The names are asked when they are listed: a link put in while the folder is being packed is not guarded against.
 static func pack(folder: String, archive_path: String, keep_api := false, include_private := false,

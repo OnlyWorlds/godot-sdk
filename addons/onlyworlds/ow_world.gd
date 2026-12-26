@@ -50,7 +50,7 @@ var _where: Dictionary = {}
 ## Each element's type, and so its class, is the one its body declares when that is one of the 22 slugs exactly, else
 ## its type folder's ([method declared_type]).
 ##
-## A link inside the folder (a symbolic link, and on Windows a junction or mount point) is not followed, whatever it
+## A link inside the folder (a symbolic link, and on Windows a junction) is not followed, whatever it
 ## leads to: one at [code]elements[/code], [code]spatial[/code], a type folder or an element file has a line in
 ## [member errors], its reason beginning [code]a link:[/code], and a world.json that is one is no world.json.
 ## [param path] itself may be a link or lie under one. The names are asked when they are listed: a link put in while
@@ -180,7 +180,7 @@ static func folder_fault(path: String) -> String:
 const _A_LINK := "a link: not followed, so what it leads to was not read"
 
 ## Which of [param names], each directly in the folder [param dir], are links, as a set: a symbolic link, and on Windows
-## a junction or mount point too, whether or not what it leads to is there. The reader, the pack, the writer and the
+## a junction too, whether or not what it leads to is there. The reader, the pack, the writer and the
 ## remove ask it of every name inside a world they would open, never of the path the caller gave, which may be a link or
 ## lie under one. In an exported game's pack nothing is a link.
 static func _links_in(dir: String, names: Array) -> Dictionary:
@@ -194,8 +194,10 @@ static func _links_in(dir: String, names: Array) -> Dictionary:
 	return out
 
 ## On Windows [method DirAccess.is_link] answers true for every name with the attribute a link carries, whatever its tag
-## (measured on an app alias, 4.7.2 and 4.8), and OneDrive's files carry it too, with a tag of their own. So a name with
-## the attribute is a link when it leads to another path than its own.
+## (measured on an app alias, 4.7.2 and 4.8), and OneDrive's files carry it too, with a tag of their own: Windows hides it
+## from Godot by default, and shows it when the process asks (measured on cloud placeholders, 4.7.2). So a name with the
+## attribute is a link when it leads to another path than its own. Not told apart: a folder that leads to a volume with no
+## drive letter, for which read_link has no path to answer and gives the folder's own.
 static func _leads_away(d: DirAccess, name: String) -> bool:
 	var here := _plain_path(d.read_link(".")).trim_suffix("/") + "/" + name
 	if not _is_one_path(d.read_link(here), here):
