@@ -8,7 +8,8 @@ extends RefCounted
 ## [method layout_of]: one Map's layout keys ([code]x_layout[/code] on the Map, [code]x_hand[/code] on its Pins),
 ## the fixture's [code]layout_cases[/code] its test; and its third, [method carry_of]: where a point on a child Map
 ## lies on its parent and on each Map above it ([code]x_parent_frame[/code]), the fixture's [code]frame_cases[/code]
-## its test. Beside them, the npm SDK's [method pins_known_to] (4.200.0): which of a map's Pins one reader knows.
+## its test; and its fourth, [method down_of], the same walk reversed: a point on a Map in the pixels of a Map below it,
+## the fixture's [code]down_cases[/code] its test. Beside them, the npm SDK's [method pins_known_to] (4.200.0): which of a map's Pins one reader knows.
 
 ## The reasons [member MapSpace.out] counts, in the order it lists them.
 const OUT_REASONS := ["no_point", "no_markers", "dangling", "no_map"]
@@ -238,7 +239,7 @@ const CARRY_STOPS := ["top", "dangling", "cycle", "no_frame", "no_carry"]
 ## What can be wrong with a Map's own [code]x_parent_frame[/code] (rule 13).
 const CARRY_LINTS := ["no_parent", "not_four_numbers", "not_a_box"]
 
-## What [method carry_of] answers: the frame reading's four parts, always all there. [member error] names a caller's
+## What [method carry_of] and [method down_of] answer: the frame reading's four parts, always all there. [member error] names a caller's
 ## mistake (nothing read), "" otherwise.
 class Carry:
 	## The Map's [code]x_parent_frame[/code] as written (a copy) when it is a parent frame, else null. The Map's own:
@@ -248,10 +249,11 @@ class Carry:
 	## [code]no_parent[/code], [code]not_four_numbers[/code] or [code]not_a_box[/code] when this Map's own key is one
 	## ([constant CARRY_LINTS]), else null.
 	var lint: Variant = null
-	## Each [code]{map, x, y}[/code]: first the point on this Map as given, then the point on each Map it is carried
-	## to, in order up the chain; [code]x[/code] and [code]y[/code] are 64-bit floats.
+	## Each [code]{map, x, y}[/code]: first the point as given, then the point on each Map it is carried to, in order up
+	## the chain ([method carry_of]) or down it ([method down_of]); [code]x[/code] and [code]y[/code] are 64-bit floats.
 	var points := []
-	## Why the last point is carried no further ([constant CARRY_STOPS]); null only when the row read is no Map.
+	## One of [constant CARRY_STOPS]. From [method carry_of], why the last point is carried no further, null only when the
+	## row read is no Map; from [method down_of], null when there is a way down, else why there is none.
 	var stop: Variant = null
 	var error := ""
 
@@ -287,61 +289,132 @@ class Carry:
 ## read as any Map. [method map_space] and [method layout_of] read no frame key.
 static func carry_of(map: Variant, point: Variant, maps: Variant) -> Carry:
 	var a := Carry.new()
-	if not map is Dictionary:
-		a.error = "carry_of: map is one Map element Dictionary; got %s" % var_to_str(map)
-		return a
-	if not (point is Array and point.size() == 2 and _finite(point[0]) and _finite(point[1])):
-		a.error = "carry_of: point is [x, y], two finite numbers; got %s" % var_to_str(point)
-		return a
-	if not maps is Array:
-		a.error = "carry_of: maps is an Array of Map elements; got %s" % var_to_str(maps)
+	a.error = _carry_mistake("carry_of", map, point, maps)
+	if a.error != "":
 		return a
 	var id: Variant = _map_id(map)
 	if id == null:
 		return a
+	var walk := _walk_up(map, id, maps)
+	var x := float(point[0])
+	var y := float(point[1])
+	a.points.append({"map": id, "x": x, "y": y})
+	for l in walk["levels"]:
+		var f: Array = l["frame"]
+		# Rule 14's order: the difference, then the product, then the quotient, then the sum.
+		x = f[0] + ((x * (f[2] - f[0])) / l["width"])
+		y = f[1] + ((y * (f[3] - f[1])) / l["height"])
+		a.points.append({"map": l["parent"], "x": x, "y": y})
+	a.parent_frame = walk["own"][2]
+	a.lint = walk["own"][1]
+	a.stop = walk["stop"]
+	return a
 
+## The reading down (the map space profile's rule 15; the npm SDK's [code]downOf[/code], ported): a point on a Map, said
+## in the pixels of a Map below it, the other way from [method carry_of]. For a tap on a region that lands in a town, or a
+## road drawn on the wide Map that a closer one shows. [param map] is the Map the point lands on, [param from] the id of
+## the Map it is given on, [param point] [code][x, y][/code] on that Map, and [param maps] the Maps the reader is served,
+## each row read as [method carry_of] reads one.
+##
+## [member Carry.parent_frame] and [member Carry.lint] are [param map]'s own. [member Carry.points] is the point on
+## [param from] as given, then the point on each Map down the chain, the last on [param map]; [member Carry.stop] is null
+## when there is a way down. The way is [method carry_of]'s walk up from [param map], followed until it reaches
+## [param from] and then reversed, one level at a time, as [code]((X - x0) * width) / (x1 - x0)[/code] and
+## [code]((Y - y0) * height) / (y1 - y0)[/code] in 64-bit floats, in that order. When the walk ends without reaching
+## [param from] there is no way down: the stop is the word it ended on and the point on [param from] stands alone, never
+## brought part of the way. When [param from] is [param map] the point stands alone too, with no stop. A [param from]
+## that is no non-empty String is no Map's id and is never reached. A [param map] that is no Map answers no points and no
+## stop. A point outside the parent frame is brought down as written, never clipped; [code]z[/code] is not brought down;
+## a point carried up and brought down again is not on every point the same to the last bit. Pure.
+static func down_of(map: Variant, from: Variant, point: Variant, maps: Variant) -> Carry:
+	var a := Carry.new()
+	a.error = _carry_mistake("down_of", map, point, maps)
+	if a.error != "":
+		return a
+	var id: Variant = _map_id(map)
+	if id == null:
+		return a
+	var walk := _walk_up(map, id, maps)
+	var x := float(point[0])
+	var y := float(point[1])
+	a.points.append({"map": from, "x": x, "y": y})
+	a.parent_frame = walk["own"][2]
+	a.lint = walk["own"][1]
+	var from_id: Variant = _id_of(from)
+	if from_id == null:
+		a.stop = walk["stop"]
+		return a
+	if from_id == id:
+		return a
+	# The level that carries a point onto from: the way down starts there.
+	var top := -1
+	for i in walk["levels"].size():
+		if walk["levels"][i]["parent"] == from_id:
+			top = i
+			break
+	if top < 0:
+		a.stop = walk["stop"]
+		return a
+	for i in range(top, -1, -1):
+		var l: Dictionary = walk["levels"][i]
+		var f: Array = l["frame"]
+		# Rule 15's order: the difference, then the product, then the quotient.
+		x = ((x - f[0]) * l["width"]) / (f[2] - f[0])
+		y = ((y - f[1]) * l["height"]) / (f[3] - f[1])
+		a.points.append({"map": l["id"], "x": x, "y": y})
+	return a
+
+## What [method carry_of] and [method down_of] both refuse, [param who] the one called; "" for no mistake.
+static func _carry_mistake(who: String, map: Variant, point: Variant, maps: Variant) -> String:
+	if not map is Dictionary:
+		return "%s: map is one Map element Dictionary; got %s" % [who, var_to_str(map)]
+	if not (point is Array and point.size() == 2 and _finite(point[0]) and _finite(point[1])):
+		return "%s: point is [x, y], two finite numbers; got %s" % [who, var_to_str(point)]
+	if not maps is Array:
+		return "%s: maps is an Array of Map elements; got %s" % [who, var_to_str(maps)]
+	return ""
+
+## Rule 14's walk up [code]parent_map[/code] from [param map]: [code]own[/code], its own frame, lint and key as
+## [method _frame_of] reads them; [code]levels[/code], each Map a point can be carried from, with its frame, its written
+## size and its parent's id; and [code]stop[/code], why the walk ends. It depends on no point.
+static func _walk_up(map: Dictionary, id: String, maps: Array) -> Dictionary:
 	var served := {}
 	for m in maps:
 		var mid: Variant = _map_id(m)
 		if mid != null:
 			served[mid] = m
-
 	var own := _frame_of(map)
-	var x := float(point[0])
-	var y := float(point[1])
-	a.points.append({"map": id, "x": x, "y": y})
+	var levels: Array[Dictionary] = []
 	var reached := {id: true}
 	var at: Dictionary = map
+	var here := id
 	var frame: Variant = own[0]
+	var stop := ""
 	while true:
 		var parent_id: Variant = _id_of(at.get("parent_map"))
 		if parent_id == null:
-			a.stop = "top"
+			stop = "top"
 			break
 		if not served.has(parent_id):
-			a.stop = "dangling"
+			stop = "dangling"
 			break
 		if reached.has(parent_id):
-			a.stop = "cycle"
+			stop = "cycle"
 			break
 		if frame == null:
-			a.stop = "no_frame"
+			stop = "no_frame"
 			break
 		var width: Variant = _carry_size(at.get("width"))
 		var height: Variant = _carry_size(at.get("height"))
 		if width == null or height == null:
-			a.stop = "no_carry"
+			stop = "no_carry"
 			break
-		# Rule 14's order: the difference, then the product, then the quotient, then the sum.
-		x = frame[0] + ((x * (frame[2] - frame[0])) / width)
-		y = frame[1] + ((y * (frame[3] - frame[1])) / height)
-		a.points.append({"map": parent_id, "x": x, "y": y})
+		levels.append({"id": here, "frame": frame, "width": width, "height": height, "parent": parent_id})
 		reached[parent_id] = true
 		at = served[parent_id]
+		here = parent_id
 		frame = _frame_of(at)[0]
-	a.parent_frame = own[2]
-	a.lint = own[1]
-	return a
+	return {"own": own, "levels": levels, "stop": stop}
 
 ## How the element a known Pin places reached the reader: whole.
 const HOW_WHOLE := "whole"

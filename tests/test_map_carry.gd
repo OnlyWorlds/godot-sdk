@@ -5,7 +5,8 @@ extends RefCounted
 ## point the case's. A number in parent_frame and in points compares as a 64-bit float, exactly and with no tolerance
 ## (0 and -0 are one number, as == has it); every other part as written, key order included. The npm SDK's
 ## test/carry-of.test.mjs (4.183.0), ported, and beside it what the fixture leaves open in Godot: ints and floats, a
-## bool that is no number, and a reading that never moves its input.
+## bool that is no number, and a reading that never moves its input. Its down_cases (rule 15) are read the same way
+## through OWMapSpace.down_of, from the case's from.
 ##
 ## Godot's JSON reads some 17-digit decimals as a neighbouring double, so every number of a case written with a
 ## fraction or an exponent, in its input and in its want, comes from tests/data/map-space-frames.bits.json
@@ -36,14 +37,16 @@ func get_cases() -> Array:
 	var out := []
 	for c in _fixture().get("frame_cases", []):
 		out.append(["carry_of:" + c["name"], _case.bind(c["name"])])
+	for c in _fixture().get("down_cases", []):
+		out.append(["down_of:" + c["name"], _down_case.bind(c["name"])])
 	return out
 
 ## The case by name, a copy whose every number written with a fraction is set from its bits; [param parsed_off]
 ## gathers the paths where Godot's parse gave another double.
-func _read_case(name: String, parsed_off: Array = []) -> Dictionary:
-	var found: Array = _fixture()["frame_cases"].filter(func(x): return x["name"] == name)
+func _read_case(name: String, parsed_off: Array = [], list := "frame_cases", floats := "cases") -> Dictionary:
+	var found: Array = _fixture()[list].filter(func(x): return x["name"] == name)
 	var c: Dictionary = found[0].duplicate(true)
-	for f in _floats()["cases"][name]:
+	for f in _floats()[floats][name]:
 		var path: Array = f[0]
 		var at: Variant = c
 		for s in range(path.size() - 1):
@@ -98,12 +101,41 @@ func _case(t, name: String) -> void:
 		_same(t, a.to_dict(), c["want"], "answer")
 	t.done()
 
+func _down_case(t, name: String) -> void:
+	var c := _read_case(name, [], "down_cases", "down")
+	var before := var_to_str(c)
+	var rows := _rows_read(c)
+	t.ok(not rows.is_empty(), name + ": a row to read")
+	for row in rows:
+		var a := OWMapSpace.down_of(row, c["from"], c["point"], c["elements"])
+		t.eq(a.error, "", "no caller's mistake")
+		_same(t, a.to_dict(), c["want"], "answer")
+	t.eq(var_to_str(c), before, "the case unchanged")
+	t.done()
+
+func test_the_fixture_holds_the_down_cases_each_named_once(t) -> void:
+	var cases: Array = _fixture().get("down_cases", [])
+	t.ok(not cases.is_empty(), "the pinned fixture holds down cases")
+	t.eq(cases.size(), int(_floats()["down_cases"]), "the bits file counts them")
+	t.eq(cases.map(func(c): return c["name"]), _floats()["down"].keys(), "the bits file holds each, once, in the fixture's order")
+	t.done()
+
+func test_down_of_names_its_callers_mistakes_and_a_from_that_is_no_text(t) -> void:
+	var m := {"type": "map", "id": "5", "width": 10, "height": 10}
+	t.ok(OWMapSpace.down_of(m, "5", [1, NAN], [m]).error.begins_with("down_of: point"), "a point that is not finite")
+	t.ok(OWMapSpace.down_of(null, "5", [1, 2], [m]).error.begins_with("down_of: map"), "a map that is no Dictionary")
+	t.ok(OWMapSpace.down_of(m, "5", [1, 2], null).error.begins_with("down_of: maps"), "maps that is no Array")
+	var a := OWMapSpace.down_of(m, 5, [1, 2], [m])
+	t.eq(a.to_dict(), {"parent_frame": null, "lint": null, "points": [{"map": 5, "x": 1.0, "y": 2.0}], "stop": "top"},
+		"a number is no Map's id, whatever it spells")
+	t.done()
+
 func test_the_fixture_holds_the_frame_readings_cases_each_named_once(t) -> void:
 	var cases: Array = _fixture().get("frame_cases", [])
 	t.ok(not cases.is_empty(), "the pinned fixture holds frame cases")
 	t.eq(FileAccess.get_sha256(MAP_SPACE), _floats()["fixture_sha256"], "the bits file is the pinned fixture's")
 	t.eq(cases.size(), int(_floats()["frame_cases"]), "the bits file counts the fixture's frame cases")
-	t.eq(get_cases().size(), cases.size(), "one test per frame case")
+	t.eq(get_cases().size(), cases.size() + _fixture()["down_cases"].size(), "one test per frame case and per down case")
 	var names := {}
 	for c in cases:
 		names[c["name"]] = true

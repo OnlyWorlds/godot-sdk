@@ -16,6 +16,14 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Added
+
+- **`OWMapSpace.down_of(map, from, point, maps)`: a point on a Map, in the pixels of a Map below it** (the map-space profile's [rule
+  15](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/map-space.md); parity with the TypeScript SDK
+  4.285.0's `downOf`). For a tap on a region that lands in a town, or a road drawn on the wide Map that a closer one shows:
+  the other way from `carry_of`, with the same four-part answer. Where there is no way down, `stop` says why and the point
+  is brought no part of the way. The shared fixture's 28 `down_cases` are replayed. `carry_of` answers as before.
+
 ## [0.32.0] - 2026-12-26
 
 A minor release because it adds public API (below): a world's strand may be three things a person chose, with the links that

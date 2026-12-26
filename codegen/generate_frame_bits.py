@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""The map-space fixture's frame cases' numbers as bits -> tests/data/map-space-frames.bits.json, for
+"""The map-space fixture's frame and down cases' numbers as bits -> tests/data/map-space-frames.bits.json, for
 tests/test_map_carry.gd (OWMapSpace.carry_of).
 
 The frame reading's answer is compared exactly, as 64-bit floats (profiles/map-space.md, rule 14), and Godot's JSON
 parser reads some 17-digit decimals as a neighbouring double, so a carried point cannot be checked against a want that
 passed through it, nor carried from an input that did. The bits file holds, for each case of the pinned dist's
-profiles/map-space.fixture.json `frame_cases`, every number Python's json reads as a float (a decimal point or an
+profiles/map-space.fixture.json `frame_cases` and (under `down`) `down_cases`, every number Python's json reads as a float (a decimal point or an
 exponent; Python reads a decimal exactly) anywhere in the case's `elements`, `point` and `want`, as a path into the
 case and 16 hex digits (big-endian). Numbers written as integers parse exactly and are left to the fixture. It names
 the fixture's sha256 and its count of frame cases.
@@ -48,21 +48,24 @@ def floats_in(value, path: list) -> list:
     return out
 
 
+def floats_by_name(cases: list) -> dict:
+    out = {}
+    for c in cases:
+        if c["name"] in out:
+            raise ValueError(f"two cases of one list are named {c['name']}")
+        out[c["name"]] = [f for key in ("elements", "point", "want") for f in floats_in(c[key], [key])]
+    return out
+
+
 def render() -> str:
     fixture_bytes = FIXTURE.read_bytes()
     fx = json.loads(fixture_bytes.decode("utf-8"))
-    cases = {}
-    for c in fx["frame_cases"]:
-        if c["name"] in cases:
-            raise ValueError(f"two frame cases are named {c['name']}")
-        floats = []
-        for key in ("elements", "point", "want"):
-            floats += floats_in(c[key], [key])
-        cases[c["name"]] = floats
     bits = {
         "fixture_sha256": hashlib.sha256(fixture_bytes).hexdigest(),
         "frame_cases": len(fx["frame_cases"]),
-        "cases": cases,
+        "cases": floats_by_name(fx["frame_cases"]),
+        "down_cases": len(fx["down_cases"]),
+        "down": floats_by_name(fx["down_cases"]),
     }
     return json.dumps(bits, indent=1, ensure_ascii=False) + "\n"
 

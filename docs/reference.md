@@ -397,7 +397,9 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   (rules 13 and 14) into `{parent_frame, lint, points, stop}`: the child's `x_parent_frame` (a box `[x0, y0, x1, y1]`
   in its parent's pixels) or its lint, and the point `[x, y]` carried up `parent_map` one level at a time, in 64-bit
   floats in the page's order, until the walk stops (`top`, `dangling`, `cycle`, `no_frame`, `no_carry`). Every frame
-  case of the fixture, each coordinate compared exactly. `OWMapSpace.pins_known_to(pins, served)` (a rule of the
+  case of the fixture, each coordinate compared exactly. `OWMapSpace.down_of(map, from, point, maps)` (rule 15) is the way
+  back: a point on the Map with the id `from`, said in the pixels of `map`, a Map below it, by the same walk reversed; `stop`
+  is null when there is a way down, else why there is none. Every down case of the fixture. `OWMapSpace.pins_known_to(pins, served)` (a rule of the
   TypeScript SDK and the Python package, not of the standard) says which of a map's Pins one reader knows, for a map
   drawn as one Character sees it: `{known, unknown, out}`, a Pin known when the element it places (its `element_type`
   and `element_id`, as written) is among `served`, the elements as that reader was served them, each known Pin

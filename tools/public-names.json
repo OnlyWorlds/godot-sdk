@@ -1033,6 +1033,7 @@
   "OWMapSpace.PinsKnownTo.to_dict": {},
   "OWMapSpace.PinsKnownTo.unknown": {},
   "OWMapSpace.carry_of": {},
+  "OWMapSpace.down_of": {},
   "OWMapSpace.layout_of": {},
   "OWMapSpace.map_space": {},
   "OWMapSpace.pins_known_to": {},
