@@ -273,9 +273,11 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   The file is one JSON text, so a refusal is the whole file's: not UTF-8 or not one value (`not_json`), nested past
   200 counted whole (`too_deep`: a body sits at level 4, so one nesting 197 levels of its own is read and 198 is not,
   where a folder's element file reads to 200), a number past a double anywhere (`number_out_of_range`), another
-  `format` (`not_an_export`), no `world.id` that is a String non-empty once trimmed (`no_world_id`). Inside the
+  `format` or no `elements` object (`not_an_export`), no `world.id` that is a String non-empty once trimmed (`no_world_id`). Inside the
   elements a skip is a line in `OWWorld.errors`, never a refusal: a group read only when its key is one of the 22
-  type slugs as written (as a folder's type folder is), an entry that is no object, a body whose `id` is no non-empty
+  type slugs as written (as a folder's type folder is; one that is not is left out whole, and `left_out` on the result
+  names it with how many bodies it held, as it does on `OWFolderExport.export_file`'s report, which writes the rest), an
+  entry that is no object, a body whose `id` is no non-empty
   String (the folder reader keeps such a file to carry back; a download has no file to carry, so it is skipped), and
   of two bodies with one id the first is served. The world block is kept whole and in the API's names: the world's
   now is `time_range_current`, so `OWWorldInfo.time_current` reads null on a download. `to_cache()` is frozen: the

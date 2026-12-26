@@ -93,6 +93,9 @@ class Report:
 	var world_name := ""
 	## Elements written per type slug, types with none left out.
 	var counts := {}
+	## Of [method export_file]: each group of the file left out because its key is no element type this addon knows, with
+	## how many bodies it held ([member OWWorldExport.Result.left_out]). Empty when nothing was, and on a refusal.
+	var left_out := {}
 
 	## Every element written.
 	func total() -> int:
@@ -273,11 +276,13 @@ static func export(client: OWClient, folder: String, options: Dictionary = {}) -
 ## [code]source[/code], [code]exported_as[/code] and [code]origin[/code] are written as the file gives them, and a file
 ## with none gives a folder with none; this addon adds no line of its own (section 4.2).
 ##
+## A group whose key is not one of the 22 type words is left out whole, named in [member Report.left_out] and in a
+## warning, and the rest is written: a file made after the standard gained a type holds one this addon does not know.
+##
 ## Refused, with nothing written: what [method OWWorldExport.read_file] refuses (its [member OWWorldExport.Result.message]
-## is the report's); and, since a folder is born whole or not at all, everything its [method OWWorldExport.Result.to_world]
-## would skip: an [code]elements[/code] that is not an object, a group that is not one of the 22 type words, a group
-## that is not a list, an entry that is not an object, a body with no id (a non-empty String). Then every refusal of
-## [method export]: one id under two types, an id that cannot be a file name, two names one once case is folded, an
+## is the report's), an [code]elements[/code] that is missing or no object among it; and everything else its
+## [method OWWorldExport.Result.to_world] would skip: a group that is not a list, an entry that is not an object, a body
+## with no id (a non-empty String). Then every refusal of [method export]: one id under two types, an id that cannot be a file name, two names one once case is folded, an
 ## occupied folder. Within a type a repeated id is one element, its last body at its last place (section 4), where
 ## [method OWWorldExport.Result.to_world] serves the first.
 ##
@@ -300,29 +305,31 @@ static func export_file(path: String, folder: String) -> Report:
 	var where := read.source
 	var whole := ", and a folder is written whole or not at all; nothing was written."
 	var by_type := {}
-	if doc.has("elements"):
-		var groups: Variant = doc["elements"]
-		if not (groups is Dictionary):
-			return _refuse(report, "%s#elements: not an object%s" % [where, whole])
-		for key: String in groups:
-			var at := "%s#elements/%s" % [where, key]
-			if not OWTypes.SCRIPTS.has(key):
-				return _refuse(report, "%s: %s is not one of the standard's element types (the 22 type words, in lower case)%s" % [at, key, whole])
-			var list: Variant = groups[key]
-			if not (list is Array):
-				return _refuse(report, "%s: not a list%s" % [at, whole])
-			for i in list.size():
-				var body: Variant = list[i]
-				if not (body is Dictionary):
-					return _refuse(report, "%s/%d: not an object%s" % [at, i, whole])
-				var id: Variant = body.get("id")
-				if not (id is String and id != ""):
-					return _refuse(report, "%s/%d: no id (a non-empty String)%s" % [at, i, whole])
-				var type := OWWorld.declared_type(body, key)
-				if not by_type.has(type):
-					by_type[type] = []
-				by_type[type].append(body)
-	return _write(report, doc["world"], by_type, root)
+	var groups: Dictionary = doc["elements"]
+	for key: String in groups:
+		if read.left_out.has(key):
+			continue
+		var at := "%s#elements/%s" % [where, key]
+		var list: Variant = groups[key]
+		if not (list is Array):
+			return _refuse(report, "%s: not a list%s" % [at, whole])
+		for i in list.size():
+			var body: Variant = list[i]
+			if not (body is Dictionary):
+				return _refuse(report, "%s/%d: not an object%s" % [at, i, whole])
+			var id: Variant = body.get("id")
+			if not (id is String and id != ""):
+				return _refuse(report, "%s/%d: no id (a non-empty String)%s" % [at, i, whole])
+			var type := OWWorld.declared_type(body, key)
+			if not by_type.has(type):
+				by_type[type] = []
+			by_type[type].append(body)
+	_write(report, doc["world"], by_type, root)
+	if report.ok and not read.left_out.is_empty():
+		report.left_out = read.left_out
+		push_warning("OnlyWorlds: %s holds groups this addon knows no element type for, left out of %s: %s"
+			% [where, root, ", ".join(read.left_out.keys())])
+	return report
 
 ## The write half of an export, whatever the world was read from: [param by_type] (type to bodies, each type's in the
 ## order read) settled, each id once, then built beside [param root] and moved into place. [param world] is the world

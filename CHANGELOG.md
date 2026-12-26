@@ -39,6 +39,15 @@ build. The entries below are in the detail a maintainer needs; the history befor
   **If you keep links in a world on purpose**, such as a type folder shared by two worlds, its elements are no longer
   read: put the files themselves in the folder. The path you pass may still be a link, or lie under one, and a world kept
   in OneDrive is meant to read as before: its files carry a link's attribute on Windows and are told apart from links.
+- **A world's download that holds a type this addon does not know is written as a folder.** `OWFolderExport.export_file`
+  refused the whole file for a group whose key is not one of the 22 element types; now it leaves that group out whole and
+  writes the rest, and no body of it is read as another type. It is never silent: the report's new `left_out` maps each
+  such key to how many bodies it held, and a warning names them. `OWWorldExport`'s result has the same `left_out`, which
+  covers `to_cache()` too; `to_world()` goes on naming each in `errors`. **If you relied on the refusal to catch a
+  misspelt type**, read `left_out`. The TypeScript and Python packages leave out the same groups.
+- **A download whose `elements` is missing or is no object is refused** (`not_an_export`), by `OWWorldExport.read` and by
+  `export_file`, with nothing written. It read as a world with no elements, and `export_file` wrote an empty folder for a
+  file that had none. An empty world's download says `{}` and reads as before.
 
 ### Changed
 

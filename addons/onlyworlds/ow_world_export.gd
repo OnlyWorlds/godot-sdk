@@ -18,8 +18,9 @@ extends RefCounted
 ## folder or an [code].owworld[/code], and the folder reader's rules hold: a body's own [code]type[/code], when it is one
 ## of the 22 slugs exactly, beats the group it sits in; unknown keys are ignored; each body is kept whole, in its key
 ## order. Inside the elements, what cannot be read is skipped with a line in [member OWWorld.errors] and the rest is
-## read: a group that is not one of the 22 slugs as written, a group that is not a list, an entry that is not an object,
-## a body with no id (a non-empty String), and of two bodies with one id the second (the first is served).
+## read: a group that is not one of the 22 slugs as written ([member Result.left_out] names each too), a group that is
+## not a list, an entry that is not an object, a body with no id (a non-empty String), and of two bodies with one id the
+## second (the first is served).
 
 ## The recognition key: a file whose [code]format[/code] is anything else is refused.
 const FORMAT := "onlyworlds-world-export"
@@ -27,8 +28,9 @@ const FORMAT := "onlyworlds-world-export"
 ## The one list of refusal causes. [code]not_openable[/code]: no file. [code]not_json[/code]: not UTF-8, or not one JSON
 ## value. [code]too_deep[/code]: nested past [constant OWJson.MAX_DEPTH], the file counted whole.
 ## [code]number_out_of_range[/code]: a number past a double, anywhere in the file. [code]not_an_export[/code]: not a
-## JSON object, or its [code]format[/code] is not [constant FORMAT]. [code]no_world_id[/code]: no [code]world[/code]
-## object whose [code]id[/code] is a String, non-empty once trimmed.
+## JSON object, or its [code]format[/code] is not [constant FORMAT], or it has no [code]elements[/code] object (an empty
+## world's is [code]{}[/code]). [code]no_world_id[/code]: no [code]world[/code] object whose [code]id[/code] is a String,
+## non-empty once trimmed.
 const REASONS := ["not_openable", "not_json", "too_deep", "number_out_of_range", "not_an_export", "no_world_id"]
 
 ## What a read found. [member ok] true: the envelope's stamps, the world block, and [method to_world] and
@@ -54,6 +56,10 @@ class Result:
 	var world_id := ""
 	## The world block's [code]name[/code], [code]""[/code] when it has none.
 	var world_name := ""
+	## Each group of the file whose key is not one of the 22 type slugs as written, with how many bodies it holds (0 when
+	## it is no list), in the file's order. Such a group is left out whole and the rest is read: a file made after the
+	## standard gained a type holds one this addon does not know. No body of it is read as another type.
+	var left_out := {}
 
 	var _text := ""
 
@@ -117,6 +123,13 @@ static func read(bytes: PackedByteArray, source := "") -> Result:
 	var wid = world.get("id") if world is Dictionary else null
 	if not (wid is String) or OWUnicode.strip_ws(wid) == "":
 		return _refuse(r, "no_world_id", "has no world id (a non-empty String): a world without one cannot be keyed or compared")
+	var groups = doc.get("elements")
+	if not (groups is Dictionary):
+		return _refuse(r, "not_an_export", "is not an OnlyWorlds world export: " \
+			+ ("its elements are not an object" if doc.has("elements") else "it has no elements"))
+	for key: String in groups:
+		if not OWTypes.SCRIPTS.has(key):
+			r.left_out[key] = groups[key].size() if groups[key] is Array else 0
 	r.ok = true
 	r.format = format
 	r.schema_version = _string(doc.get("schema_version"))
@@ -144,9 +157,7 @@ static func _string(v: Variant) -> String:
 static func _world_of(doc: Dictionary, where: String) -> OWWorld:
 	var w := OWWorld.new()
 	w.info = OWWorldInfo.new(doc["world"])
-	var groups = doc.get("elements")
-	if not (groups is Dictionary):
-		return w                         # no elements key: an export of an empty world (section 8c: absence is zero)
+	var groups: Dictionary = doc["elements"]
 	for key: String in groups:
 		var at := "%s#elements/%s" % [where, key]
 		if not OWTypes.SCRIPTS.has(key):

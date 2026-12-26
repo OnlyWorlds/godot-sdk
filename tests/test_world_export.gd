@@ -191,12 +191,19 @@ func test_not_a_list_or_not_an_object_is_skipped_not_fatal(t) -> void:
 	t.done()
 
 func test_an_empty_world_has_no_elements_and_no_skips(t) -> void:
-	for text in [_envelope("{}"), "{\"format\":\"onlyworlds-world-export\",\"world\":{\"id\":\"w1\"}}"]:
-		var r := _read(text)
-		t.ok(r.ok, r.message)
-		t.eq(r.to_world().elements.size(), 0, "no elements")
-		t.eq(r.to_world().errors, PackedStringArray(), "no skips")
-		t.eq(r.to_cache().count(), 0, "an empty cache")
+	var r := _read(_envelope("{}"))
+	t.ok(r.ok, r.message)
+	t.eq(r.to_world().elements.size(), 0, "no elements")
+	t.eq(r.to_world().errors, PackedStringArray(), "no skips")
+	t.eq(r.left_out, {}, "nothing left out")
+	t.eq(r.to_cache().count(), 0, "an empty cache")
+	t.done()
+
+func test_the_groups_left_out_are_named_before_any_world_or_cache_is_made(t) -> void:
+	var r := _read(_envelope("{\"vessel\":[{\"id\":\"v1\",\"type\":\"object\"},{\"id\":\"v2\"}],\"Character\":{\"id\":\"c1\"},\"trait\":[{\"id\":\"t1\"}]}"))
+	t.eq(r.left_out, {"vessel": 2, "Character": 0}, "each group by its key, with how many it held; no list holds none")
+	t.eq(r.to_cache().count(), 1, "the cache holds the rest, and no body as another type")
+	t.eq(_fixture().left_out, {}, "none in the fixture")
 	t.done()
 
 func test_unknown_keys_are_ignored(t) -> void:
@@ -229,6 +236,9 @@ const REFUSALS := [
 	["a world that is a list", "{\"format\":\"onlyworlds-world-export\",\"world\":[]}", "no_world_id", "world id"],
 	["a blank world id", "{\"format\":\"onlyworlds-world-export\",\"world\":{\"id\":\" \\t\"}}", "no_world_id", "world id"],
 	["a number world id", "{\"format\":\"onlyworlds-world-export\",\"world\":{\"id\":7}}", "no_world_id", "world id"],
+	["no elements", "{\"format\":\"onlyworlds-world-export\",\"world\":{\"id\":\"w1\"}}", "not_an_export", "no elements"],
+	["elements that are a list", "{\"format\":\"onlyworlds-world-export\",\"world\":{\"id\":\"w1\"},\"elements\":[{\"id\":\"c1\"}]}", "not_an_export", "elements"],
+	["elements that are null", "{\"format\":\"onlyworlds-world-export\",\"world\":{\"id\":\"w1\"},\"elements\":null}", "not_an_export", "elements"],
 	["empty", "", "not_json", "not JSON"],
 	["not json", "not json", "not_json", "not JSON"],
 	["content after the value", "{\"format\":\"onlyworlds-world-export\",\"world\":{\"id\":\"w1\"}} x", "not_json", "not JSON"],

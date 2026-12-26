@@ -142,20 +142,18 @@ func test_an_element_with_no_id_is_refused(t) -> void:
 	_refused(t, report, "%s#elements/character/1: no id (a non-empty String), and a folder is written whole or not at all; nothing was written." % path, parent)
 	t.done()
 
-func test_an_element_of_a_type_outside_the_22_is_refused(t) -> void:
+func test_a_group_outside_the_22_is_left_out_whole_and_named(t) -> void:
+	# A type the standard gains is in the files of its day; an addon older than it writes the rest. No body of such a
+	# group is read as another type, whatever it declares.
 	var parent := _parent()
-	var path := _file(parent, "{\"character\":[{\"id\":\"c1\",\"name\":\"Ann\"}],\"widget\":[{\"id\":\"x1\",\"name\":\"Cog\"}]}")
+	var path := _file(parent, "{\"character\":[{\"id\":\"c1\",\"name\":\"Ann\"}],\"widget\":[{\"id\":\"x1\",\"type\":\"character\",\"name\":\"Cog\"},{\"name\":\"no id\"}],\"Location\":7}")
 	var report := OWFolderExport.export_file(path, parent + "/world")
-	_refused(t, report, "%s#elements/widget: widget is not one of the standard's element types (the 22 type words, in lower case), and a folder is written whole or not at all; nothing was written." % path, parent)
-	t.done()
-
-func test_a_group_outside_the_22_is_refused_even_when_its_body_declares_one_of_them(t) -> void:
-	# The reader skips such a group (OWWorldExport), so a folder born whole refuses it; the Unity SDK writes it.
-	var parent := _parent()
-	var path := _file(parent, "{\"widget\":[{\"id\":\"c1\",\"type\":\"character\",\"name\":\"Ann\"}]}")
-	var report := OWFolderExport.export_file(path, parent + "/world")
-	t.ok(not report.ok, "refused")
-	t.eq(_entries(parent), ["download.json"], "")
+	t.ok(report.ok, report.message)
+	t.eq(report.left_out, {"widget": 2, "Location": 0}, "each named, with how many it held")
+	t.eq(report.counts, {"character": 1}, "the rest is written")
+	t.eq(_entries(parent + "/world/elements"), ["character"], "no folder for one")
+	t.eq(_entries(parent + "/world/elements/character"), ["ann--c1.json"], "and no body among the Characters")
+	t.eq(OWFolderExport.export_file(FIXTURE, parent + "/fixture").left_out, {}, "none in the fixture")
 	t.done()
 
 func test_a_group_that_is_not_a_list_and_an_entry_that_is_not_an_object_are_refused(t) -> void:
@@ -168,11 +166,16 @@ func test_a_group_that_is_not_a_list_and_an_entry_that_is_not_an_object_are_refu
 		"%s#elements/character/1: not an object, and a folder is written whole or not at all; nothing was written." % path, parent)
 	t.done()
 
-func test_elements_that_is_not_an_object_is_refused(t) -> void:
+func test_elements_that_is_not_an_object_or_is_not_there_is_refused(t) -> void:
 	var parent := _parent()
 	var path := _file(parent, "[{\"id\":\"c1\",\"type\":\"character\"}]")
 	_refused(t, OWFolderExport.export_file(path, parent + "/world"),
-		"%s#elements: not an object, and a folder is written whole or not at all; nothing was written." % path, parent)
+		"%s is not an OnlyWorlds world export: its elements are not an object; nothing was written." % path, parent)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("{\"format\":\"onlyworlds-world-export\",\"world\":{\"id\":\"w1\",\"name\":\"W\"}}")
+	f.close()
+	_refused(t, OWFolderExport.export_file(path, parent + "/world"),
+		"%s is not an OnlyWorlds world export: it has no elements; nothing was written." % path, parent)
 	t.done()
 
 func test_one_id_under_two_types_is_refused(t) -> void:
