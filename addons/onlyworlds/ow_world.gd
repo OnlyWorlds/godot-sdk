@@ -49,11 +49,21 @@ var _where: Dictionary = {}
 ## empty, and the error printed names the cause, [code]name_case[/code], and both spellings ([method fixed_name_fault]).
 ## Each element's type, and so its class, is the one its body declares when that is one of the 22 slugs exactly, else
 ## its type folder's ([method declared_type]).
+##
+## A link inside the folder (a symbolic link, and on Windows a junction or mount point) is not followed, whatever it
+## leads to: one at [code]elements[/code], [code]spatial[/code], a type folder or an element file has a line in
+## [member errors], its reason beginning [code]a link:[/code], and a world.json that is one is no world.json.
+## [param path] itself may be a link or lie under one. The names are asked when they are listed: a link put in while
+## the folder is being read is not guarded against.
 static func read_folder(path: String) -> OWWorld:
 	path = path.replace("\\", "/").trim_suffix("/")
 	var why := folder_fault(path)
 	if why != "":
 		push_error("OnlyWorlds: the world folder %s is refused, %s" % [path, why])
+		return null
+	var links := _links_in(path, ["world.json"] + ELEMENT_FOLDERS)
+	if links.has("world.json"):
+		push_error("OnlyWorlds: no world.json in %s: the one there is a link, and a world folder is read through no link" % path)
 		return null
 	var wpath := path + "/world.json"
 	if not FileAccess.file_exists(wpath):
@@ -65,19 +75,33 @@ static func read_folder(path: String) -> OWWorld:
 	var json := JSON.new()
 	for top in ELEMENT_FOLDERS:
 		var base: String = path + "/" + top
+		if links.has(top):
+			w.errors.append("%s: %s" % [top, _A_LINK])
+			continue
 		if not DirAccess.dir_exists_absolute(base):
 			continue
-		var types := Array(DirAccess.get_directories_at(base))
+		var folders := DirAccess.get_directories_at(base)
+		# A link to a folder that is gone is listed among the files on Linux and macOS.
+		var types := Array(folders) + Array(DirAccess.get_files_at(base)).filter(func(n): return OWTypes.SCRIPTS.has(n))
 		types.sort()
+		var linked := _links_in(base, types)
 		for type in types:
 			if type.begins_with("."):
 				continue
-			var names := Array(DirAccess.get_files_at(base + "/" + type))
+			if linked.has(type):
+				w.errors.append("%s/%s: %s" % [top, type, _A_LINK])
+				continue
+			if not folders.has(type):
+				continue
+			var names := Array(DirAccess.get_files_at(base + "/" + type)).filter(
+				func(n): return not n.begins_with(".") and n.to_lower().ends_with(".json"))
 			names.sort()
+			var linked_files := _links_in(base + "/" + type, names)
 			for name in names:
-				if name.begins_with(".") or not name.to_lower().ends_with(".json"):
-					continue
 				var rel: String = top + "/" + type + "/" + name
+				if linked_files.has(name):
+					w.errors.append("%s: %s" % [rel, _A_LINK])
+					continue
 				# Godot on Windows cannot open some names another engine writes: skipped with the engine's reason,
 				# not as an empty file that is not JSON.
 				var cannot := engine_name_fault(rel) if OS.get_name() == "Windows" else ""
@@ -151,6 +175,65 @@ static func folder_fault(path: String) -> String:
 	var names := DirAccess.get_files_at(path)
 	names.append_array(DirAccess.get_directories_at(path))
 	return fixed_name_fault(names)
+
+## Why a link inside a world folder is in [member errors].
+const _A_LINK := "a link: not followed, so what it leads to was not read"
+
+## Which of [param names], each directly in the folder [param dir], are links, as a set: a symbolic link, and on Windows
+## a junction or mount point too, whether or not what it leads to is there. The reader, the pack, the writer and the
+## remove ask it of every name inside a world they would open, never of the path the caller gave, which may be a link or
+## lie under one. In an exported game's pack nothing is a link.
+static func _links_in(dir: String, names: Array) -> Dictionary:
+	var out := {}
+	var d := DirAccess.open(dir + "/")
+	if d == null:
+		return out
+	for name: String in names:
+		if d.is_link(name) and (OS.get_name() != "Windows" or _leads_away(d, name)):
+			out[name] = true
+	return out
+
+## On Windows [method DirAccess.is_link] answers true for every name with the attribute a link carries, whatever its tag
+## (measured on an app alias, 4.7.2 and 4.8), and OneDrive's files carry it too, with a tag of their own. So a name with
+## the attribute is a link when it leads to another path than its own.
+static func _leads_away(d: DirAccess, name: String) -> bool:
+	var here := _plain_path(d.read_link(".")).trim_suffix("/") + "/" + name
+	if not _is_one_path(d.read_link(here), here):
+		return true
+	# read_link answers a name it cannot open with the name's own path: an app alias, and a link whose target is gone.
+	if DirAccess.dir_exists_absolute(here):
+		return DirAccess.open(here) == null
+	return FileAccess.open(here, FileAccess.READ) == null and FileAccess.get_open_error() == ERR_FILE_NOT_FOUND
+
+## Compared case-blind, as the disk finds a name: read_link answers the spelling the disk holds.
+static func _is_one_path(a: String, b: String) -> bool:
+	return _plain_path(a).nocasecmp_to(_plain_path(b)) == 0
+
+## A path as [method DirAccess.read_link] answers it on Windows, in Godot's spelling: some come with the system's own
+## prefix and backslashes, and a network folder's with [code]UNC/[/code] for its two slashes.
+static func _plain_path(path: String) -> String:
+	path = path.replace("\\", "/").trim_prefix("//?/")
+	return "//" + path.substr(4) if path.begins_with("UNC/") else path
+
+## The first link writing [param rels] (paths inside the world) into the folder [param path] would go through, by its
+## path inside the world, or [code]""[/code]: a file's own name or a folder above it.
+static func _link_on_the_way(path: String, rels: Array) -> String:
+	var asked := {}   # each folder's path inside the world -> the names in it a write opens or makes
+	for rel: String in rels:
+		var dir := ""
+		for seg in rel.split("/"):
+			if not asked.has(dir):
+				asked[dir] = {}
+			asked[dir][seg] = true
+			dir = seg if dir == "" else dir + "/" + seg
+	var dirs := asked.keys()
+	dirs.sort()                                # a folder before what lies in it, so nothing is asked through a link
+	for dir: String in dirs:
+		var links := _links_in(path if dir == "" else path + "/" + dir, asked[dir].keys()).keys()
+		if not links.is_empty():
+			links.sort()
+			return links[0] if dir == "" else dir + "/" + links[0]
+	return ""
 
 ## The names Godot's own file access on Windows will not open, for reading or for writing (Godot 4.7,
 ## [code]FileAccessWindows::is_path_invalid[/code]): a file whose stem before its first dot, lowercased, is one of these.
@@ -357,7 +440,8 @@ func remove_element(id: String) -> bool:
 ## serves from is searched, so nothing else is ever removed: a type folder named by one of the 22 type words in lower
 ## case under [code]elements/[/code], one of map, pin, zone and marker under [code]spatial/[/code], and a file in it
 ## whose name ends in [code].json[/code] in lower case and does not start with a dot. The file name is not consulted
-## for identity. world.json, [code]media/[/code] and every other file stay.
+## for identity. world.json, [code]media/[/code] and every other file stay. No link inside the folder is followed, as
+## [method read_folder] follows none, so no file outside the world is looked at or removed.
 ## [br][br]
 ## [constant OK] when a file was removed; [constant ERR_DOES_NOT_EXIST] when no file holds the id (a second delete of
 ## the same element), or there is no folder; [constant ERR_INVALID_PARAMETER] for an empty [param path] or
@@ -375,15 +459,21 @@ static func delete_element(path: String, id: String) -> Error:
 		return ERR_INVALID_DATA
 	var held := PackedStringArray()
 	var json := JSON.new()
+	var links := _links_in(path, ELEMENT_FOLDERS)
 	for top in ELEMENT_FOLDERS:
 		var base: String = path + "/" + top
-		if not DirAccess.dir_exists_absolute(base):
+		if links.has(top) or not DirAccess.dir_exists_absolute(base):
 			continue
-		for type in DirAccess.get_directories_at(base):
-			if type.begins_with(".") or _name_refusal(top, type, "x.json") != "":
+		var types := Array(DirAccess.get_directories_at(base))
+		var linked := _links_in(base, types)
+		for type in types:
+			if type.begins_with(".") or linked.has(type) or _name_refusal(top, type, "x.json") != "":
 				continue
-			for name in DirAccess.get_files_at(base + "/" + type):
-				if name.begins_with(".") or not name.ends_with(".json"):
+			var names := Array(DirAccess.get_files_at(base + "/" + type)).filter(
+				func(n): return not n.begins_with(".") and n.ends_with(".json"))
+			var linked_files := _links_in(base + "/" + type, names)
+			for name in names:
+				if linked_files.has(name):
 					continue
 				var rel: String = top + "/" + type + "/" + name
 				if OS.get_name() == "Windows" and engine_name_fault(rel) != "":
@@ -634,9 +724,11 @@ func to_files(only_edited := false) -> Dictionary:
 ## holds in another spelling ([code]elements/character/[/code] beside [code]elements/Character/[/code]): on such a disk
 ## the two are one folder, and a type folder is read as written, so the file would be read by no one (the error printed
 ## names both folders, [method type_folder_fault]). And when any file's resolved path would not lie inside the folder,
-## whatever made its name (the error printed names it). On Windows, too, when Godot itself could not make one of the
-## files ([method engine_name_fault]: an element id such as [code]com0[/code] is allowed in a world, and the engine
-## keeps the name for a device), so a refusal never leaves a half-written folder.
+## whatever made its name (the error printed names it). And when a file to be written, or a folder above it inside
+## [param path], is a link (the error printed names the link): what it leads to is no part of the world. On Windows,
+## too, when Godot itself could not make one of the files ([method engine_name_fault]: an element id such as
+## [code]com0[/code] is allowed in a world, and the engine keeps the name for a device), so a refusal never leaves a
+## half-written folder.
 func write_folder(path: String, only_edited := false) -> Error:
 	if write_refusal(only_edited) != "":
 		return ERR_INVALID_DATA
@@ -646,6 +738,11 @@ func write_folder(path: String, only_edited := false) -> Error:
 		push_error("OnlyWorlds: nothing written to the world folder %s, %s" % [path, why])
 		return ERR_INVALID_DATA
 	var files := to_files(only_edited)
+	var link := _link_on_the_way(path, files.keys())
+	if link != "":
+		push_error("OnlyWorlds: nothing written to the world folder %s: '%s' is a link, and a world is written through no link"
+			% [path, link])
+		return ERR_INVALID_DATA
 	why = type_folder_fault(path, files.keys())
 	if why != "":
 		push_error("OnlyWorlds: nothing written to the world folder %s: %s" % [path, why])

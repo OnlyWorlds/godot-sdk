@@ -28,6 +28,17 @@ build. The entries below are in the detail a maintainer needs; the history befor
 - **A lens in a world whose now was never set no longer cuts what is dated after 0.** `OWLens.resolve` and
   `OWGraph.world_graph` took the default 0 for a date, and an Event of the year 1205 was left out as lying in the
   future. A reading that asks for 0 still gets 0.
+- **A world folder is read, packed, written and removed from through no link.** A symbolic link inside the folder, and on
+  Windows a junction or mount point, was followed wherever it led: files outside the world were read as its elements, a
+  pack put them into the `.owworld` (whatever lay in a folder linked under `records/` or `media/` too), `write_folder`
+  wrote over them, and `delete_element` could delete one. Now `OWWorld.read_folder` passes over a link and names it in
+  `errors` (`elements/location: a link: not followed, so what it leads to was not read`), and a `world.json` that is a
+  link counts as none; a pack (`OWWorldArchive.pack`, `pack_folder`) refuses with the reason `link` and the path;
+  `write_folder` answers `ERR_INVALID_DATA` before anything is written; `delete_element` looks in no linked folder or
+  file. The TypeScript and Python packages' folder readers pass over a link too.
+  **If you keep links in a world on purpose**, such as a type folder shared by two worlds, its elements are no longer
+  read: put the files themselves in the folder. The path you pass may still be a link, or lie under one, and a world kept
+  in OneDrive is meant to read as before: its files carry a link's attribute on Windows and are told apart from links.
 
 ### Changed
 

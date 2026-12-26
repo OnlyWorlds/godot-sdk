@@ -15,6 +15,11 @@ func _init() -> void:
 		quit(1)
 		return
 	var out := args[1].replace("\\", "/").trim_suffix("/")
+	var link := OWWorld._link_on_the_way(out, r.files.keys())
+	if link != "":
+		printerr("refused: %s in %s is a link, and a world is written through no link" % [link, out])
+		quit(1)
+		return
 	for rel: String in r.files:
 		DirAccess.make_dir_recursive_absolute((out + "/" + rel).get_base_dir())
 		var f := FileAccess.open(out + "/" + rel, FileAccess.WRITE)

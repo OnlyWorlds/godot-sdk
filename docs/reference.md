@@ -258,6 +258,14 @@ var done: OWClient.BulkResult = (await client.bulk([ana, bo], {"atomic": true}))
   never removes: `remove_element(id)` takes an element out of the world held, and `OWWorld.delete_element(path, id)`
   removes every file in a folder holding that id, in any type folder the reader serves from (the Unity SDK's
   `OWFolderWriter.DeleteElement`, with `spatial/`'s four type folders, which this reader serves too).
+- **Links inside a world folder** (a symbolic link, and on Windows a junction or mount point) are not followed: what
+  one leads to is no part of the world. `OWWorld.read_folder` passes over one at `elements`, `spatial`, a type folder
+  or an element file with a line in `errors` that begins `a link:` after the path, and refuses a folder whose
+  `world.json` is one; a pack refuses, naming `link` and the path, where a file or folder it carries would be one;
+  `write_folder` answers `ERR_INVALID_DATA`, nothing written, when a file it writes or a folder above it is one; and
+  `delete_element` looks in none. The path you give may itself be a link. A file OneDrive keeps, or any other whose
+  Windows attribute is a link's and whose tag is not, is a file. A link put in while a call runs is not guarded
+  against. Godot's own export does follow a link in your project: a world exported with a game holds what it led to.
 - **Reading an archive**: its own central-directory walk, zlib through a gzip frame for the CRC and
   size, a GDScript CRC-32 for stored entries, NFC and CaseFolding 15.1 tables for collisions.
 - **Reading a world export** (`OWWorldExport`, the server's API spec section 8c, the file onlyworlds.com's "Export world"

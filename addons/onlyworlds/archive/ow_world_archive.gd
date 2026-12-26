@@ -406,6 +406,10 @@ static func _parse_strict(bytes: PackedByteArray, out := {}) -> Variant:
 ## [param include_hidden] true (the default) packs a copy: every file under elements/ and spatial/ byte for byte, as
 ## the server's own download keeps an owner's hidden elements and as a person backs up or moves their own world. False packs a
 ## share, a file to hand to someone else (folder spec section 4.8, ruled 2026-11-23): [method leave_out_for_share].
+##
+## A link inside the folder (a symbolic link, and on Windows a junction or mount point) where a file or folder the
+## archive carries would be refuses the pack, the message naming [code]link[/code] and its path; [param folder] itself may
+## be one. The names are asked when they are listed: a link put in while the folder is being packed is not guarded against.
 static func pack(folder: String, archive_path: String, keep_api := false, include_private := false,
 		include_author_fields := false, include_hidden := true) -> Packed:
 	var abs_folder := ProjectSettings.globalize_path(folder).simplify_path().trim_suffix("/")
@@ -440,6 +444,12 @@ static func pack_folder(folder: String, keep_api := false, include_private := fa
 	if why != "":
 		out.message = "the world folder %s is refused, %s" % [folder, why]
 		return out
+	var records := folder + "/records"
+	var links := OWWorld._links_in(folder, [WORLD] + _PARTS + ["records"]).keys()
+	if links.is_empty() and OWWorld._links_in(records, ["RECORDS.json"]).size() > 0:   # read before the rest of records/
+		links = ["records/RECORDS.json"]
+	if not links.is_empty():
+		return _refuse_link(out, folder, links[0])
 	var world_path := folder + "/" + WORLD
 	if not FileAccess.file_exists(world_path):
 		out.message = "no world.json in %s" % folder
@@ -465,8 +475,9 @@ static func pack_folder(folder: String, keep_api := false, include_private := fa
 	var files := {WORLD: world_bytes}
 	for part in _PARTS:
 		if DirAccess.dir_exists_absolute(folder + "/" + part):
-			_collect(folder + "/" + part, part, files)
-	var records := folder + "/records"
+			var link := _collect(folder + "/" + part, part, files)
+			if link != "":
+				return _refuse_link(out, folder, link)
 	if DirAccess.dir_exists_absolute(records):
 		var left_out := {}
 		if not include_private:
@@ -474,13 +485,9 @@ static func pack_folder(folder: String, keep_api := false, include_private := fa
 			if err != "":
 				out.message = err
 				return out
-		var d := _open_dir(records)
-		for name in d.get_files():
-			if not _is_junk(name) and not _is_unity_meta(records, name):
-				files["records/" + name] = FileAccess.get_file_as_bytes(records + "/" + name)
-		for name in d.get_directories():
-			if not _is_junk(name) and not left_out.has(OWUnicode.fold(name)):
-				_collect_records(records + "/" + name, "records/" + name, files)
+		var link := _collect_records(records, "records", files, left_out)
+		if link != "":
+			return _refuse_link(out, folder, link)
 	var top := folder.replace("\\", "/").get_file()
 	if top == "":
 		top = "world"
@@ -849,32 +856,49 @@ static func _open_dir(path: String) -> DirAccess:
 		d.include_hidden = true    # a dot-file in records/ is a producer's; Linux and macOS hide it otherwise
 	return d
 
-## A content folder: every file but a dot-name (a tool's state), a .meta (Unity's) and the operating system's three
-## names (OW-4), recursively.
-static func _collect(dir: String, rel: String, into: Dictionary) -> void:
-	var d := _open_dir(dir)
-	if d == null:
-		return
-	for name in d.get_files():
-		if name.begins_with(".") or _is_junk(name) or name.to_lower().ends_with(".meta"):
-			continue
-		into[rel + "/" + name] = FileAccess.get_file_as_bytes(dir + "/" + name)
-	for name in d.get_directories():
-		if not name.begins_with(".") and not _is_junk(name):
-			_collect(dir + "/" + name, rel + "/" + name, into)
+static func _refuse_link(out: Packed, folder: String, rel: String) -> Packed:
+	out.message = ("the world folder %s is refused, link: '%s' is a link, and the archive holds files only, never what "
+		+ "a link leads to; nothing was written") % [folder, rel]
+	return out
 
-## records/ whole: a producer's files are its own, dot-files and its own .meta included; only Unity's .meta goes, and
-## the operating system's three names (OW-4), a folder so named with everything under it.
-static func _collect_records(dir: String, rel: String, into: Dictionary) -> void:
+## A content folder: every file but a dot-name (a tool's state), a .meta (Unity's) and the operating system's three
+## names (OW-4), recursively. The path of the first link met where a carried file or folder would be, else "".
+static func _collect(dir: String, rel: String, into: Dictionary) -> String:
 	var d := _open_dir(dir)
 	if d == null:
-		return
-	for name in d.get_files():
-		if not _is_junk(name) and not _is_unity_meta(dir, name):
+		return ""
+	var carried := func(n: String) -> bool: return not n.begins_with(".") and not _is_junk(n)
+	var names := Array(d.get_files()).filter(carried).filter(func(n): return not n.to_lower().ends_with(".meta"))
+	var folders := Array(d.get_directories()).filter(carried)
+	for name in OWWorld._links_in(dir, names + folders):
+		return rel + "/" + name
+	for name in names:
+		into[rel + "/" + name] = FileAccess.get_file_as_bytes(dir + "/" + name)
+	for name in folders:
+		var link := _collect(dir + "/" + name, rel + "/" + name, into)
+		if link != "":
+			return link
+	return ""
+
+## records/ whole: a producer's files are its own, dot-files and its own .meta included; only Unity's .meta goes, the
+## operating system's three names (OW-4), a folder so named with everything under it, and the producers of
+## [param left_out], records/' own folders by OW-18's fold. Answers a link as [method _collect] does.
+static func _collect_records(dir: String, rel: String, into: Dictionary, left_out := {}) -> String:
+	var d := _open_dir(dir)
+	if d == null:
+		return ""
+	var names := Array(d.get_files()).filter(func(n): return not _is_junk(n))
+	var folders := Array(d.get_directories()).filter(func(n): return not _is_junk(n) and not left_out.has(OWUnicode.fold(n)))
+	for name in OWWorld._links_in(dir, names + folders):
+		return rel + "/" + name
+	for name in names:
+		if not _is_unity_meta(dir, name):
 			into[rel + "/" + name] = FileAccess.get_file_as_bytes(dir + "/" + name)
-	for name in d.get_directories():
-		if not _is_junk(name):
-			_collect_records(dir + "/" + name, rel + "/" + name, into)
+	for name in folders:
+		var link := _collect_records(dir + "/" + name, rel + "/" + name, into)
+		if link != "":
+			return link
+	return ""
 
 static var _unity_meta_head: RegEx
 

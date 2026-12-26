@@ -35,6 +35,9 @@ static func remove_tree(path: String) -> void:
 	for f in d.get_files():
 		d.remove(f)
 	for sub in d.get_directories():
+		if d.is_link(sub):   # the link alone, never what it leads to
+			d.remove(sub)
+			continue
 		remove_tree(path + "/" + sub)
 	DirAccess.remove_absolute(path)
 
