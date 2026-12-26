@@ -26,6 +26,12 @@ build. The entries below are in the detail a maintainer needs; the history befor
   ties as served.
 - A mark without `character` is read exactly as before: its `ties` is null and `to_dict()` writes no such key.
 
+### Changed
+
+- The schema pin is serial 176. The shared strand fixture holds 87 cases where it held 42 (serial 175). The room fixture
+  holds two more cases on what a line hangs on, which has no reader here yet: a message whose `x_room_of` is no text, a
+  list with the word `letter` in it included, is a line like any other, as `OWLens.talks_of` already read it (serial 176).
+
 ## [0.31.0] - 2026-12-26
 
 A minor release because it adds public API: `OWCalendar.world_now(world)`, which says when it is in a world. Upgrade if
