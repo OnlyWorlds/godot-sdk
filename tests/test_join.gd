@@ -297,6 +297,20 @@ func test_an_ai_links_preview_reads_a_visits_days_and_a_staying_link_none(t) -> 
 			t.eq(typeof(r.value.visit_days), typeof(c[1]), "%s: its kind" % c[2])
 	t.done()
 
+func test_an_ai_links_preview_reads_the_name_its_maker_gave_it(t) -> void:
+	# keel's join preview since 2026-12-27: null when the maker gave none, and no such key on a person's or a player's link.
+	var named := PREVIEW.duplicate(true)
+	named["reader"] = "agent"
+	named["agent_name"] = "Scribe"
+	var unnamed := named.duplicate(true)
+	unnamed["agent_name"] = null
+	for c in [[named, "Scribe", "a name"], [unnamed, null, "none given: null"], [PREVIEW, null, "no key: null"]]:
+		var r := await _preview(_answering(200, c[0]))
+		t.ok(r.value is OWJoin.Preview, "%s: a preview (%s)" % [c[2], r.error])
+		if r.value is OWJoin.Preview:
+			t.eq(r.value.agent_name, c[1], c[2])
+	t.done()
+
 func test_a_person_links_preview_reads_the_note_as_written_line_break_kept(t) -> void:
 	# The TypeScript SDK's OwJoinPreview.note (4.188.0): a string or null. Kills: the note left unread, read under another
 	# key, or its line break lost.

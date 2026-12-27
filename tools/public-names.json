@@ -705,6 +705,7 @@
   "OWJoin.Pick.taken": {},
   "OWJoin.Preview": {},
   "OWJoin.Preview.KEYS": {},
+  "OWJoin.Preview.agent_name": {},
   "OWJoin.Preview.character_name": {},
   "OWJoin.Preview.characters": {},
   "OWJoin.Preview.expires_at": {},

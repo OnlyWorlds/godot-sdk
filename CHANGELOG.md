@@ -18,6 +18,8 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Added
 
+- **A join preview says what an AI is called** (`OWJoin.Preview.agent_name`): a link made for an AI can carry the name its maker gave it. Read it
+  before you redeem and send it as the agent's name; it is null when they gave none, and on every other link.
 - **`OWMapSpace.down_of(map, from, point, maps)`: a point on a Map, in the pixels of a Map below it** (the map-space profile's [rule
   15](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/map-space.md); parity with the TypeScript SDK
   4.285.0's `downOf`). For a tap on a region that lands in a town, or a road drawn on the wide Map that a closer one shows:
