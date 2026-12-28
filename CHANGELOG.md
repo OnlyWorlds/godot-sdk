@@ -26,6 +26,12 @@ build. The entries below are in the detail a maintainer needs; the history befor
   the other way from `carry_of`, with the same four-part answer. Where there is no way down, `stop` says why and the point
   is brought no part of the way. The shared fixture's 28 `down_cases` are replayed. `carry_of` answers as before.
 
+### Changed
+
+- The schema pin is serial 177. Its one new rule is for tools that show a book chapter by chapter (two Characters who turn
+  out to be one person, on the [reveal page](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)), which
+  this SDK has no reader for: nothing you call changes.
+
 ## [0.32.0] - 2026-12-26
 
 A minor release because it adds public API (below): a world's strand may be three things a person chose, with the links that
