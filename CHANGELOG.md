@@ -28,9 +28,10 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Changed
 
-- The schema pin is serial 177. Its one new rule is for tools that show a book chapter by chapter (two Characters who turn
-  out to be one person, on the [reveal page](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)), which
-  this SDK has no reader for: nothing you call changes.
+- The schema pin is serial 178. The two new rules since 176 are for tools that show a book chapter by chapter (two
+  Characters who turn out to be one person, and a name an element is given later, both on the [reveal
+  page](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/reveal.md)), which this SDK has no reader for: nothing
+  you call changes.
 
 ## [0.32.0] - 2026-12-26
 
