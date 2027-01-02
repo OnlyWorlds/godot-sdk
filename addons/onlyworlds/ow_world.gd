@@ -787,8 +787,12 @@ func write_folder(path: String, only_edited := false) -> Error:
 ## ([code].atlas/[/code]). Any other file the world was opened with, an [code].env[/code] beside it, is left out and named
 ## in [member OWWorldArchive.Packed.outside_left_out]; [method write_folder] still writes it. With [param include_hidden] false a share, a file to hand to someone else
 ## ([method OWWorldArchive.leave_out_for_share]): what it leaves out is named in [member OWWorldArchive.Packed.hidden_left_out]
-## and its three neighbours. It also goes without the records whose producer marked them private in records/RECORDS.json, and a manifest that cannot be read for it refuses the share.
-func pack(top: String, include_author_fields := false, include_hidden := true) -> OWWorldArchive.Packed:
+## and its three neighbours.
+## A copy and a share both go without the records whose producer marked them private in records/RECORDS.json, as
+## [method OWWorldArchive.pack] does, unless [param include_private]; the world held keeps them. Until asked for them, a
+## manifest that cannot be read refuses the pack, and so does one whose name is RECORDS.json in another case
+## ([code]records.json[/code]), the message naming [code]name_case[/code] and the file: nothing says which are private.
+func pack(top: String, include_author_fields := false, include_hidden := true, include_private := false) -> OWWorldArchive.Packed:
 	var why := write_refusal()
 	if why != "":
 		var refused := OWWorldArchive.Packed.new()
@@ -804,7 +808,7 @@ func pack(top: String, include_author_fields := false, include_hidden := true) -
 				(rel if top == "" else top + "/" + rel).c_escape(), fault]
 			return refused
 	why = OWWorldArchive._strip_api(files)
-	if why == "" and not include_hidden:
+	if why == "" and not include_private:
 		why = OWWorldArchive._leave_out_private(files)
 	if why != "":
 		var refused := OWWorldArchive.Packed.new()

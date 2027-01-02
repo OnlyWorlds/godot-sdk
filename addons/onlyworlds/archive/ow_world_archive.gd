@@ -17,7 +17,8 @@ const EXTENSION := "owworld"
 const DEFAULT_MAX_BYTES := 2147483648
 const DEFAULT_MAX_ENTRIES := 500000
 
-## The one list of refusal causes (section 4.7; name_case, a fixed name in another case, section 4.8).
+## The one list of refusal causes (section 4.7; name_case, a fixed name in another case, section 4.8, and for a writer
+## records/RECORDS.json in another case).
 const REASONS := ["unsafe_path", "too_big", "too_many", "not_a_world", "more_than_one", "not_openable",
 	"duplicate", "collision", "link", "method", "name", "marker", "name_case"]
 
@@ -28,6 +29,8 @@ const REASONS := ["unsafe_path", "too_big", "too_many", "not_a_world", "more_tha
 ## keeps what it had." [method _is_junk] asks it of every segment of a path.
 const _JUNK := {"__MACOSX": true, ".DS_Store": true, "Thumbs.db": true}
 const _PARTS := ["elements", "spatial", "media"]
+## The list in records/ that says which producers are private, read as written.
+const _RECORDS_LIST := "RECORDS.json"
 const _RESERVED := {"CON": true, "PRN": true, "AUX": true, "NUL": true,
 	"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true, "COM6": true, "COM7": true, "COM8": true, "COM9": true,
 	"LPT1": true, "LPT2": true, "LPT3": true, "LPT4": true, "LPT5": true, "LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true}
@@ -410,7 +413,9 @@ static func _parse_strict(bytes: PackedByteArray, out := {}) -> Variant:
 
 ## Pack a world folder into a portable [code].owworld[/code] at [param archive_path]. Writes only the archive.
 ## [param keep_api] keeps world.json's api block (a private copy, not a portable file, OW-10);
-## [param include_private] carries the producers records/RECORDS.json marks private (section 4.5 rule 11);
+## [param include_private] carries the producers records/RECORDS.json marks private (section 4.5 rule 11); without it, a
+## folder whose list has that name in another case ([code]records.json[/code]) is refused, the message naming
+## [code]name_case[/code] and the file, since under another name nothing says which records are private;
 ## [param include_author_fields] carries the author fields, for a byte copy of your own folder
 ## ([method strip_author_fields] says what goes without it).
 ## [param include_hidden] true (the default) packs a copy: every file under elements/ and spatial/ byte for byte, as
@@ -492,6 +497,11 @@ static func pack_folder(folder: String, keep_api := false, include_private := fa
 	if DirAccess.dir_exists_absolute(records):
 		var left_out := {}
 		if not include_private:
+			var misnamed := _records_name_fault(DirAccess.get_files_at(records))
+			if misnamed != "":
+				out.message = ("the world folder %s is refused, %s. Rename it, or pack with include_private to carry the "
+					+ "private records too; nothing was written") % [folder, misnamed]
+				return out
 			var err := _private_producers(records, left_out)
 			if err != "":
 				out.message = err
@@ -651,11 +661,16 @@ static func _strip_api(files: Dictionary) -> String:
 # Out of `files`, the records their producer marked private, as pack_folder leaves them out of a folder's. "", or why
 # which they are cannot be told.
 static func _leave_out_private(files: Dictionary) -> String:
-	if files.has("records/RECORDS.json"):
+	var misnamed := _records_name_fault_in(files)
+	if misnamed != "":
+		return ("the world's files are refused, %s. Rename it, or pack with include_private to carry the private records too"
+			% misnamed)
+	if files.has("records/" + _RECORDS_LIST):
 		var left_out := {}
-		var why := _private_in(files["records/RECORDS.json"], left_out)
+		var why := _private_in(files["records/" + _RECORDS_LIST], left_out)
 		if why != "":
-			return "records/RECORDS.json %s, so which records are private cannot be told; fix it" % why
+			return ("records/RECORDS.json %s, so which records are private cannot be told; fix it, or pack with "
+				+ "include_private") % why
 		for rel: String in files.keys():
 			var segs := rel.split("/")
 			if segs.size() > 2 and segs[0] == "records" and left_out.has(OWUnicode.fold(segs[1])):
@@ -1151,9 +1166,32 @@ static func _is_unity_meta(dir: String, name: String) -> bool:
 	f.close()
 	return _unity_meta_head.search(head.get_string_from_ascii()) != null
 
+# Why the records of a world handed on cannot be told private from open by their list's name, or "": `names`, the files
+# directly in records/ as written, hold no RECORDS.json but one that is it in another case by OW-18's fold. Every writer
+# that chooses what goes into a world file asks it, of a listing and never of the disk, which on Windows and macOS would
+# find the file under either name.
+static func _records_name_fault(names: PackedStringArray) -> String:
+	if names.has(_RECORDS_LIST):
+		return ""
+	var key := OWUnicode.fold(_RECORDS_LIST)
+	var others := Array(names).filter(func(n: String) -> bool: return OWUnicode.fold(n) == key)
+	if others.is_empty():
+		return ""
+	others.sort()
+	return "name_case: records/%s has to be called %s: under its own name nothing says which records are private" \
+		% [others[0], _RECORDS_LIST]
+
+# _records_name_fault for a world's files, by their paths inside it.
+static func _records_name_fault_in(files: Dictionary) -> String:
+	var names := PackedStringArray()
+	for rel: String in files:
+		if rel.begins_with("records/") and rel.count("/") == 1:
+			names.append(rel.get_file())
+	return _records_name_fault(names)
+
 ## The producers records/RECORDS.json marks "private": true, each by OW-18's fold. "" or why it cannot be told.
 static func _private_producers(records: String, into: Dictionary) -> String:
-	var path := records + "/RECORDS.json"
+	var path := records + "/" + _RECORDS_LIST
 	if not FileAccess.file_exists(path):
 		return ""
 	var why := _private_in(FileAccess.get_file_as_bytes(path), into)

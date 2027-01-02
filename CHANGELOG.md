@@ -16,6 +16,30 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+A world's private records, those its `records/RECORDS.json` marks `"private": true`, now stay out of every pack, a copy
+and a share alike, unless you ask for them. They went along in the two cases below. **If you keep private records and handed
+on a world file made by this addon, look at what is in it**: `OWWorldArchive.read_file(path).files` lists it.
+(`OWWorldArchive.pack_files` still writes exactly the files you hand it.)
+
+### Added
+
+- **`OWWorld.pack` takes `include_private`**, its last argument, false when not given: true carries the private records, as
+  the same argument of `OWWorldArchive.pack` does.
+
+### Fixed
+
+- **A copy made with `OWWorld.pack` no longer carries private records.** It did in every version since 0.1.0, for a world
+  opened from an `.owworld` or built from files (`OWWorld.from_files`), while `OWWorldArchive.pack` left them out of a
+  folder's. Now both leave them out, of a copy and of a share, as the standard asks of every world file. The world you
+  hold keeps them, and `write_folder` writes them as before. For your own whole copy, pass `include_private`. Without it,
+  a copy is now refused, as a share was, when `RECORDS.json` cannot be read: nothing then says which records are private.
+- **Private records stay home when their list is called `records.json`.** Under another spelling than `RECORDS.json`, such as
+  `records.json` or `Records.json`, it counted as no list, so the private records went into the world file without a
+  word: from `OWWorldArchive.pack` and `pack_folder` on a disk that keeps letter case (Linux, as a rule), since 0.1.0, and
+  from a share made by `OWWorld.pack` on any system. On Windows, and on a Mac as a rule, a folder packed with either of
+  those names left them out. Now each of these refuses such a world: the message says `name_case` and names the file, and
+  nothing is written. Rename it to `RECORDS.json`, or pass `include_private`. A world that holds such a file opens as before.
+
 ## [0.34.0] - 2027-01-02
 
 What goes along when you hand a world to somebody else now follows the standard's rules, and two ways a file could carry

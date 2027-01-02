@@ -211,20 +211,29 @@ func test_a_share_never_carries_the_api_block(t) -> void:
 	P.remove_tree(ProjectSettings.globalize_path(P.TMP + "/share-api"))
 	t.done()
 
-## The records a producer marked private stay out of a share of a world held in memory, as out of a folder's, and a
-## manifest that cannot say which refuses it.
-func test_a_share_of_a_world_leaves_private_records_out(t) -> void:
+## The records a producer marked private stay out of a world held in memory when it is packed, a copy and a share alike, as
+## out of a folder's, and a manifest that cannot say which refuses it; asked for, they go along whole.
+func test_a_pack_of_a_world_leaves_private_records_out(t) -> void:
 	var files := {"world.json": WORLD.to_utf8_buffer(), "records/Fold/a.json": "{}".to_utf8_buffer(),
 		"records/lab/b.json": "{}".to_utf8_buffer(),
 		"records/RECORDS.json": "[{\"producer\": \"fold\", \"private\": true}, {\"producer\": \"lab\"}]".to_utf8_buffer()}
-	var share := OWWorldArchive.read(OWWorld.from_files(files).pack("w", false, false).bytes)
-	t.eq(_sorted(share.files.keys()), ["records/RECORDS.json", "records/lab/b.json", "world.json"], "the private one stays home")
-	var copy := OWWorldArchive.read(OWWorld.from_files(files).pack("w").bytes)
-	t.eq(copy.files.size(), 4, "a copy carries it, as before")
+	# A copy carried it until the folder spec was read whole: section 4.5 rule 11 and section 4.8 say it of every world file.
+	for copy in [true, false]:
+		var side := "a copy" if copy else "a share"
+		var w := OWWorld.from_files(files)
+		var by_default := OWWorldArchive.read(w.pack("w", false, copy).bytes)
+		t.eq(_sorted(by_default.files.keys()), ["records/RECORDS.json", "records/lab/b.json", "world.json"],
+			side + ": the private one stays home")
+		t.eq(by_default.files["records/RECORDS.json"], files["records/RECORDS.json"], side + ": the manifest byte for byte")
+		t.eq(OWWorldArchive.read(w.pack("w", false, copy, true).bytes).files, files, side + ", asked: every file, byte for byte")
+		t.ok(w.other_files.has("records/Fold/a.json"), side + ": and the world held keeps it")
 	files["records/RECORDS.json"] = "{}".to_utf8_buffer()
-	var refused := OWWorld.from_files(files).pack("w", false, false)
-	t.ok(not refused.ok and refused.bytes.is_empty(), "a manifest that is no list: refused")
-	t.ok(refused.message.contains("RECORDS.json is not a JSON array") and refused.message.ends_with("nothing was written"),
-		"in words (%s)" % refused.message)
-	t.ok(OWWorld.from_files(files).pack("w").ok, "and no matter to a copy")
+	for copy in [true, false]:
+		var side := "a copy" if copy else "a share"
+		var refused := OWWorld.from_files(files).pack("w", false, copy)
+		t.ok(not refused.ok and refused.bytes.is_empty(), side + ": a manifest that is no list: refused")
+		t.ok(refused.message.contains("RECORDS.json is not a JSON array") and refused.message.ends_with("nothing was written"),
+			"%s: in words (%s)" % [side, refused.message])
+		# A copy can no longer pass it by: it leaves the private records out now, and this list cannot say which they are.
+		t.ok(OWWorld.from_files(files).pack("w", false, copy, true).ok, side + ": and no matter when they are asked for")
 	t.done()

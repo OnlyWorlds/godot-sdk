@@ -3,7 +3,8 @@ extends SceneTree
 ##   godot --headless --path <project> --script res://tools/pack.gd -- <folder | file.owworld> <out.owworld> [--keep-api] [--include-private]
 ##       [--include-author-fields]
 ## A folder goes through OWWorldArchive.pack (only the folder's parts, the author fields left out unless asked); an
-## .owworld is read, then its files are packed back as they are (OW-9). Prints the entry count; exits 1 on a refusal.
+## .owworld is read, then its files are packed back as they are (OW-9), its private records too; one whose records/RECORDS.json
+## has another case is refused unless --include-private. Prints the entry count; exits 1 on a refusal.
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -18,6 +19,11 @@ func _init() -> void:
 		var r := OWWorldArchive.read_file(src)
 		if not r.ok:
 			printerr("refused: %s (%s)" % [r.reason, r.message])
+			quit(1)
+			return
+		var misnamed := "" if args.has("--include-private") else OWWorldArchive._records_name_fault_in(r.files)
+		if misnamed != "":
+			printerr("not packed: %s. Rename it, or pack with --include-private to carry the private records too" % misnamed)
 			quit(1)
 			return
 		p = OWWorldArchive.pack_files(r.files, r.prefix.trim_suffix("/"))

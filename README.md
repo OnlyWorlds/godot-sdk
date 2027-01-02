@@ -167,7 +167,8 @@ that nothing in the share names, so a hidden Map's picture stays home with it. T
 picture you wanted in it: write its path (`media/gate.png`) into the element it belongs to. Either way a pack leaves out who wrote each one: the six
 author fields (`created_by`, `changed_by`, `changed_via`, `changed_client`, `doors`, `came_in`) are left out of every
 element file that is one JSON object, and `world.json` loses its own `came_in`, since a `.owworld` is a file handed on. Pass `include_author_fields` for a byte copy of
-your own folder. This repository carries a
+your own folder. Either way, too, the records that the world's `records/RECORDS.json` marks private stay out, unless you pass
+`include_private`. This repository carries a
 small example world, Hyperion, at `codegen/schema-dist/example/hyperion`; `demo/world_map.tscn`, the project's main
 scene, draws its Map with its Pin.
 

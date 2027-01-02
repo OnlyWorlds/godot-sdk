@@ -39,6 +39,9 @@ OWWorldArchive.pack("res://worlds/moppetopia", "user://moppetopia.owworld")
 # changed_client, doors, came_in); include_author_fields, its fifth argument, keeps them. For somebody else, a share:
 var share := OWWorldArchive.pack("res://worlds/moppetopia", "user://for-a-friend.owworld", false, false, false, false)
 print(share.hidden_left_out, share.unread_left_out, share.media_left_out)   # what stayed home, by path; not in the file
+# Records that records/RECORDS.json marks private stay out of both, unless include_private, the fourth argument (of
+# OWWorld.pack, the last). A list called records.json is refused (share.ok false, name_case in share.message): rename it,
+# or ask for the private ones too.
 
 var link := OWAddress.parse_link("ow://character/019a1f3c-2b4e-7d10-8c3a-6f2e9b0d4a71@302")   # link.reason on a refusal
 var url := OWAddress.element_address(OWAddress.HUMAN, world_id, "pin", pin.id).address
