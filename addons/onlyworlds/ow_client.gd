@@ -72,10 +72,11 @@ const _CREATE_FIELDS := ["hidden"]
 ## [code]public_page[/code]) and the owner's switches ([code]public_read[/code], [code]agent_narrator_rule[/code],
 ## [code]agent_writes_proposed[/code]), each set on the world's page on onlyworlds.com, never by this route;
 ## [code]origin[/code] (served, and written as [code]source[/code] and [code]producer[/code]); [code]counts[/code] (on a
-## world read only). Each would be a 422 or a 403. [code]owner_character[/code] is taken and stays in. The TypeScript
+## world read only). Each of these would be a 422 or a 403. And [code]came_in[/code], the two numbers a public read says of
+## how the world's elements came in, no setting of it. [code]owner_character[/code] is taken and stays in. The TypeScript
 ## SDK's [code]WORLD_READ_ONLY_FIELDS[/code], the Unity SDK's [code]OWPayload.WorldReadOnlyFields[/code].
 const WORLD_READ_ONLY_FIELDS := ["id", "slug", "public_page", "public_read", "agent_narrator_rule", "agent_writes_proposed",
-	"origin", "counts"]
+	"origin", "counts", "came_in"]
 ## The key kinds, as [method key_kind_of] reads them.
 const KEY_WRITE := "write"
 const KEY_READ := "read"

@@ -57,6 +57,8 @@ marked private, and `world.json`'s `api` block. `OWWorldArchive.read_file(path).
 
 ### Changed
 
+- `OWClient.patch_world` leaves `came_in` out of what it sends (`WORLD_READ_ONLY_FIELDS` holds it), so a world read as the
+  public can still be handed back whole. Parity with the TypeScript SDK 4.299.0.
 - **The tools list** at `635fa00` (the OnlyWorlds tools list): Subs, the convoy game, opens a whole world, so it is on a
   world's Open with menu too, where it took only a Character. Draw and Bring your world are rows of `OWTools.ALL`; neither
   opens a world by a link, so `OWOpeners.openers_for` offers neither.

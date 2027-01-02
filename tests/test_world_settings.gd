@@ -62,13 +62,15 @@ func test_a_get_world_body_sent_back_sends_no_origin_and_no_id_and_keeps_x_names
 		"time_range_min", "x_names"], "only what PATCH takes")
 	t.done()
 
-# npm world-reads.test.mjs:197 and v2-client.test.mjs:1519 (counts, from a keyless read).
-func test_the_counts_a_keyless_read_carries_is_never_sent_back(t) -> void:
+# npm world-reads.test.mjs:197 and v2-client.test.mjs:1519 (counts and, since 4.299.0, came_in, from a keyless read).
+func test_the_counts_and_came_in_a_keyless_read_carries_are_never_sent_back(t) -> void:
 	var fake = Fake.new()
 	var body := _world_body()
 	body["counts"] = {"total": 1, "types": {"character": 1}}
+	body["came_in"] = {"seat": 1, "before": 0}
 	await _make(fake).patch_world(body)
 	var sent = _sent(fake)
+	t.ok(sent is Dictionary and not sent.has("came_in"), "came_in left out: what a public read says of the world (%s)" % [sent])
 	t.ok(sent is Dictionary and not sent.has("counts"), "counts left out: PATCH answers it as an unknown key (%s)" % [sent])
 	t.done()
 
