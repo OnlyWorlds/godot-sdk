@@ -188,7 +188,7 @@ func test_the_baked_list_offers_tangle_on_a_world_and_a_character_only(t) -> voi
 	var member := {"audience": "member", "signed_in": true}
 	var ids := func(r) -> Array: return r.rows.map(func(x): return x["id"])
 	var world := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": WORLD}, member)
-	t.eq(ids.call(world), ["onlyworlds", "atlas", "lantern", "little-lens", "tangle", "mapper", "parlor"], "a world's menu")
+	t.eq(ids.call(world), ["onlyworlds", "atlas", "lantern", "little-lens", "tangle", "subs", "mapper", "parlor"], "a world's menu")
 	var hero := {"form": "human", "world": WORLD, "type": "character", "id": ELEMENT}
 	var character := OWOpeners.openers_for(OWTools.ALL, "element", hero, member)
 	t.eq(ids.call(character), ["onlyworlds", "atlas", "lantern", "little-lens", "tangle", "subs", "mapper", "parlor"], "a Character's menu")
@@ -204,21 +204,25 @@ func test_the_baked_list_offers_tangle_on_a_world_and_a_character_only(t) -> voi
 		t.ok(r.ok and not ids.call(r).has("tangle"), "not on a %s's menu" % type)
 	t.done()
 
-## Subs (the list at 0a7539c) opens a Character only (element_types ["character"], no world door, skipping room, hidden
-## and proposed): on a Character's menu, on no world's and on no other type's.
-func test_the_baked_list_offers_subs_on_a_character_only(t) -> void:
+## Subs (the list at 635fa00) opens a world or a Character (element_types ["character"], skipping room, hidden and
+## proposed): on a world's menu and a Character's, and on no other type's, its world door included.
+func test_the_baked_list_offers_subs_on_a_world_and_a_character_only(t) -> void:
 	var subs = OWTools.ALL.filter(func(x): return x["id"] == "subs")
 	t.eq(subs.size(), 1, "Subs is a row of the baked list")
 	if subs.size() == 1:
 		t.eq(subs[0]["rung"], "listed", "listed")
-		t.eq(subs[0]["open"]["world"], null, "no world door")
+		t.eq(subs[0]["open"]["world"], "https://subs.onlyworlds.com/#/open/{world}", "its world door")
 		t.eq(subs[0]["open"]["element_types"], ["character"], "it opens Characters")
 		t.eq(subs[0]["open"]["element_skips"], ["room", "hidden", "proposed"], "it skips three marks")
 		t.eq(subs[0]["open"]["needs"], "account", "it needs an account")
 	var member := {"audience": "member", "signed_in": true}
 	var ids := func(r) -> Array: return r.rows.map(func(x): return x["id"])
 	var world := OWOpeners.openers_for(OWTools.ALL, "world", {"form": "human", "world": WORLD}, member)
-	t.ok(world.ok and not ids.call(world).has("subs"), "not on a world's menu")
+	var door: Array = world.rows.filter(func(x): return x["id"] == "subs")
+	t.eq(door.size(), 1, "on a world's menu")
+	if door.size() == 1:
+		t.eq(door[0]["href"], "https://subs.onlyworlds.com/#/open/" + WORLD, "its world door, filled")
+		t.eq(door[0]["state"], null, "it opens now")
 	var hero := {"form": "human", "world": WORLD, "type": "character", "id": ELEMENT}
 	var character := OWOpeners.openers_for(OWTools.ALL, "element", hero, member)
 	var row: Array = character.rows.filter(func(x): return x["id"] == "subs")

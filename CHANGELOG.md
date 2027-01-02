@@ -18,6 +18,9 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ### Changed
 
+- **The tools list** at `635fa00` (the OnlyWorlds tools list): Subs, the convoy game, opens a whole world, so it is on a
+  world's Open with menu too, where it took only a Character. Draw and Bring your world are rows of `OWTools.ALL`; neither
+  opens a world by a link, so `OWOpeners.openers_for` offers neither.
 - The schema pin is serial 183 (the standard's 00.34.02). Seventeen fields say in plainer words what they are for, in the
   models' doc comments. No type or field moved.
 
