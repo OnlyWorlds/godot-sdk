@@ -208,6 +208,32 @@ func test_api_block_stripped_unless_kept(t) -> void:
 	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
 	t.done()
 
+## A world held in memory packs without the api block too, as a copy and as a share: read from a linked folder, its
+## world.json holds one. The world itself keeps it, and OWWorld.pack has no keep_api: OWWorldArchive.pack does.
+func test_a_worlds_pack_has_no_api_block(t) -> void:
+	var held := OWWorldArchive.read_file(P.FIXTURES + "/pass-OW-10-api.owworld").held_world_json
+	t.ok(held.get_string_from_utf8().contains("\"api\""), "the fixture's world.json holds one")
+	var root := _tmp("abbey")
+	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
+	_write_tree(root, {"world.json": held})
+	var folder := OWWorldArchive.read(OWWorldArchive.pack_folder(root).bytes).held_world_json
+	var w := OWWorld.read_folder(root)
+	for c in [["a copy", w.pack("abbey")], ["a copy with the author fields", w.pack("abbey", true)],
+			["a share", w.pack("abbey", false, false)]]:
+		t.ok(c[1].ok, "%s: packed (%s)" % [c[0], c[1].message])
+		t.eq(OWWorldArchive.read(c[1].bytes).held_world_json.get_string_from_utf8(), folder.get_string_from_utf8(),
+			"%s: world.json as pack_folder writes it, no api block" % c[0])
+	t.eq(w.to_files()["world.json"], held, "the world's own world.json is untouched")
+	# One that is not UTF-8 cannot be rewritten without changing it: refused, as pack_folder refuses it.
+	var latin := '{"id": "w1", "api": {}, "name": "caf'.to_utf8_buffer()
+	latin.append(0xE9)
+	latin.append_array('"}'.to_utf8_buffer())
+	var refused := OWWorld.from_files({"world.json": latin}).pack("w")
+	t.ok(not refused.ok and refused.bytes.is_empty() and refused.message.contains("api block cannot be stripped"),
+		"not UTF-8: refused in words (%s)" % refused.message)
+	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
+	t.done()
+
 func _pack_real(t, root: String, label: String) -> void:
 	var t0 := Time.get_ticks_msec()
 	var packed := OWWorldArchive.pack_folder(root)

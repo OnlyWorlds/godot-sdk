@@ -616,9 +616,9 @@ static func _may_be_shared(rel: String) -> bool:
 			return false
 	return true
 
-# Before a world held in memory becomes a share: world.json without its api block, and without the records their producer
-# marked private, as pack_folder leaves both out of a folder's. "", or why the share cannot be made.
-static func _ready_for_share(files: Dictionary) -> String:
+# world.json among `files` without its api block, as pack_folder leaves it out of a folder's (OW-10); untouched when it
+# has none. "", or why it cannot be.
+static func _strip_api(files: Dictionary) -> String:
 	var bytes: PackedByteArray = files.get(WORLD, PackedByteArray())
 	var world = OWJson.parse_bytes(bytes)
 	if world is Dictionary and world.has("api"):
@@ -627,6 +627,11 @@ static func _ready_for_share(files: Dictionary) -> String:
 				+ "over its bytes: save it as UTF-8 first")
 		world.erase("api")
 		files[WORLD] = OWJson.to_bytes(world)
+	return ""
+
+# Out of `files`, the records their producer marked private, as pack_folder leaves them out of a folder's. "", or why
+# which they are cannot be told.
+static func _leave_out_private(files: Dictionary) -> String:
 	if files.has("records/RECORDS.json"):
 		var left_out := {}
 		var why := _private_in(files["records/RECORDS.json"], left_out)

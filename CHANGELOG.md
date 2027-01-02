@@ -43,6 +43,10 @@ marked private, and `world.json`'s `api` block. `OWWorldArchive.read_file(path).
 - A share reads an element file by JSON's own grammar: one with a trailing comma, which Godot's parser forgives and other
   readers refuse, stays out and is named in `unread_left_out`.
 - A copy, which is what a pack makes unless you ask for a share, carries every file as before.
+- **`OWWorld.pack` leaves `world.json`'s `api` block out of a copy too.** The block links a world folder to onlyworlds.com,
+  and the standard says a world file has none; `OWWorldArchive.pack` already left it out. The world you hold keeps its
+  block. To keep it in a private copy, pack the folder with `OWWorldArchive.pack` and `keep_api`. As there, a `world.json`
+  that has the block and is not UTF-8 is refused.
 - **A pack leaves out `came_in` with the other author fields.** The owner of an open world can show its visitors by which
   way each element came in, and then an element read without a key carries `came_in`, and the world how many of each. That
   speaks of the world you read, not of the file you hand on. `OWWorldArchive.pack` and `OWWorld.pack` now leave it out of
