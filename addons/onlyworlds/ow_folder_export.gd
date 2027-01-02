@@ -59,8 +59,10 @@ extends RefCounted
 ## export keep a text as it is, so it changes no writer's bytes. 0.3.34 (serial 169) says a writer never emits a path with a
 ## segment that is exactly [code]__MACOSX[/code], [code].DS_Store[/code] or [code]Thumbs.db[/code], at any depth,
 ## [code]records/[/code] and [code]media/[/code] included; the writer and the export already left them out (0.28.4), so
-## it changes no writer's bytes. Held to the vendored folder check's by a test.
-const FORMAT_VERSION := "0.3.34"
+## it changes no writer's bytes. 0.3.35 (serial 181) says what a world file made for somebody else carries
+## ([method OWWorldArchive.leave_out_for_share]), a rule of that file's writer; nothing in a folder changes by it. Held to
+## the vendored folder check's by a test.
+const FORMAT_VERSION := "0.3.35"
 ## The name this addon's releases publish under ([code]onlyworlds-godot-X.Y.Z.zip[/code]): the [code]tool[/code] of
 ## the [code]producer[/code] line.
 const PRODUCER_TOOL := "onlyworlds-godot"
