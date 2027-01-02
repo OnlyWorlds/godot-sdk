@@ -59,6 +59,9 @@ marked private, and `world.json`'s `api` block. `OWWorldArchive.read_file(path).
 - An exported folder's `world.json` says `"format_version": "0.3.35"`, the folder format's version since serial 181. That
   version writes down what a share carries (above); nothing else in a folder changes, and a folder that says 0.3.34 reads
   as before.
+- If you show whom a message is from: the standard's [message page](https://github.com/OnlyWorlds/schema-dist/blob/main/profiles/message.md)
+  now has a sender that `OWMessage.sender_status` calls `unverifiable` read "from Mara (not confirmed)", and keeps "claims
+  to be from Mara" for a `mismatch`. The answers are as before.
 - The schema pin is serial 183 (the standard's 00.34.02). Seventeen fields say in plainer words what they are for, in the
   models' doc comments. No type or field moved.
 

@@ -1,6 +1,6 @@
 extends RefCounted
 ## OWMessage on the message profile's conformance fixture (schema-dist profiles/message.fixture.json, the pinned copy
-## at dist.151, its sha256 checked against the manifest): every case replayed by name through the reader its kind names,
+## at dist.183, its sha256 checked against the manifest): every case replayed by name through the reader its kind names,
 ## the fixture's pairs held equal to the reader's constants, and then what the fixture leaves open, as the profile's
 ## text and the npm and Python packages answer it.
 
@@ -41,6 +41,12 @@ func _case(t, c: Dictionary) -> void:   # bound arguments come after the call's
 			t.eq(s.status, c["status"], "status")
 			t.eq(s.claimed, c["claimed"], "claimed")
 			t.eq(s.written_by, c.get("written_by"), "written_by")
+		"hand":
+			# Whom a message is from, serial 180: the writer's row (its kind and name) and the words for the sender. This
+			# addon answers neither; what it does answer, the status, is held, and the case is skipped by name.
+			t.eq(OWMessage.sender_status(c["message"], _members(c)).status, c["status"], "status")
+			t.skip("the status is held; OWMessage answers neither the writer's row nor the sender's line")
+			return
 		"unread":
 			t.eq(_ids(OWMessage.unread_for(c["messages"], c["reader"], c["read_mark"], _members(c))), c["unread"], "unread_for")
 		"mark":
@@ -73,13 +79,13 @@ func test_the_fixture_is_the_pinned_one(t) -> void:
 	var counts := {}
 	for c in doc["cases"]:
 		counts[c["kind"]] = counts.get(c["kind"], 0) + 1
-	t.eq(doc["cases"].size(), 132, "132 cases (dist.172)")
-	t.eq(counts, {"pair": 15, "addressed": 14, "recipients": 3, "sent_by": 4, "sender": 15, "unread": 32, "mark": 19,
+	t.eq(doc["cases"].size(), 160, "160 cases (dist.183)")
+	t.eq(counts, {"pair": 15, "addressed": 14, "recipients": 3, "sent_by": 4, "sender": 16, "hand": 26, "unread": 32, "mark": 20,
 		"thread": 7, "unseen": 4, "everyone": 5, "edited": 5, "note": 9}, "by kind")
 	var names := {}
 	for c in doc["cases"]:
 		names[c["name"]] = true
-	t.eq(names.size(), 132, "every case's name is its own")
+	t.eq(names.size(), 160, "every case's name is its own")
 	t.done()
 
 func test_the_pairs_are_the_fixtures(t) -> void:

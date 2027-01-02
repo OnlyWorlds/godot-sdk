@@ -39,7 +39,9 @@ const UNSEEN := "unseen"
 
 ## [method sender_status]'s answer.
 class Sender:
-	## [constant VERIFIED], [constant MISMATCH], [constant UNVERIFIABLE] or [constant UNSEEN].
+	## [constant VERIFIED], [constant MISMATCH], [constant UNVERIFIABLE] or [constant UNSEEN]. Only the first is shown as
+	## proved: the message page has an unverifiable sender read "from Mara (not confirmed)", and keeps "claims to be from
+	## Mara" for a mismatch.
 	var status := ""
 	## The message's [code]narrator[/code], the Character it claims as its sender, or null (shown as from nobody, or
 	## from someone you cannot see when [member status] is [constant UNSEEN]).
