@@ -16,6 +16,16 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Fixed
+
+- **A pack leaves out `came_in` with the other author fields.** The owner of an open world can show its visitors by which
+  way each element came in, and then an element read without a key carries `came_in`, and the world how many of each. That
+  speaks of the world you read, not of the file you hand on. `OWWorldArchive.pack` and `OWWorld.pack` now leave it out of
+  every element file, and `world.json` loses its own and keeps every other key. Only a world read as the public has any.
+  With `include_author_fields` a pack carries them as before, and a folder export keeps them.
+  `OWWorldArchive.AUTHOR_FIELDS` is the standard's own list, six names now, and `OWTypes.is_own_field` says `came_in` is no
+  field of the world.
+
 ### Changed
 
 - **The tools list** at `635fa00` (the OnlyWorlds tools list): Subs, the convoy game, opens a whole world, so it is on a

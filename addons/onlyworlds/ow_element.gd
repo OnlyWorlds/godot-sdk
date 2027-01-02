@@ -15,9 +15,13 @@ const BASE_FIELDS := {
 }
 
 ## The keys the server adds to an element body it serves (server_fields.json's [code]server_fields[/code], in its
-## order): the type, the times and [code]change_seq[/code], and who made the element and its last write, through
-## which door. None of them is a field of the world.
+## order): the type, the times and [code]change_seq[/code], who made the element and its last write, through which
+## door, and by which way it came in. None of them is a field of the world.
 const SERVER_FIELDS := ["type", "created_at", "updated_at", "change_seq", "created_by", "changed_by", "changed_via", "changed_client", "doors", "came_in"]
+
+## Those of them of the kind [code]author[/code]: who wrote an element, with what, or by which way it came in. Internal:
+## [constant OWWorldArchive.AUTHOR_FIELDS] is the list a world file leaves out.
+const _AUTHOR_FIELDS := ["created_by", "changed_by", "changed_via", "changed_client", "doors", "came_in"]
 
 ## The marks the server sets on an element it serves (server_fields.json's [code]marks[/code]): a hidden element,
 ## a stub the reader knows of, the names served with ids left out. None is a field of the world, whatever its

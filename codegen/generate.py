@@ -177,7 +177,8 @@ WORLD_KEY = "world"
 
 
 def server_fields() -> dict[str, list[str]]:
-    """server_fields.json (serial 153 on), read as data: the names of its three lists, in the file's order. Refuses a
+    """server_fields.json (serial 153 on), read as data: the names of its three lists, in the file's order, and of the
+    first list's keys of kind "author". Refuses a
     version other than 1, a list that is empty or holds an entry with no name, a key named twice, and a prefix that is
     not lower case ending in `_`, so a file this emitter cannot read never becomes a partial list."""
     doc = json.loads((DIST / "server_fields.json").read_text(encoding="utf-8"))
@@ -203,7 +204,10 @@ def server_fields() -> dict[str, list[str]]:
         sys.exit("server_fields.json: extension_prefixes is not a list of lower-case prefixes ending in _")
     if len(set(server + marks)) != len(server + marks):
         sys.exit("server_fields.json names one key twice")
-    return {"server_fields": server, "marks": marks, "extension_prefixes": list(prefixes)}
+    author = [row["name"] for row in doc["server_fields"] if row.get("kind") == "author"]
+    if not author:
+        sys.exit("server_fields.json: no key of server_fields is of kind author")
+    return {"server_fields": server, "author": author, "marks": marks, "extension_prefixes": list(prefixes)}
 
 
 def gd_strings(names: list[str]) -> str:
@@ -219,9 +223,13 @@ def emit_base(schema: dict, head: str) -> str:
         "",
     ] + field_table(schema["base"], "BASE_FIELDS") + [
         "## The keys the server adds to an element body it serves (server_fields.json's [code]server_fields[/code], in its",
-        "## order): the type, the times and [code]change_seq[/code], and who made the element and its last write, through",
-        "## which door. None of them is a field of the world.",
+        "## order): the type, the times and [code]change_seq[/code], who made the element and its last write, through which",
+        "## door, and by which way it came in. None of them is a field of the world.",
         f"const SERVER_FIELDS := {gd_strings(sf['server_fields'])}",
+        "",
+        "## Those of them of the kind [code]author[/code]: who wrote an element, with what, or by which way it came in. Internal:",
+        "## [constant OWWorldArchive.AUTHOR_FIELDS] is the list a world file leaves out.",
+        f"const _AUTHOR_FIELDS := {gd_strings(sf['author'])}",
         "",
         "## The marks the server sets on an element it serves (server_fields.json's [code]marks[/code]): a hidden element,",
         "## a stub the reader knows of, the names served with ids left out. None is a field of the world, whatever its",

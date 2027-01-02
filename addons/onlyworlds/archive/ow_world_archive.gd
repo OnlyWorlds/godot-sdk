@@ -580,9 +580,13 @@ static func _is_hidden_mark(body: Dictionary) -> bool:
 
 # -- author fields ----------------------------------------------------------------------------------------------------
 
-## Which member and which tool wrote an element (a membership id, a door): nothing to someone the world is handed to,
-## so a pack leaves them out unless asked. The TypeScript SDK's AUTHOR_FIELDS, in its order.
-const AUTHOR_FIELDS := ["created_by", "changed_by", "changed_via", "changed_client", "doors"]
+## Which member and which tool wrote an element (a membership id, a door), and by which way it came into the world it was
+## read from: nothing to someone the world is handed to, so a pack leaves them out unless asked. The keys the standard's
+## server_fields.json gives the kind [code]author[/code], in its order.
+const AUTHOR_FIELDS := OWElement._AUTHOR_FIELDS
+# Of world.json a pack leaves out this one alone: how many elements came in by which way, which a server tells a visitor
+# of the world that was read, and which says nothing of the copy. Every other key of a world.json stays.
+const _WORLD_AUTHOR_FIELDS := ["came_in"]
 ## The deepest nesting the TypeScript SDK reads a file it did not write to (OUTSIDE_JSON_MAX_DEPTH): an object or an
 ## array at the top is 1.
 const OUTSIDE_JSON_MAX_DEPTH := 200
@@ -597,12 +601,18 @@ static var _point_zero_re: RegEx
 
 ## Leave the author fields out of [param files] (path inside the world -> bytes), in place: every file under
 ## elements/ or spatial/ that [method without_author_fields] rewrites. Returns their paths, in code point order.
+## world.json loses its own [code]came_in[/code] by the same rule (two numbers a visitor is served) and no other key; it is
+## never among the paths returned.
 ## What [method pack_folder] and [method OWWorld.pack] do unless asked to carry them; [method pack_files] never does.
 static func strip_author_fields(files: Dictionary) -> PackedStringArray:
 	var left := PackedStringArray()
 	var rels: Array = files.keys()
 	rels.sort()               # String order is code point order
 	var json := JSON.new()
+	if files.has(WORLD):
+		var world = _without_fields(files[WORLD], _WORLD_AUTHOR_FIELDS, json)
+		if world != null:
+			files[WORLD] = world
 	for rel: String in rels:
 		if not (rel.begins_with("elements/") or rel.begins_with("spatial/")):
 			continue
@@ -614,7 +624,7 @@ static func strip_author_fields(files: Dictionary) -> PackedStringArray:
 
 ## A file without its author fields, in the folder's own form ([method OWJson.to_bytes]: two-space indent, a trailing
 ## newline, the other keys in their order, no byte order mark), or [code]null[/code] when its bytes travel as they
-## are: it holds none of the five at its top level, or it is not one JSON object as the TypeScript SDK reads a file it
+## are: it holds none of [constant AUTHOR_FIELDS] at its top level, or it is not one JSON object as the TypeScript SDK reads a file it
 ## did not write (strict UTF-8, a byte order mark read past, one value by JSON's grammar and nothing after it but white
 ## space, at most [constant OUTSIDE_JSON_MAX_DEPTH] deep, every number one a double holds), or a rewrite would write
 ## a value other than JavaScript's. Only top-level keys go: an x_ value that holds one of the names stays.
@@ -623,16 +633,20 @@ static func strip_author_fields(files: Dictionary) -> PackedStringArray:
 ## text must hold the value [method OWJson.number] writes for what Godot's parser read. Godot reads every number as
 ## a double, and about one long decimal in ten as its neighbour (measured on 4.7.2); OWJson.number writes a few doubles
 ## with 17 digits where 16 read back; an integer past 2^53 is read rounded. A file holding any of these keeps its
-## bytes, the five included. So does one holding the escape of a lone surrogate ([code]"\ud800"[/code]).
+## bytes, its author fields included. So does one holding the escape of a lone surrogate ([code]"\ud800"[/code]).
 static func without_author_fields(bytes: PackedByteArray, json: JSON = null) -> Variant:
+	return _without_fields(bytes, AUTHOR_FIELDS, json)
+
+# without_author_fields, for the top-level keys given.
+static func _without_fields(bytes: PackedByteArray, fields: Array, json: JSON = null) -> Variant:
 	if bytes.size() >= 3 and bytes[0] == 0xEF and bytes[1] == 0xBB and bytes[2] == 0xBF:
 		bytes = bytes.slice(3)
-	# Cheap first: a file with none of the five names written plainly, and no escape that could spell one, keeps its
+	# Cheap first: a file with none of the names written plainly, and no escape that could spell one, keeps its
 	# bytes without a read.
 	var ascii := bytes.get_string_from_ascii()
 	if not ascii.contains("\\u"):
 		var named := false
-		for field: String in AUTHOR_FIELDS:
+		for field: String in fields:
 			if ascii.contains("\"" + field + "\""):
 				named = true
 				break
@@ -659,7 +673,7 @@ static func without_author_fields(bytes: PackedByteArray, json: JSON = null) -> 
 		return null
 	var doc: Dictionary = json.data
 	var present := false
-	for field: String in AUTHOR_FIELDS:
+	for field: String in fields:
 		if doc.has(field):
 			present = true
 			doc.erase(field)

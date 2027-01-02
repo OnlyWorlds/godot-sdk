@@ -1,19 +1,20 @@
 extends RefCounted
-## A pack leaves out the five author fields (created_by, changed_by, changed_via, changed_client, doors) of every file
-## under elements/ and spatial/ that is one JSON object, unless asked ([method OWWorldArchive.strip_author_fields]).
+## A pack leaves out the six author fields (created_by, changed_by, changed_via, changed_client, doors, came_in) of every
+## file under elements/ and spatial/ that is one JSON object, and world.json's own came_in, unless asked
+## ([method OWWorldArchive.strip_author_fields]).
 ## Held to the TypeScript SDK's and the Python package's shared fixture (tests/data/author-fields.fixture.json, the
 ## same bytes, held by its sha256): every case's entries byte for byte and its count, packed from a folder on disk
 ## and from a world read. Then the edges the fixture does not hold, each with the TypeScript SDK 4.203.1's verdict
 ## (measured on its build) unless the label says this addon keeps the file's bytes: a lone surrogate's escape, a
 ## number Godot's parser reads as another double. Ported from @onlyworlds/sdk
-## 4.203.1 (6794d27), test/world-file.test.mjs, "author fields"; the fixture at 4.203.2 (55aad63), whose case 8
-## holds an integer no double holds.
+## 4.203.1 (6794d27), test/world-file.test.mjs, "author fields"; the fixture at 4.300.1 (886d647), whose case 8
+## holds an integer no double holds and whose last three hold came_in.
 
 const P = preload("res://tests/paths.gd")
 
 const FIXTURE := "res://tests/data/author-fields.fixture.json"
-const FIXTURE_SHA256 := "33835ede8b407868da8fef2857699c53e763879ad4bef7909376c75b31c48645"
-const FIELDS := ["created_by", "changed_by", "changed_via", "changed_client", "doors"]
+const FIXTURE_SHA256 := "9d038a6b46656c10514fc51f1aad0392af7f2f2115c97ac4e7c5b03f2508ac75"
+const FIELDS := ["created_by", "changed_by", "changed_via", "changed_client", "doors", "came_in"]
 const WORLD := "{\n  \"id\": \"0192a000-aaaa-7bbb-8ccc-000000000001\",\n  \"name\": \"W\"\n}\n"
 const EDGE := "elements/object/edge.json"
 
@@ -69,9 +70,12 @@ func get_cases() -> Array:
 
 func test_the_fixture_is_the_shared_file(t) -> void:
 	t.eq(FileAccess.get_sha256(FIXTURE), FIXTURE_SHA256, "the fixture's bytes are the TypeScript SDK's and the Python package's")
-	t.eq(_fixture()["fields"], FIELDS, "the five, in order")
-	t.eq(OWWorldArchive.AUTHOR_FIELDS, FIELDS, "the addon's five")
-	t.eq(_fixture()["cases"].size(), 8, "8 cases")
+	t.eq(_fixture()["fields"], FIELDS, "the six, in order")
+	t.eq(OWWorldArchive.AUTHOR_FIELDS, FIELDS, "the addon's six")
+	var listed: Array = JSON.parse_string(FileAccess.get_file_as_string("res://codegen/schema-dist/server_fields.json"))["server_fields"]
+	t.eq(OWWorldArchive.AUTHOR_FIELDS, listed.filter(func(r): return r["kind"] == "author").map(func(r): return r["name"]),
+		"the keys the pinned dist gives the kind author, in its order")
+	t.eq(_fixture()["cases"].size(), 11, "11 cases")
 	t.done()
 
 func _case(t, c: Dictionary, i: int) -> void:   # bound arguments come after the call's
