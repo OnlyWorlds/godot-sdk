@@ -16,6 +16,11 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+### Changed
+
+- The schema pin is serial 183 (the standard's 00.34.02). Seventeen fields say in plainer words what they are for, in the
+  models' doc comments. No type or field moved.
+
 ## [0.33.0] - 2026-12-29
 
 A minor release because it adds public API (below): a point on a wide Map can be brought down to a closer one, and an

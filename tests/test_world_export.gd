@@ -38,7 +38,7 @@ func test_the_fixture_reads_whole(t) -> void:
 	t.eq(r.world_id, WORLD_ID, "the world's id")
 	t.eq(r.world_name, "Fixture World", "the world's name")
 	t.eq(r.format, "onlyworlds-world-export", "the format")
-	t.eq(r.schema_version, "00.34.01", "the standard's version the elements follow (dist.149's file)")
+	t.eq(r.schema_version, "00.34.02", "the standard's version the elements follow (the pinned dist's file)")
 	t.eq(r.exported_at, "2026-10-19T12:30:00+00:00", "when it was downloaded")
 
 	var w := r.to_world()
