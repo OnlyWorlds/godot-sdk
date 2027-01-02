@@ -35,8 +35,10 @@ var x := OWWorldExport.read_file("user://my-world.json")   # the download from a
 if x.ok:
     var w := x.to_world()                                    # as a folder reads; x.to_cache() a frozen cache
 OWWorldArchive.pack("res://worlds/moppetopia", "user://moppetopia.owworld")
-# A pack carries every element, hidden ones included (the addon has no share yet), without the author fields
-# (created_by, changed_by, changed_via, changed_client, doors, came_in); a last `true` (include_author_fields) keeps them.
+# A pack is a copy: every element, hidden ones included, without the author fields (created_by, changed_by, changed_via,
+# changed_client, doors, came_in); include_author_fields, its fifth argument, keeps them. For somebody else, a share:
+var share := OWWorldArchive.pack("res://worlds/moppetopia", "user://for-a-friend.owworld", false, false, false, false)
+print(share.hidden_left_out, share.unread_left_out, share.media_left_out)   # what stayed home, by path; not in the file
 
 var link := OWAddress.parse_link("ow://character/019a1f3c-2b4e-7d10-8c3a-6f2e9b0d4a71@302")   # link.reason on a refusal
 var url := OWAddress.element_address(OWAddress.HUMAN, world_id, "pin", pin.id).address

@@ -126,7 +126,8 @@ func test_private_records_left_out_unless_asked(t) -> void:
 	t.done()
 
 ## The share (folder spec section 4.8, OW-23): the copy side's world packed again as a share gives the share side's
-## files and names what the side's left_out names, the hidden apart from the unread; packed as a copy, the copy side's.
+## files and names what the side's left_out names, the hidden, the unread and the unnamed picture apart; packed as a
+## copy, the copy side's.
 func test_share_leaves_hidden_and_unread_out(t) -> void:
 	var doc := _doc()
 	var copy := OWWorldArchive.read_file(P.FIXTURES + "/pass-OW-23-copy-carries-unread.owworld")
@@ -145,6 +146,22 @@ func test_share_leaves_hidden_and_unread_out(t) -> void:
 	t.eq(OWWorldArchive.read(as_share.bytes).files, share.files, "the share side's files, byte for byte")
 	t.eq(as_share.hidden_left_out, PackedStringArray(left.get("hidden", [])), "the hidden left out, by path")
 	t.eq(as_share.unread_left_out, PackedStringArray(left.get("unread", [])), "the unread left out, apart from the hidden")
+	t.eq(as_share.media_left_out, PackedStringArray(left.get("media", [])), "the picture nothing names, apart from both")
+	# The set's seven ways to get it wrong, each a share that carries one file (the twin's: of two) this one leaves out.
+	var wrong := []
+	for f in doc["fixtures"]:
+		if (f["file"] as String).begins_with("fail-OW-23-"):
+			var extra := OWWorldArchive.read_file(P.FIXTURES + "/" + f["file"]).files
+			for rel: String in share.files:
+				t.ok(extra.get(rel) == share.files[rel], "%s: carries the share's %s" % [f["file"], rel])
+				extra.erase(rel)
+			t.eq(extra.size(), 1, "%s: and one file more" % f["file"])
+			wrong.append_array(extra.keys())
+	wrong.sort()
+	var named := Array(as_share.hidden_left_out) + Array(as_share.unread_left_out) + Array(as_share.media_left_out)
+	named.erase("elements/character/pair-b--0000ab08.json")   # the hidden one of the two: no file of the set carries it alone
+	named.sort()
+	t.eq(wrong, named, "each of them one this share leaves out and names")
 	var as_copy := OWWorldArchive.pack_folder(root)
 	t.eq(OWWorldArchive.read(as_copy.bytes).files, copy.files, "by default a copy: every file byte for byte")
 	t.ok(as_copy.hidden_left_out.is_empty() and as_copy.unread_left_out.is_empty(), "and a copy names nothing left out")

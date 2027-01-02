@@ -72,11 +72,20 @@ class Packed:
 	## The files written without their author fields, by path inside the world, in code point order
 	## ([method strip_author_fields]); empty when they were asked to travel, and for [method pack_files].
 	var author_fields_left_out := PackedStringArray()
-	## On a share ([code]include_hidden[/code] false, folder spec section 4.8), by path inside the world in code point
-	## order: the element files left out for their [code]hidden[/code] mark, and apart from them every other file under
-	## elements/ and spatial/ left out because the folder reader would not serve it as one element. Empty on a copy.
+	## On a share ([code]include_hidden[/code] false, [method leave_out_for_share]), by path inside the world in code
+	## point order, each file left out in one list; all four empty on a copy. None of them is said inside the share. Here,
+	## the element files left out for their [code]hidden[/code] mark.
 	var hidden_left_out := PackedStringArray()
+	## Every other file under elements/ and spatial/ left out: no folder reader serves it as an element, or another file
+	## holds its id.
 	var unread_left_out := PackedStringArray()
+	## The files under media/ left out because nothing in the share names them. A picture you wanted in it: write its path
+	## into the element it belongs to.
+	var media_left_out := PackedStringArray()
+	## The files that are no part of a share at all, from a world handed over with them ([method OWWorld.pack]): a tool's
+	## dot-folder, a file beside the world's own, a dot-name or a .meta under elements/, spatial/ or media/.
+	## [method pack_folder] never picks one up, so it names none.
+	var outside_left_out := PackedStringArray()
 
 # -- read -------------------------------------------------------------------------------------------------------------
 
@@ -405,7 +414,8 @@ static func _parse_strict(bytes: PackedByteArray, out := {}) -> Variant:
 ## ([method strip_author_fields] says what goes without it).
 ## [param include_hidden] true (the default) packs a copy: every file under elements/ and spatial/ byte for byte, as
 ## the server's own download keeps an owner's hidden elements and as a person backs up or moves their own world. False packs a
-## share, a file to hand to someone else (folder spec section 4.8, ruled 2026-11-23): [method leave_out_for_share].
+## share, a file to hand to someone else ([method leave_out_for_share]), which never carries world.json's api block,
+## [param keep_api] or not.
 ##
 ## A link inside the folder (a symbolic link, and on Windows a junction) where a file or folder the
 ## archive carries would be refuses the pack, the message naming [code]link[/code] and its path; [param folder] itself may
@@ -465,7 +475,7 @@ static func pack_folder(folder: String, keep_api := false, include_private := fa
 	if not (world is Dictionary) or not (world.get("id") is String) or OWUnicode.strip_ws(world["id"]) == "":
 		out.message = "world.json in %s is not an object with an id (a non-empty string)" % folder
 		return out
-	if world.has("api") and not keep_api:
+	if world.has("api") and not (keep_api and include_hidden):
 		if not OWUnicode.is_utf8(world_bytes):   # read leniently: rewritten, a replacement character would take its bytes' place
 			out.message = ("world.json in %s is not UTF-8, so its api block cannot be stripped without writing a "
 				+ "replacement character over its bytes: save it as UTF-8 first") % folder
@@ -505,73 +515,246 @@ static func pack_folder(folder: String, keep_api := false, include_private := fa
 		return out
 	var packed := pack_files(files, top)
 	packed.author_fields_left_out = left
-	if not include_hidden:
-		packed.hidden_left_out = share["hidden"]
-		packed.unread_left_out = share["unread"]
+	_say_left_out(packed, share)
 	return packed
 
 # -- the share --------------------------------------------------------------------------------------------------------
 
-## A share's read (folder spec section 4.8, ruled 2026-11-23), done in place on [param files] (paths inside the world
-## to bytes): under elements/ and spatial/ nothing stays but a file the folder reader ([method OWWorld.from_files])
-## serves as one element, its bytes UTF-8 and its id a non-empty string, with no [code]hidden[/code] mark (a mark is any
-## value but absent, null and false). A served element with the mark is erased and named in [code]"hidden"[/code]; every
-## other file there is erased and named in [code]"unread"[/code]: one that is not UTF-8 (the folder reader decodes
-## leniently; a share reads strictly), not JSON, not an object, has no id or holds a number no double holds; one no
-## reader serves (a notes.txt, a file in a deeper folder, a folder that is no type, a name spelled .JSON); and both files
-## of an id two files hold, since the share cannot say which file's mark is the element's. Returns
-## [code]{"hidden": PackedStringArray, "unread": PackedStringArray}[/code], each in code point order.
+## What a share carries, done in place on [param files] (paths inside the world to bytes): every file a share leaves out
+## is erased. The rules are the standard's, in the schema-dist README under [b]Handing a world on[/b]:
+## [br][br]
+## [b]A hidden element[/b] stays out whole: its [code]hidden[/code] is any value but absent, null and false.
+## [br]
+## [b]A file that is no element[/b]: under elements/ and spatial/ nothing stays but a file the folder reader
+## ([method OWWorld.from_files]) serves as an element, read strictly: UTF-8, one JSON object by JSON's grammar (the
+## folder reader forgives a trailing comma; a share does not) and an [code]id[/code] that is a non-empty string.
+## [br]
+## [b]One id in two or more files[/b] of those: the one the reader serves stays (elements/ before spatial/, then the first
+## path in code point order), and none of them when any is hidden, since which file's mark is the element's cannot be said.
+## [br]
+## [b]A file under media/[/b] stays only when something that stays names it: its path in any text of world.json or of an
+## element, read as it stands and percent-decoded, the longest path that fits; or a Map's [code]image_media_id[/code],
+## whose note ([code]<id>.meta.json[/code]) and picture stay together.
+## [br][br]
+## And nothing that is no part of a world file: a tool's dot-folder, a file beside the world's own, a dot-name or a .meta
+## under those three folders. records/ stays whole. Returns what was erased, each list in code point order:
+## [code]{"hidden", "unread", "media", "outside"}[/code], each a PackedStringArray ([member Packed.hidden_left_out] and its
+## three neighbours). An element's link to one left out keeps its id.
 static func leave_out_for_share(files: Dictionary) -> Dictionary:
-	var view := {}
-	for rel: String in files:
-		if rel == WORLD or rel.begins_with("elements/") or rel.begins_with("spatial/"):
-			view[rel] = files[rel]
-	var served := {}   # path -> carries the mark
-	var w := OWWorld.from_files(view)
-	if w != null:
-		var holders := {}   # id -> how many files the strict reader parses as an element hold it
-		var candidates: Array = []
-		for e in w.elements:
-			if e.id != "" and OWUnicode.is_utf8(e.source_bytes):
-				holders[e.id] = holders.get(e.id, 0) + 1
-				candidates.append(e)
-		for rel: String in w.other_files:   # parsed with an id but refused for a number: still a holder of its id
-			var id := _parsed_id(rel, w.other_files[rel])
-			if id != "":
-				holders[id] = holders.get(id, 0) + 1
-		for e in candidates:
-			if holders[e.id] == 1:
-				served[e.source_path] = _is_hidden_mark(e._data)
-	var hidden := PackedStringArray()
-	var unread := PackedStringArray()
+	var out := {"hidden": PackedStringArray(), "unread": PackedStringArray(), "media": PackedStringArray(),
+		"outside": PackedStringArray()}
 	var rels := files.keys()
 	rels.sort()
+	var view := {}      # what the folder reader reads
+	var media := {}     # the files under media/ a share may carry
 	for rel: String in rels:
-		if not (rel.begins_with("elements/") or rel.begins_with("spatial/")):
-			continue
-		if served.has(rel) and not served[rel]:
-			continue
-		if served.has(rel):
-			hidden.append(rel)
-		else:
-			unread.append(rel)
-		files.erase(rel)
-	return {"hidden": hidden, "unread": unread}
+		if not _may_be_shared(rel):
+			out["outside"].append(rel)
+			files.erase(rel)
+		elif rel.begins_with("media/"):
+			media[rel] = true
+		elif not rel.begins_with("records/"):
+			view[rel] = files[rel]
 
-## The id of a file in an element's place that the strict reader parses as an object with a non-empty string id, or "".
-static func _parsed_id(rel: String, bytes: PackedByteArray) -> String:
-	var segs := rel.split("/")
-	if segs.size() != 3 or not OWWorld.ELEMENT_FOLDERS.has(segs[0]) or segs[1].begins_with(".") \
-			or segs[2].begins_with(".") or OWWorld._name_refusal(segs[0], segs[1], segs[2]) != "" \
-			or not OWUnicode.is_utf8(bytes):
-		return ""
 	var json := JSON.new()
-	if json.parse(bytes.get_string_from_utf8()) != OK or not (json.data is Dictionary):
-		return ""
-	var id = json.data.get("id")
-	return id if id is String and id != "" else ""
+	var by_id := {}     # id -> the elements that hold it, in the reader's order: the first is the one it serves
+	var w := OWWorld.from_files(view)
+	if w != null:
+		for e in w.elements:
+			if e.id == "" or not _is_strict_json(e.source_bytes, json):
+				continue
+			if not by_id.has(e.id):
+				by_id[e.id] = []
+			by_id[e.id].append(e)
+	var stay: Array = []
+	var travels := {}   # path -> true
+	var hidden := {}
+	for id: String in by_id:
+		var same: Array = by_id[id]
+		if not same.any(func(e): return _is_hidden_mark(e._data)):
+			stay.append(same[0])
+			travels[same[0].source_path] = true
+		elif same.size() == 1:
+			hidden[same[0].source_path] = true
 
-## Section 4.8's hidden mark: any value but absent, null and false (the Unity package's OWPayload.IsHiddenMark).
+	if not media.is_empty():
+		_add_map_pictures(files, media, stay, json, travels)
+		var values: Array = stay.map(func(e): return e._data)
+		var world = OWJson.parse_bytes(files.get(WORLD, PackedByteArray()))
+		if world is Dictionary:
+			world.erase("api")   # never in a share, so it names nothing there
+			values.append(world)
+		_add_named(values, media.keys(), travels)
+
+	for rel: String in rels:
+		if rel == WORLD or rel.begins_with("records/") or travels.has(rel) or not files.has(rel):
+			continue
+		out["media" if media.has(rel) else "hidden" if hidden.has(rel) else "unread"].append(rel)
+		files.erase(rel)
+	return out
+
+static func _say_left_out(packed: Packed, share: Dictionary) -> void:
+	if share.is_empty():   # a copy
+		return
+	packed.hidden_left_out = share["hidden"]
+	packed.unread_left_out = share["unread"]
+	packed.media_left_out = share["media"]
+	packed.outside_left_out = share["outside"]
+
+# Whether a path is a part of a world file made for somebody else: world.json, records/ whole, and under the three content
+# folders no dot-name and no .meta, as _collect takes them from a folder on disk.
+static func _may_be_shared(rel: String) -> bool:
+	if _is_junk(rel):
+		return false
+	var segs := rel.split("/")
+	if rel == WORLD or (segs.size() > 1 and segs[0] == "records"):
+		return true
+	if segs.size() < 2 or not _PARTS.has(segs[0]) or rel.to_lower().ends_with(".meta"):
+		return false
+	for seg in segs:
+		if seg.begins_with("."):
+			return false
+	return true
+
+# Before a world held in memory becomes a share: world.json without its api block, and without the records their producer
+# marked private, as pack_folder leaves both out of a folder's. "", or why the share cannot be made.
+static func _ready_for_share(files: Dictionary) -> String:
+	var bytes: PackedByteArray = files.get(WORLD, PackedByteArray())
+	var world = OWJson.parse_bytes(bytes)
+	if world is Dictionary and world.has("api"):
+		if not OWUnicode.is_utf8(bytes):
+			return ("world.json is not UTF-8, so its api block cannot be stripped without writing a replacement character "
+				+ "over its bytes: save it as UTF-8 first")
+		world.erase("api")
+		files[WORLD] = OWJson.to_bytes(world)
+	if files.has("records/RECORDS.json"):
+		var left_out := {}
+		var why := _private_in(files["records/RECORDS.json"], left_out)
+		if why != "":
+			return "records/RECORDS.json %s, so which records are private cannot be told; fix it" % why
+		for rel: String in files.keys():
+			var segs := rel.split("/")
+			if segs.size() > 2 and segs[0] == "records" and left_out.has(OWUnicode.fold(segs[1])):
+				files.erase(rel)
+	return ""
+
+# A file's bytes are UTF-8 and one JSON value by JSON's grammar, whatever Godot's own parser forgives.
+static func _is_strict_json(bytes: PackedByteArray, json: JSON) -> bool:
+	return OWUnicode.is_utf8(bytes) and _is_one_json_value(bytes.get_string_from_utf8(), json, false)
+
+# The pictures the Maps among `stay` hold by their ids (image_media_id), each with its note: both paths into `travels`. A
+# note that is no JSON object, whose filename is no plain file name or has no such file beside it, and two notes of one
+# id, name nothing.
+static func _add_map_pictures(files: Dictionary, media: Dictionary, stay: Array, json: JSON, travels: Dictionary) -> void:
+	const NOTE := ".meta.json"
+	var notes := {}   # a picture's id -> the paths of the notes so named
+	for rel: String in media:
+		if rel.ends_with(NOTE):
+			var id := rel.get_file().trim_suffix(NOTE)
+			if not notes.has(id):
+				notes[id] = []
+			notes[id].append(rel)
+	for e in stay:
+		var id: Variant = e._data.get("image_media_id")
+		if e.get_type() != "map" or not (id is String) or not notes.has(id) or notes[id].size() != 1:
+			continue
+		var note: String = notes[id][0]
+		if not _is_strict_json(files[note], json):
+			continue
+		var doc = OWJson.parse_bytes(files[note])
+		if not (doc is Dictionary) or OWJson.holds_out_of_range(doc):
+			continue
+		var filename: Variant = doc.get("filename")
+		if not (filename is String) or filename.contains("/") or filename.contains("\\") or filename.contains(".."):
+			continue
+		var picture := note.get_base_dir() + "/" + (filename as String)
+		if media.has(picture):
+			travels[note] = true
+			travels[picture] = true
+
+# The paths, each under media/, that stand anywhere in a text among `values`, as deep as it stands (never a key), into
+# `travels`. A text is read percent-decoded, which leaves every path in it that holds no percent sign itself; as written
+# it is read for the others alone, so "media/gate.png%20old.jpg" names "media/gate.png old.jpg" and not "media/gate.png".
+static func _add_named(values: Array, paths: Array, travels: Dictionary) -> void:
+	var decoded := _path_index(paths)
+	var as_written := _path_index(paths.filter(func(p: String) -> bool: return p.contains("%")))
+	var stack := values.duplicate()
+	while not stack.is_empty():
+		var v: Variant = stack.pop_back()
+		if v is Dictionary:
+			stack.append_array(v.values())
+		elif v is Array:
+			stack.append_array(v)
+		elif v is String:
+			if v.contains("%"):
+				_find_paths(_percent_decoded(v), decoded, travels)
+				_find_paths(v, as_written, travels)
+			else:
+				_find_paths(v, decoded, travels)
+
+# The paths sorted, the longest one's length, and each path's longest beginning that is a path too ("" for none).
+static func _path_index(paths: Array) -> Dictionary:
+	var order := paths.duplicate()
+	order.sort()
+	var longest := 0
+	var shorter := {}
+	var before := ""
+	for path: String in order:
+		longest = maxi(longest, path.length())
+		while before != "" and not path.begins_with(before):
+			before = shorter[before]
+		shorter[path] = before
+		before = path
+	return {"order": order, "longest": longest, "shorter": shorter}
+
+# For each place the text says media/, the longest path that fits there: the last one that does not sort after the text,
+# or the first that fits among that path's ever shorter beginnings. The work grows with the texts, never with texts
+# times paths.
+static func _find_paths(text: String, index: Dictionary, travels: Dictionary) -> void:
+	var order: Array = index["order"]
+	if order.is_empty():
+		return
+	var at := text.find("media/")
+	while at >= 0:
+		var rest := text.substr(at, index["longest"])
+		var n := order.bsearch(rest, false)
+		var near: String = order[n - 1] if n > 0 else ""
+		while near != "" and not rest.begins_with(near):
+			near = index["shorter"][near]
+		if near != "":
+			travels[near] = true
+		at = text.find("media/", at + 1)
+
+static var _escapes_re: RegEx
+
+# The text with its percent escapes read as UTF-8: a percent sign that begins none stays, and a byte that is no UTF-8
+# becomes U+FFFD. Not String.uri_decode, which also turns a plus sign into a space.
+static func _percent_decoded(text: String) -> String:
+	if _escapes_re == null:
+		_escapes_re = RegEx.create_from_string("(?:%[0-9a-fA-F]{2})++")
+	var parts := PackedStringArray()
+	var at := 0
+	for m in _escapes_re.search_all(text):
+		parts.append(text.substr(at, m.get_start() - at))
+		var bytes := m.get_string().replace("%", "").hex_decode()
+		for i in bytes.size():
+			if bytes[i] == 0:
+				bytes[i] = 0x1A   # no String holds a NUL and no file name either character
+		at = m.get_end()
+		var whole: Variant = OWUnicode.decode_utf8(bytes)
+		if whole != null:
+			parts.append(whole)
+			continue
+		var i := 0
+		while i < bytes.size():
+			var n := 1 if bytes[i] < 0xC0 else 2 if bytes[i] < 0xE0 else 3 if bytes[i] < 0xF0 else 4
+			var one: Variant = OWUnicode.decode_utf8(bytes.slice(i, i + n))
+			parts.append(one if one != null else "\uFFFD")
+			i += n if one != null else 1
+	parts.append(text.substr(at))
+	return "".join(parts)
+
+## The hidden mark: any value but absent, null and false (the Unity package's OWPayload.IsHiddenMark).
 static func _is_hidden_mark(body: Dictionary) -> bool:
 	if not body.has("hidden"):
 		return false
@@ -709,7 +892,8 @@ static func _plain_bytes(doc: Dictionary) -> PackedByteArray:
 ## Whether [param text] is one JSON value by RFC 8259's grammar, with nothing after it but JSON's white space, nested at
 ## most [constant OUTSIDE_JSON_MAX_DEPTH] deep, every number one [method OWJson.number] writes back with the value its
 ## text holds, and no string holding a lone surrogate's escape. No value is built; [param json] reads each number.
-static func _is_one_json_value(text: String, json: JSON) -> bool:
+## [param to_rewrite] false asks the grammar and the depth alone, of a file whose bytes travel as they are.
+static func _is_one_json_value(text: String, json: JSON, to_rewrite := true) -> bool:
 	if _is_plain_json(text):    # one native match first; any other text takes the scan below
 		return true
 	if _token_re == null:
@@ -734,7 +918,7 @@ static func _is_one_json_value(text: String, json: JSON) -> bool:
 		var done := false     # a value ended here
 		if m.get_start(1) >= 0:
 			var s := m.get_string(1)
-			if s.contains("\\u") and _holds_lone_surrogate(s):
+			if to_rewrite and s.contains("\\u") and _holds_lone_surrogate(s):
 				return false
 			if want == KEY_OR_CLOSE or want == KEY:
 				want = COLON
@@ -745,7 +929,7 @@ static func _is_one_json_value(text: String, json: JSON) -> bool:
 		elif m.get_start(2) >= 0 or m.get_start(3) >= 0:
 			if want != VALUE and want != VALUE_OR_CLOSE:
 				return false
-			if m.get_start(2) >= 0 and not _number_as_written(m.get_string(2), json):
+			if to_rewrite and m.get_start(2) >= 0 and not _number_as_written(m.get_string(2), json):
 				return false
 			done = true
 		else:
@@ -937,18 +1121,25 @@ static func _private_producers(records: String, into: Dictionary) -> String:
 	var path := records + "/RECORDS.json"
 	if not FileAccess.file_exists(path):
 		return ""
-	var manifest = OWJson.parse_bytes(FileAccess.get_file_as_bytes(path))
-	var why := "records/RECORDS.json in %s %s, so which records are private cannot be told; fix it, or pack with include_private"
+	var why := _private_in(FileAccess.get_file_as_bytes(path), into)
+	if why == "":
+		return ""
+	return ("records/RECORDS.json in %s %s, so which records are private cannot be told; fix it, or pack with "
+		+ "include_private") % [records, why]
+
+# _private_producers, from the manifest's bytes: "" or what is wrong with it.
+static func _private_in(bytes: PackedByteArray, into: Dictionary) -> String:
+	var manifest = OWJson.parse_bytes(bytes)
 	if not (manifest is Array):
-		return why % [records, "is not a JSON array"]
+		return "is not a JSON array"
 	for entry in manifest:
 		if not (entry is Dictionary):
-			return why % [records, "holds an entry that is not an object"]
+			return "holds an entry that is not an object"
 		if typeof(entry.get("private")) != TYPE_BOOL or not entry["private"]:
 			continue          # anything but the boolean true marks nothing
 		var producer = entry.get("producer")
 		if not (producer is String) or producer == "" or producer == "." or producer == ".." \
 				or producer.contains("/") or producer.contains("\\"):
-			return why % [records, "marks private an entry whose producer is not one directory name"]
+			return "marks private an entry whose producer is not one directory name"
 		into[OWUnicode.fold(producer)] = true
 	return ""

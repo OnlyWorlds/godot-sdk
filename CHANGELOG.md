@@ -16,8 +16,33 @@ build. The entries below are in the detail a maintainer needs; the history befor
 
 ## [Unreleased]
 
+**Have you handed on a share made by an earlier version?** A share is a pack with `include_hidden` false. It carried every
+picture under `media/`, those of hidden elements among them, and one made by `OWWorld.pack` also carried every other file
+the world was read with: a tool's own folder (`.atlas/`), which can hold whole copies of hidden elements, the records
+marked private, and `world.json`'s `api` block. `OWWorldArchive.read_file(path).files` lists what a file holds.
+
+### Added
+
+- **`Packed.media_left_out` and `Packed.outside_left_out`**, beside `hidden_left_out` and `unread_left_out`: the pictures a
+  share leaves out because nothing in it names them, and the files that are no part of a share at all. Each file left
+  out is in one of the four lists, by path, and none of them is said inside the share. All four are empty on a copy.
+
 ### Fixed
 
+- **A share no longer carries the pictures of what it leaves out.** A file under `media/` is in a share only when something
+  in the share names it: an element or `world.json` with the file's path in one of its texts, as written or
+  percent-encoded, or a Map by its `image_media_id`, whose picture and note go together. If a picture you wanted is in
+  `media_left_out`, write its path into the element it belongs to. These are the standard's rules for a world handed on
+  ([the README of schema-dist](https://github.com/OnlyWorlds/schema-dist/blob/main/README.md#handing-a-world-on), serial
+  181), and its 40 shared cases pass.
+- **Where two files hold one id, a share carries the one you see.** It left both out. Now the one the folder reader serves
+  is in it and the other is in `unread_left_out`; when any of them is hidden, none is carried, as before.
+- **A share made by `OWWorld.pack` holds the world and nothing else**: no tool's folder, no file beside the world's own, no
+  record its producer marked private, and no `api` block in `world.json`. `OWWorldArchive.pack` already left these out,
+  but for an `api` block asked for with `keep_api`, which a share now never carries.
+- A share reads an element file by JSON's own grammar: one with a trailing comma, which Godot's parser forgives and other
+  readers refuse, stays out and is named in `unread_left_out`.
+- A copy, which is what a pack makes unless you ask for a share, carries every file as before.
 - **A pack leaves out `came_in` with the other author fields.** The owner of an open world can show its visitors by which
   way each element came in, and then an element read without a key carries `came_in`, and the world how many of each. That
   speaks of the world you read, not of the file you hand on. `OWWorldArchive.pack` and `OWWorld.pack` now leave it out of

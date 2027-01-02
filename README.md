@@ -159,9 +159,12 @@ world you never edited is written back byte for byte. `world.remove_element(id)`
 hold, and `OWWorld.delete_element(path, id)` removes its file from the folder, in whichever type folder it sits.
 A pack (`OWWorldArchive.pack`, `OWWorld.pack`) is
 a copy by default: every element file travels whole, hidden ones included, as you would back up or move your own
-world. With `include_hidden` false it is a share, a file to hand to someone else: an element marked `hidden` is left
-out, and so is every file under `elements/` the reader could not read as one element; the result names each, hidden
-apart from unread (`hidden_left_out`, `unread_left_out`). Either way a pack leaves out who wrote each one: the six
+world. With `include_hidden` false it is a share, a file to hand to someone else, by the standard's rules
+([Handing a world on](https://github.com/OnlyWorlds/schema-dist/blob/main/README.md#handing-a-world-on)): an element
+marked `hidden` is left out, and so is every file under `elements/` that is no element, and every picture under `media/`
+that nothing in the share names, so a hidden Map's picture stays home with it. The result names each file left out
+(`hidden_left_out`, `unread_left_out`, `media_left_out`, `outside_left_out`), and the share says nothing of them. A
+picture you wanted in it: write its path (`media/gate.png`) into the element it belongs to. Either way a pack leaves out who wrote each one: the six
 author fields (`created_by`, `changed_by`, `changed_via`, `changed_client`, `doors`, `came_in`) are left out of every
 element file that is one JSON object, and `world.json` loses its own `came_in`, since a `.owworld` is a file handed on. Pass `include_author_fields` for a byte copy of
 your own folder. This repository carries a

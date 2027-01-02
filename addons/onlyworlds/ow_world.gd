@@ -781,8 +781,10 @@ func write_folder(path: String, only_edited := false) -> Error:
 ## counted in [member OWWorldArchive.Packed.author_fields_left_out]) unless [param include_author_fields]. Not ok,
 ## its message [method write_refusal]'s, when the world would not be written, and when an entry name would be one its
 ## reader refuses ([method OWWorldArchive.entry_names_fault], as [method OWWorldArchive.pack_folder] holds them).
-## A copy by default; with
-## [param include_hidden] false a share ([method OWWorldArchive.leave_out_for_share], folder spec section 4.8).
+## A copy by default; with [param include_hidden] false a share, a file to hand to someone else
+## ([method OWWorldArchive.leave_out_for_share]): what it leaves out is named in [member OWWorldArchive.Packed.hidden_left_out]
+## and its three neighbours. It also goes without world.json's api block and the records whose producer
+## marked them private in records/RECORDS.json, and a manifest that cannot be read for it refuses the share.
 func pack(top: String, include_author_fields := false, include_hidden := true) -> OWWorldArchive.Packed:
 	var why := write_refusal()
 	if why != "":
@@ -790,6 +792,14 @@ func pack(top: String, include_author_fields := false, include_hidden := true) -
 		refused.message = why
 		return refused
 	var files := to_files()
+	var share := {}
+	if not include_hidden:
+		why = OWWorldArchive._ready_for_share(files)
+		if why != "":
+			var refused := OWWorldArchive.Packed.new()
+			refused.message = why + "; nothing was written"
+			return refused
+		share = OWWorldArchive.leave_out_for_share(files)
 	# Section 4.7: a writer never emits a file its reader refuses for a name, so the names go through the reader's own
 	# checks first, as OWWorldArchive.pack_folder holds them, and nothing is packed on a fault.
 	var entry_names := PackedStringArray([OWWorldArchive.MARKER])
@@ -801,13 +811,10 @@ func pack(top: String, include_author_fields := false, include_hidden := true) -
 		refused.message = "the world's files are refused, %s: %s; nothing was written" % [unwritable["reason"],
 			unwritable["message"]]
 		return refused
-	var share := {} if include_hidden else OWWorldArchive.leave_out_for_share(files)
 	var left := PackedStringArray() if include_author_fields else OWWorldArchive.strip_author_fields(files)
 	var packed := OWWorldArchive.pack_files(files, top)
 	packed.author_fields_left_out = left
-	if not include_hidden:
-		packed.hidden_left_out = share["hidden"]
-		packed.unread_left_out = share["unread"]
+	OWWorldArchive._say_left_out(packed, share)
 	return packed
 
 ## Where each new element (no [member OWElementCore.source_path]) is written: its short name
