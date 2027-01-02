@@ -73,8 +73,8 @@ class Packed:
 	## ([method strip_author_fields]); empty when they were asked to travel, and for [method pack_files].
 	var author_fields_left_out := PackedStringArray()
 	## On a share ([code]include_hidden[/code] false, [method leave_out_for_share]), by path inside the world in code
-	## point order, each file left out in one list; all four empty on a copy. None of them is said inside the share. Here,
-	## the element files left out for their [code]hidden[/code] mark.
+	## point order, each file left out in one list; the first three empty on a copy. None of them is said inside the file.
+	## Here, the element files left out for their [code]hidden[/code] mark.
 	var hidden_left_out := PackedStringArray()
 	## Every other file under elements/ and spatial/ left out: no folder reader serves it as an element, or another file
 	## holds its id.
@@ -82,8 +82,9 @@ class Packed:
 	## The files under media/ left out because nothing in the share names them. A picture you wanted in it: write its path
 	## into the element it belongs to.
 	var media_left_out := PackedStringArray()
-	## The files that are no part of a share at all, from a world handed over with them ([method OWWorld.pack]): a tool's
-	## dot-folder, a file beside the world's own, a dot-name or a .meta under elements/, spatial/ or media/.
+	## Of [method OWWorld.pack], a copy or a share: the files the world was opened with that are no part of a world file, such
+	## as an [code].env[/code] beside it, any other file or folder there, and a dot-name or a .meta under elements/, spatial/
+	## or media/. A tool's own dot-folder ([code].atlas/[/code]) goes into a copy and is among these on a share.
 	## [method pack_folder] never picks one up, so it names none.
 	var outside_left_out := PackedStringArray()
 
@@ -593,23 +594,41 @@ static func leave_out_for_share(files: Dictionary) -> Dictionary:
 		files.erase(rel)
 	return out
 
-static func _say_left_out(packed: Packed, share: Dictionary) -> void:
-	if share.is_empty():   # a copy
-		return
-	packed.hidden_left_out = share["hidden"]
-	packed.unread_left_out = share["unread"]
-	packed.media_left_out = share["media"]
-	packed.outside_left_out = share["outside"]
+# What leave_out_for_share or _leave_out_of_copy answered, into the result; nothing for pack_folder's copy.
+static func _say_left_out(packed: Packed, left: Dictionary) -> void:
+	packed.hidden_left_out = left.get("hidden", PackedStringArray())
+	packed.unread_left_out = left.get("unread", PackedStringArray())
+	packed.media_left_out = left.get("media", PackedStringArray())
+	packed.outside_left_out = left.get("outside", PackedStringArray())
 
-# Whether a path is a part of a world file made for somebody else: world.json, records/ whole, and under the three content
-# folders no dot-name and no .meta, as _collect takes them from a folder on disk.
+# Out of `files`, every file that is no part of a copy. What leave_out_for_share answers, the one list a copy has.
+static func _leave_out_of_copy(files: Dictionary) -> Dictionary:
+	var outside := PackedStringArray()
+	var rels := files.keys()
+	rels.sort()
+	for rel: String in rels:
+		if not _belongs_in_copy(rel):
+			outside.append(rel)
+			files.erase(rel)
+	return {"outside": outside}
+
+# A share holds what a copy may, but for a tool's dot-folder at the top: it can hold whole copies of hidden elements.
 static func _may_be_shared(rel: String) -> bool:
+	return _belongs_in_copy(rel) and not rel.begins_with(".")
+
+# Whether a path is a part of a world file, as the TypeScript SDK's writeWorldFile asks: world.json, records/ whole, under
+# the three content folders no dot-name and no .meta, and a tool's dot-folder at the top; a file beside them never is.
+static func _belongs_in_copy(rel: String) -> bool:
 	if _is_junk(rel):
 		return false
-	var segs := rel.split("/")
-	if rel == WORLD or (segs.size() > 1 and segs[0] == "records"):
+	if rel == WORLD:
 		return true
-	if segs.size() < 2 or not _PARTS.has(segs[0]) or rel.to_lower().ends_with(".meta"):
+	var segs := rel.split("/")
+	if segs.size() < 2:
+		return false
+	if segs[0].begins_with(".") or segs[0] == "records":
+		return true
+	if not _PARTS.has(segs[0]) or rel.ends_with(".meta"):
 		return false
 	for seg in segs:
 		if seg.begins_with("."):

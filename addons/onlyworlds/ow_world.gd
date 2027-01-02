@@ -783,7 +783,9 @@ func write_folder(path: String, only_edited := false) -> Error:
 ## private copy of a folder; this has none). Not ok,
 ## its message [method write_refusal]'s, when the world would not be written, and when an entry name would be one its
 ## reader refuses ([method OWWorldArchive.entry_names_fault], as [method OWWorldArchive.pack_folder] holds them).
-## A copy by default; with [param include_hidden] false a share, a file to hand to someone else
+## A copy by default: world.json, elements/, spatial/, media/ and records/, and a tool's own dot-folder
+## ([code].atlas/[/code]). Any other file the world was opened with, an [code].env[/code] beside it, is left out and named
+## in [member OWWorldArchive.Packed.outside_left_out]; [method write_folder] still writes it. With [param include_hidden] false a share, a file to hand to someone else
 ## ([method OWWorldArchive.leave_out_for_share]): what it leaves out is named in [member OWWorldArchive.Packed.hidden_left_out]
 ## and its three neighbours. It also goes without the records whose producer marked them private in records/RECORDS.json, and a manifest that cannot be read for it refuses the share.
 func pack(top: String, include_author_fields := false, include_hidden := true) -> OWWorldArchive.Packed:
@@ -793,6 +795,14 @@ func pack(top: String, include_author_fields := false, include_hidden := true) -
 		refused.message = why
 		return refused
 	var files := to_files()
+	# A path that leads out of the world refuses the pack, as in writeWorldFile, before any file is left out.
+	for rel: String in files:
+		var fault := OWWorldArchive.path_fault(rel)
+		if fault != "":
+			var refused := OWWorldArchive.Packed.new()
+			refused.message = "the world's files are refused, unsafe_path: entry %s %s; nothing was written" % [
+				(rel if top == "" else top + "/" + rel).c_escape(), fault]
+			return refused
 	why = OWWorldArchive._strip_api(files)
 	if why == "" and not include_hidden:
 		why = OWWorldArchive._leave_out_private(files)
@@ -800,7 +810,7 @@ func pack(top: String, include_author_fields := false, include_hidden := true) -
 		var refused := OWWorldArchive.Packed.new()
 		refused.message = why + "; nothing was written"
 		return refused
-	var share := {} if include_hidden else OWWorldArchive.leave_out_for_share(files)
+	var left_out := OWWorldArchive._leave_out_of_copy(files) if include_hidden else OWWorldArchive.leave_out_for_share(files)
 	# Section 4.7: a writer never emits a file its reader refuses for a name, so the names go through the reader's own
 	# checks first, as OWWorldArchive.pack_folder holds them, and nothing is packed on a fault.
 	var entry_names := PackedStringArray([OWWorldArchive.MARKER])
@@ -815,7 +825,7 @@ func pack(top: String, include_author_fields := false, include_hidden := true) -
 	var left := PackedStringArray() if include_author_fields else OWWorldArchive.strip_author_fields(files)
 	var packed := OWWorldArchive.pack_files(files, top)
 	packed.author_fields_left_out = left
-	OWWorldArchive._say_left_out(packed, share)
+	OWWorldArchive._say_left_out(packed, left_out)
 	return packed
 
 ## Where each new element (no [member OWElementCore.source_path]) is written: its short name

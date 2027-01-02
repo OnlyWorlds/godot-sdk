@@ -4,7 +4,7 @@ extends RefCounted
 ## on"), 40 small folders, each with the files a share of it carries and the files it leaves out. Every case runs from
 ## the folder on disk ([method OWWorldArchive.pack_folder]) and from a world held in memory ([method OWWorld.pack]): the
 ## share's files and their bytes, and every file left out named. Then each case's folder packed as a copy, which
-## leaves out nothing of the world and names nothing. Below the cases, what they leave open.
+## leaves out nothing of the world. Below the cases, what they leave open.
 
 const P = preload("res://tests/paths.gd")
 const CASES := "res://codegen/schema-dist/fixtures/folder-writer/share-carries.cases.json"
@@ -69,20 +69,24 @@ func _share(t, c: Dictionary, i: int) -> void:   # bound arguments come after th
 			_sorted(c["left_out"]), "%s: every other file left out, named" % door)
 		# pack_folder never picks up a file that is no part of a world; a world held in memory was handed it, so it is named.
 		t.eq(Array(p.outside_left_out), _sorted(outside) if door == "OWWorld.pack" else [], "%s: the files outside, named" % door)
-	# A copy, for oneself: all of it, byte for byte, hidden elements included. pack_folder takes no file that is no part
-	# of a world; a world held in memory keeps the files it was handed.
+	# A copy, for oneself: all of the world, byte for byte, hidden elements included. No file that is no part of a world;
+	# a world held in memory carries a tool's own dot-folder on, which pack_folder never picks up.
 	for door in ["pack_folder", "OWWorld.pack"]:
 		var p := OWWorldArchive.pack_folder(root) if door == "pack_folder" else OWWorld.from_files(files).pack("w")
 		var want := files.duplicate()
-		if door == "pack_folder":
-			for rel: String in outside:
+		var named := []
+		for rel: String in outside:
+			if door == "pack_folder" or not (rel.begins_with(".") and rel.contains("/")):
 				want.erase(rel)
+				named.append(rel)
 		var got := OWWorldArchive.read(p.bytes).files
 		t.eq(_sorted(got.keys()), _sorted(want.keys()), "a copy by %s carries every file" % door)
 		for rel: String in got:
 			t.ok(got[rel] == want.get(rel), "a copy by %s: %s, byte for byte" % [door, rel])
-		t.ok(p.hidden_left_out.is_empty() and p.unread_left_out.is_empty() and p.media_left_out.is_empty()
-			and p.outside_left_out.is_empty(), "a copy by %s names nothing left out" % door)
+		t.ok(p.hidden_left_out.is_empty() and p.unread_left_out.is_empty() and p.media_left_out.is_empty(),
+			"a copy by %s leaves out nothing of the world" % door)
+		t.eq(Array(p.outside_left_out), _sorted(named) if door == "OWWorld.pack" else [],
+			"a copy by %s: the files outside, named" % door)
 	P.remove_tree(ProjectSettings.globalize_path(P.TMP + "/share-%d" % i))
 	t.done()
 

@@ -234,6 +234,34 @@ func test_a_worlds_pack_has_no_api_block(t) -> void:
 	P.remove_tree(ProjectSettings.globalize_path(P.TMP))
 	t.done()
 
+## A copy of a world held in memory holds what the TypeScript SDK's writeWorldFile carries into one: world.json, the
+## three content folders without dot-names and .meta files, records/ whole, and a tool's dot-folder at the top. Anything
+## else the world was opened with (an .env beside it, above all) is left out and named. The world keeps every file.
+func test_a_worlds_copy_leaves_out_what_is_no_part_of_it(t) -> void:
+	var kept := [".atlas/.state", ".atlas/charts.json", "elements/character/a.json", "elements/character/notes.txt",
+		"media/p.png", "media/p.meta.json", "records/lab/.cursor", "records/lab/b.meta", "world.json"]
+	var out := [".env", "drafts/one.json", "elements/.env", "elements/character/.env", "elements/character/a.json.meta",
+		"media/.env", "media/.x/p.png", "media/p.png.meta", "notes.md", "spatial/.old/p.json"]
+	var files := {}
+	for rel: String in kept + out:
+		files[rel] = '{"id": "x", "name": "X"}'.to_utf8_buffer()
+	# A world folder zipped whole by hand, opened and packed again: the way an .env got into one.
+	var opened := OWWorldArchive.read(OWWorldArchive.pack_files(files, "w").bytes)
+	t.ok(opened.ok and opened.files.has(".env"), "the reader keeps every file of the archive it opened (%s)" % opened.message)
+	kept.sort()
+	out.sort()
+	for c in [["a copy", false], ["a copy with the author fields", true]]:
+		var w := opened.to_world()
+		var p := w.pack("w", c[1])
+		t.ok(p.ok, "%s: packed (%s)" % [c[0], p.message])
+		var got := OWWorldArchive.read(p.bytes).files.keys()
+		got.sort()
+		t.eq(got, kept, "%s: what it carries" % c[0])
+		t.eq(Array(p.outside_left_out), out, "%s: what it leaves out, named" % c[0])
+		t.ok(w.to_files().has(".env"), "%s: the world held keeps its files" % c[0])
+	t.eq(OWWorldArchive.pack_files(files, "w").names.size(), files.size() + 1, "pack_files writes what it is handed, as before")
+	t.done()
+
 func _pack_real(t, root: String, label: String) -> void:
 	var t0 := Time.get_ticks_msec()
 	var packed := OWWorldArchive.pack_folder(root)

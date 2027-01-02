@@ -159,7 +159,7 @@ world you never edited is written back byte for byte. `world.remove_element(id)`
 hold, and `OWWorld.delete_element(path, id)` removes its file from the folder, in whichever type folder it sits.
 A pack (`OWWorldArchive.pack`, `OWWorld.pack`) is
 a copy by default: every element file travels whole, hidden ones included, as you would back up or move your own
-world. With `include_hidden` false it is a share, a file to hand to someone else, by the standard's rules
+world. A file that is no part of a world, such as an `.env` beside it, stays out. With `include_hidden` false it is a share, a file to hand to someone else, by the standard's rules
 ([Handing a world on](https://github.com/OnlyWorlds/schema-dist/blob/main/README.md#handing-a-world-on)): an element
 marked `hidden` is left out, and so is every file under `elements/` that is no element, and every picture under `media/`
 that nothing in the share names, so a hidden Map's picture stays home with it. The result names each file left out

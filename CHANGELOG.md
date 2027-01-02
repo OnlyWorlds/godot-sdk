@@ -21,11 +21,17 @@ picture under `media/`, those of hidden elements among them, and one made by `OW
 the world was read with: a tool's own folder (`.atlas/`), which can hold whole copies of hidden elements, the records
 marked private, and `world.json`'s `api` block. `OWWorldArchive.read_file(path).files` lists what a file holds.
 
+**Did an `.env` with a key lie in a world folder you zipped?** Then look in what you made from it. In 0.33.0 and before, a
+world opened from an `.owworld` kept every file in it, and `OWWorld.pack` wrote them all on, into a copy and a share
+alike: an `.env` from a folder zipped whole by hand went along. If you handed such a file on, **change the key**. A world
+read from a folder (`OWWorld.read_folder`) and a folder packed (`OWWorldArchive.pack`) never carried it.
+
 ### Added
 
 - **`Packed.media_left_out` and `Packed.outside_left_out`**, beside `hidden_left_out` and `unread_left_out`: the pictures a
   share leaves out because nothing in it names them, and the files that are no part of a share at all. Each file left
-  out is in one of the four lists, by path, and none of them is said inside the share. All four are empty on a copy.
+  out is in one of the four lists, by path, and none of them is said inside the share. On a copy only
+  `outside_left_out` can hold any (below).
 
 ### Fixed
 
@@ -42,7 +48,12 @@ marked private, and `world.json`'s `api` block. `OWWorldArchive.read_file(path).
   but for an `api` block asked for with `keep_api`, which a share now never carries.
 - A share reads an element file by JSON's own grammar: one with a trailing comma, which Godot's parser forgives and other
   readers refuse, stays out and is named in `unread_left_out`.
-- A copy, which is what a pack makes unless you ask for a share, carries every file as before.
+- A copy, which is what a pack makes unless you ask for a share, carries the whole world as before, hidden elements and
+  unnamed pictures included.
+- **A copy made by `OWWorld.pack` leaves out every file that is no part of a world**: an `.env` or any other file beside the
+  world's own, and a name that begins with a dot or ends in `.meta` under `elements/`, `spatial/` and `media/`. A tool's own folder
+  (`.atlas/`) and all of `records/` go along. The result names what stayed out in `outside_left_out`, and the world you
+  hold keeps it: `write_folder` writes it as before. Parity with the TypeScript SDK's `writeWorldFile`.
 - **`OWWorld.pack` leaves `world.json`'s `api` block out of a copy too.** The block links a world folder to onlyworlds.com,
   and the standard says a world file has none; `OWWorldArchive.pack` already left it out. The world you hold keeps its
   block. To keep it in a private copy, pack the folder with `OWWorldArchive.pack` and `keep_api`. As there, a `world.json`
