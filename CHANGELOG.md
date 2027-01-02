@@ -25,6 +25,8 @@ marked private, and `world.json`'s `api` block. `OWWorldArchive.read_file(path).
 world opened from an `.owworld` kept every file in it, and `OWWorld.pack` wrote them all on, into a copy and a share
 alike: an `.env` from a folder zipped whole by hand went along. If you handed such a file on, **change the key**. A world
 read from a folder (`OWWorld.read_folder`) and a folder packed (`OWWorldArchive.pack`) never carried it.
+`OWWorldArchive.pack_files` writes exactly the files you hand it, then and now: give it an opened file's `files` and an
+`.env` among them goes along.
 
 ### Added
 
@@ -68,6 +70,9 @@ read from a folder (`OWWorld.read_folder`) and a folder packed (`OWWorldArchive.
 
 ### Changed
 
+- The map demo (`demo/world_map.gd`) draws the picture its Map holds by `image_media_id` first, found by the same rule as a
+  share's. It looked for the file `image_url` names and then took the first image in the Map's folder, so a picture since
+  replaced could show. Where the id names none, it looks as before.
 - `OWClient.patch_world` leaves `came_in` out of what it sends (`WORLD_READ_ONLY_FIELDS` holds it), so a world read as the
   public can still be handed back whole. Parity with the TypeScript SDK 4.299.0.
 - **The tools list** at `635fa00` (the OnlyWorlds tools list): Subs, the convoy game, opens a whole world, so it is on a

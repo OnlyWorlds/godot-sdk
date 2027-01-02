@@ -82,11 +82,16 @@ static func root_map_of(w: OWWorld) -> OWMap:
 	roots.sort_custom(func(a, b): return a.name < b.name)
 	return roots[0]
 
-## The map's image from the world's own media/<map id>/: the file its image_url names, else the first image there.
+## The map's image from the world's own media/: the picture the Map holds by its id (image_media_id), when the note of that
+## id names one; else, under media/<map id>/, the file its image_url names, else the first image there.
 func _map_texture(folder: String) -> Texture2D:
 	var files := _images_under(folder + "/media/" + map.id)
 	var wanted := map.image_url.get_file()
 	files.sort_custom(func(a, b): return (a.get_file() == wanted) and not (b.get_file() == wanted))
+	var held := _held_picture(_files_under(folder, "media"),
+		func(note: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(folder + "/" + note))
+	if held != "":
+		files.push_front(folder + "/" + held)
 	for path in files:
 		var img := Image.new()
 		var err := img.load(path)
@@ -106,6 +111,9 @@ func _map_texture_in(files: Dictionary) -> Texture2D:
 			paths.append(p)
 	var wanted := map.image_url.get_file()
 	paths.sort_custom(func(a, b): return (a.get_file() == wanted) and not (b.get_file() == wanted))
+	var held := _held_picture(files.keys(), func(note: String) -> PackedByteArray: return files[note])
+	if held != "":
+		paths.push_front(held)
 	for path in paths:
 		var img := Image.new()
 		var bytes: PackedByteArray = files[path]
@@ -120,6 +128,30 @@ func _map_texture_in(files: Dictionary) -> Texture2D:
 		image_note += "%s did not load (error %d); " % [path.get_file(), err]
 	image_note += "no image loaded"
 	return null
+
+## The picture the Map's image_media_id names among [param paths] (inside the world), or "": an older picture of the Map may
+## lie beside it, and only the id says which one it holds. The rule is the addon's own, the one a share follows.
+func _held_picture(paths: Array, read: Callable) -> String:
+	var media := {}
+	for p: String in paths:
+		if p.begins_with("media/") and OWWorldArchive._may_be_shared(p):
+			media[p] = true
+	var found := OWWorldArchive._noted_picture(map.to_dict().get("image_media_id"), OWWorldArchive._notes_in(media.keys()), media, read)
+	return found[1] if found.size() == 2 and found[1].get_extension().to_lower() in IMAGE_EXTENSIONS else ""
+
+## Every file under [param rel] in the world's folder, by its path inside the world; what a link leads to is none of it.
+func _files_under(folder: String, rel: String) -> Array:
+	var out := []
+	var d := DirAccess.open(folder + "/" + rel)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if not d.is_link(f):
+			out.append(rel + "/" + f)
+	for sub in d.get_directories():
+		if not d.is_link(sub):
+			out.append_array(_files_under(folder, rel + "/" + sub))
+	return out
 
 func _images_under(dir: String) -> Array:
 	var out := []

@@ -579,7 +579,7 @@ static func leave_out_for_share(files: Dictionary) -> Dictionary:
 			hidden[same[0].source_path] = true
 
 	if not media.is_empty():
-		_add_map_pictures(files, media, stay, json, travels)
+		_add_map_pictures(files, media, stay, travels)
 		var values: Array = stay.map(func(e): return e._data)
 		var world = OWJson.parse_bytes(files.get(WORLD, PackedByteArray()))
 		if world is Dictionary:
@@ -666,35 +666,46 @@ static func _leave_out_private(files: Dictionary) -> String:
 static func _is_strict_json(bytes: PackedByteArray, json: JSON) -> bool:
 	return OWUnicode.is_utf8(bytes) and _is_one_json_value(bytes.get_string_from_utf8(), json, false)
 
-# The pictures the Maps among `stay` hold by their ids (image_media_id), each with its note: both paths into `travels`. A
-# note that is no JSON object, whose filename is no plain file name or has no such file beside it, and two notes of one
-# id, name nothing.
-static func _add_map_pictures(files: Dictionary, media: Dictionary, stay: Array, json: JSON, travels: Dictionary) -> void:
-	const NOTE := ".meta.json"
-	var notes := {}   # a picture's id -> the paths of the notes so named
-	for rel: String in media:
-		if rel.ends_with(NOTE):
-			var id := rel.get_file().trim_suffix(NOTE)
+# The pictures the Maps among `stay` hold by their ids (image_media_id), each with its note: both paths into `travels`.
+static func _add_map_pictures(files: Dictionary, media: Dictionary, stay: Array, travels: Dictionary) -> void:
+	var notes := _notes_in(media.keys())
+	for e in stay:
+		if e.get_type() == "map":
+			for rel in _noted_picture(e._data.get("image_media_id"), notes, media, func(note: String) -> PackedByteArray: return files[note]):
+				travels[rel] = true
+
+const _NOTE := ".meta.json"
+
+# The notes among `paths`, files under media/: a picture's id -> the paths of the notes named <that id>.meta.json.
+static func _notes_in(paths: Array) -> Dictionary:
+	var notes := {}
+	for rel: String in paths:
+		if rel.ends_with(_NOTE):
+			var id := rel.get_file().trim_suffix(_NOTE)
 			if not notes.has(id):
 				notes[id] = []
 			notes[id].append(rel)
-	for e in stay:
-		var id: Variant = e._data.get("image_media_id")
-		if e.get_type() != "map" or not (id is String) or not notes.has(id) or notes[id].size() != 1:
-			continue
-		var note: String = notes[id][0]
-		if not _is_strict_json(files[note], json):
-			continue
-		var doc = OWJson.parse_bytes(files[note])
-		if not (doc is Dictionary) or OWJson.holds_out_of_range(doc):
-			continue
-		var filename: Variant = doc.get("filename")
-		if not (filename is String) or filename.contains("/") or filename.contains("\\") or filename.contains(".."):
-			continue
-		var picture := note.get_base_dir() + "/" + (filename as String)
-		if media.has(picture):
-			travels[note] = true
-			travels[picture] = true
+	return notes
+
+# The note and the picture that a Map's image_media_id names, [note, picture], or []. `notes` is _notes_in's answer, `media`
+# has every path under media/ that counts (_may_be_shared), `read` gives a note's bytes. An id names nothing when it is no
+# text, when no note or more than one has its name, when the note is no JSON object, and when its filename is no plain file
+# name or has no such file beside it. The one reading of that rule: a share's, and the map demo's.
+static func _noted_picture(id: Variant, notes: Dictionary, media: Dictionary, read: Callable) -> PackedStringArray:
+	if not (id is String) or not notes.has(id) or notes[id].size() != 1:
+		return []
+	var note: String = notes[id][0]
+	var bytes: PackedByteArray = read.call(note)
+	if not _is_strict_json(bytes, JSON.new()):
+		return []
+	var doc = OWJson.parse_bytes(bytes)
+	if not (doc is Dictionary) or OWJson.holds_out_of_range(doc):
+		return []
+	var filename: Variant = doc.get("filename")
+	if not (filename is String) or filename.contains("/") or filename.contains("\\") or filename.contains(".."):
+		return []
+	var picture := note.get_base_dir() + "/" + (filename as String)
+	return [note, picture] if media.has(picture) else []
 
 # The paths, each under media/, that stand anywhere in a text among `values`, as deep as it stands (never a key), into
 # `travels`. A text is read percent-decoded, which leaves every path in it that holds no percent sign itself; as written
